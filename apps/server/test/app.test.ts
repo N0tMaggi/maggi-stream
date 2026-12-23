@@ -84,6 +84,8 @@ describe("session", () => {
     expect((await attempt(99, { Cookie: device })).status).toBe(200);
     expect(performance.now() - startedAt).toBeLessThan(1_000);
     expect((await Promise.race(strangers)).status).toBe(429);
+    for (let index = 0; index < 9; index += 1) await attempt(100 + index, { Cookie: device });
+    expect((await attempt(120, { Cookie: device })).status).toBe(429);
   });
 
   it("limits attempts per IPv6 /48", async () => {

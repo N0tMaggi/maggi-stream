@@ -22,6 +22,7 @@ export interface SessionRouteDependencies {
   loginsByIp: RateLimiter;
   loginsByNetwork: RateLimiter;
   loginsByUsername: RateLimiter;
+  loginsByDevice: RateLimiter;
   /** For names with many attempts: bounds guessing from many addresses, but still lets the owner in. */
   busyUsernames: SlowLane;
   knownDevice: KnownDevice;
@@ -79,7 +80,7 @@ export class SessionRoutes {
   }
 
   async signIn(request: IncomingMessage, response: ServerResponse, ip: string): Promise<void> {
-    const { jellyfin, sessions, loginsByIp, loginsByNetwork, loginsByUsername, busyUsernames, knownDevice, log } = this.#deps;
+    const { jellyfin, sessions, loginsByIp, loginsByNetwork, loginsByUsername, loginsByDevice, busyUsernames, knownDevice, log } = this.#deps;
     const { username, password } = parseCredentials(await readJson(request, MAX_BODY_BYTES));
 
     const ipKey = rateLimitKey(ip);
@@ -92,8 +93,13 @@ export class SessionRoutes {
     };
     if (wait > 0) refuse(wait);
 
-    if (!knownDevice.isKnown(request, usernameKey)
-      && loginsByUsername.consume(usernameKey) > 0 && !await busyUsernames.enter(usernameKey)) refuse(BUSY_RETRY_SECONDS);
+    // A known browser has its own allowance. Once that is used up, it queues like everybody else.
+    const device = knownDevice.idFor(request, usernameKey);
+    const isExempt = device !== null && loginsByDevice.consume(device) === 0;
+    const isCounted = !isExempt && loginsByUsername.consume(usernameKey) === 0;
+    if (!isExempt && !isCounted && !await busyUsernames.enter(usernameKey)) {
+      refuse(BUSY_RETRY_SECONDS);
+    }
 
     // Jellyfin keeps one token per device, so a new id lets every browser sign in and out on its own.
     const deviceId = randomUUID();
@@ -117,7 +123,7 @@ export class SessionRoutes {
     if (typeof result?.AccessToken !== "string") throw new HttpError(502, "unknown", "Jellyfin sent an unexpected answer.");
     loginsByIp.refund(ipKey);
     loginsByNetwork.refund(networkKey);
-    loginsByUsername.refund(usernameKey);
+    if (isCounted) loginsByUsername.refund(usernameKey);
     sessions.write(response, { token: result.AccessToken, deviceId });
     knownDevice.remember(response, usernameKey);
     sendJson(response, 200, { user });

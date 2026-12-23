@@ -23,6 +23,7 @@ const PROXY_PREFIX = "/api/jf";
 const LOGIN_WINDOW_MS = 15 * 60_000;
 const LOGINS_PER_IP = 10;
 const LOGINS_PER_NETWORK = 40;
+const LOGINS_PER_DEVICE = 10;
 /** Above this, attempts for the name have to queue. */
 const LOGINS_PER_USERNAME = 30;
 const MAX_LOGGED_PATH = 200;
@@ -47,6 +48,7 @@ export function createApp({ config, staticFiles, log }: AppDependencies): Server
     loginsByIp: new RateLimiter({ limit: LOGINS_PER_IP, windowMs: LOGIN_WINDOW_MS }),
     loginsByNetwork: new RateLimiter({ limit: LOGINS_PER_NETWORK, windowMs: LOGIN_WINDOW_MS }),
     loginsByUsername: new RateLimiter({ limit: LOGINS_PER_USERNAME, windowMs: LOGIN_WINDOW_MS }),
+    loginsByDevice: new RateLimiter({ limit: LOGINS_PER_DEVICE, windowMs: LOGIN_WINDOW_MS }),
     knownDevice: new KnownDevice({ secret: config.sessionSecret, insecureCookie: config.insecureCookie }),
     busyUsernames: new SlowLane({ intervalMs: 2_000, maxWaiting: 5 }),
   });

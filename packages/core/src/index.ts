@@ -1,4 +1,5 @@
 export * from "./enhance.ts";
+export * from "./enhance-help.ts";
 export * from "./media.ts";
 export * from "./player.ts";
 export * from "./transport.ts";

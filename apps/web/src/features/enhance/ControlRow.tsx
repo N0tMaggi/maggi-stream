@@ -1,5 +1,5 @@
-import type { EnhanceControl, RangeControl } from "@maggi-stream/core";
-import { RotateCcw } from "lucide-react";
+import { ENHANCE_HELP, optionHelp, type EnhanceControl, type RangeControl } from "@maggi-stream/core";
+import { Info, RotateCcw } from "lucide-react";
 import { useId, useState } from "react";
 import { IconButton } from "../../ui/Button.tsx";
 import { Select } from "../../ui/Select.tsx";
@@ -20,10 +20,22 @@ interface Props {
 
 export function ControlRow({ control, value, resetValue, disabled, reason, onChange }: Props) {
   const reset = () => onChange(resetValue);
+  const [explained, setExplained] = useState(false);
+  const helpId = useId();
   return (
     <div className="grid gap-1 py-2.5">
       <div className="flex min-h-7 items-center gap-2">
-        <span className={disabled ? "flex-1 text-sm text-muted" : "flex-1 text-sm"}>{control.label}</span>
+        <span className={disabled ? "text-sm text-muted" : "text-sm"}>{control.label}</span>
+        <button
+          type="button"
+          aria-label={`About ${control.label}`}
+          aria-expanded={explained}
+          aria-controls={explained ? helpId : undefined}
+          onClick={() => setExplained(!explained)}
+          className="mr-auto grid size-7 shrink-0 place-items-center rounded-md text-muted hover:bg-raised hover:text-text aria-expanded:text-accent"
+        >
+          <Info aria-hidden className="size-3.5" />
+        </button>
         {value !== resetValue && !disabled && (
           <IconButton label={`Reset ${control.label} to ${formatValue(control, resetValue)}`} onClick={reset} className="size-7! text-muted [&_svg]:size-3.5!">
             <RotateCcw />
@@ -58,7 +70,26 @@ export function ControlRow({ control, value, resetValue, disabled, reason, onCha
           className="w-full"
         />
       )}
-      <p className="text-xs text-muted">{reason ?? control.description}</p>
+      <p className="text-xs text-muted">{reason ?? optionHelp(control.key, String(value)) ?? control.description}</p>
+      {explained && <Explanation id={helpId} control={control} />}
+    </div>
+  );
+}
+
+function Explanation({ id, control }: { id: string; control: EnhanceControl }) {
+  return (
+    <div id={id} className="mt-1 grid gap-2 rounded-lg bg-raised p-3 text-xs leading-relaxed">
+      <p>{ENHANCE_HELP[control.key]}</p>
+      {control.type === "select" && (
+        <dl className="grid gap-2">
+          {control.options.map(({ value, label }) => (
+            <div key={value}>
+              <dt className="font-semibold">{label}</dt>
+              <dd className="text-muted">{optionHelp(control.key, value)}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
     </div>
   );
 }

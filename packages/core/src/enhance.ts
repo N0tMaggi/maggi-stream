@@ -94,7 +94,7 @@ export const ENHANCE_GROUPS: readonly { id: EnhanceGroup; label: string }[] = [
 export const ENHANCE_CONTROLS: readonly EnhanceControl[] = [
   {
     type: "select", key: "engine", group: "engine", label: "Engine", targets: BOTH,
-    description: "Driver leaves the picture to your browser and GPU driver, including RTX Video. Custom runs the live pipeline below.",
+    description: "Who improves the picture.",
     options: [{ value: "native", label: "Driver" }, { value: "custom", label: "Custom" }],
   },
   {
@@ -107,7 +107,7 @@ export const ENHANCE_CONTROLS: readonly EnhanceControl[] = [
   },
   {
     type: "select", key: "upscaler", group: "scaling", label: "Upscaler", targets: BOTH,
-    description: "How missing pixels are filled in. Edge directed is the sharpest and the heaviest.",
+    description: "How missing pixels are filled in.",
     options: [
       { value: "bilinear", label: "Bilinear" },
       { value: "lanczos", label: "Lanczos" },

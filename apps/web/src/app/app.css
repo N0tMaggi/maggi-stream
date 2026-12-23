@@ -35,6 +35,15 @@
     background: transparent;
   }
 
+  :root {
+    --panel-width: 22.5rem;
+  }
+
+  /* The header of the picture panel also holds the window buttons. */
+  :root:has(.window-controls) {
+    --panel-width: 26rem;
+  }
+
   button:not(:disabled),
   select:not(:disabled),
   summary {
@@ -77,6 +86,11 @@
   :has(> [data-controls="visible"]) > .player-surface {
     --subtitle-bottom: 6rem;
   }
+}
+
+/* In the player the window buttons come and go with the other controls. */
+:root:has([data-controls="hidden"]) .window-controls:not(:focus-within) {
+  opacity: 0;
 }
 
 /* Native range inputs. `--fill` is the filled share, set by ui/Slider. */

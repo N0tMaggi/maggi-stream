@@ -1,0 +1,28 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "main",
+  "description": "What the bundled page in the main window may call. No remote content has access.",
+  "local": true,
+  "windows": ["main"],
+  "permissions": [
+    "allow-server-address",
+    "allow-connect-server",
+    "allow-server-name",
+    "allow-session",
+    "allow-sign-in",
+    "allow-sign-out",
+    "allow-jellyfin-request",
+    "allow-player-open",
+    "allow-player-close",
+    "allow-player-load",
+    "allow-player-control",
+    "allow-player-enhance",
+    "allow-player-compare",
+    "allow-player-place",
+    "allow-player-capabilities",
+    "allow-player-stats",
+    "allow-set-fullscreen",
+    "allow-window-action",
+    "allow-window-maximized"
+  ]
+}

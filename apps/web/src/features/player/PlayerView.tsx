@@ -12,6 +12,7 @@ import { PictureContextMenu } from "../enhance/PictureContextMenu.tsx";
 import { PicturePanel } from "../enhance/PicturePanel.tsx";
 import { copySettings } from "../enhance/presetFile.ts";
 import { usePicture } from "../enhance/usePicture.ts";
+import { WindowControlsSpace } from "../window/WindowControls.tsx";
 import { itemPath, playPath } from "../media/links.ts";
 import { ControlBar } from "./ControlBar.tsx";
 import { EndScreen } from "./EndScreen.tsx";
@@ -133,7 +134,7 @@ export function PlayerView({ item, player: { controller, capabilities }, surface
   const busy = phase === "loading" || (phase === "ready" && (status === "loading" || status === "buffering"));
   const barClass = clsx(
     "absolute left-0 z-20 transition-opacity",
-    panelOpen ? "right-0 sm:right-90" : "right-0",
+    panelOpen ? "right-0 sm:right-(--panel-width)" : "right-0",
     idle && "opacity-0 focus-within:opacity-100",
   );
 
@@ -178,6 +179,7 @@ export function PlayerView({ item, player: { controller, capabilities }, surface
         <h1 className="min-w-0 truncate text-sm font-medium">
           {item.kind === "episode" ? `${item.seriesTitle ?? ""} ${episodeCode(item)} ${item.title}` : item.title}
         </h1>
+        <WindowControlsSpace className={clsx("-mr-3 ml-auto sm:-mr-5", panelOpen && "sm:hidden")} />
       </header>
       <div className={clsx(barClass, "bottom-0", panelOpen && "max-sm:hidden")}>
         <ControlBar

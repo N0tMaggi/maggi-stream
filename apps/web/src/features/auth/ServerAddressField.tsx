@@ -14,7 +14,11 @@ export function ServerAddressField({ address, onChange }: Props) {
   const [value, setValue] = useState(() => address.get() ?? "");
   const connect = useMutation({
     mutationFn: (next: string) => address.set(next),
-    onSuccess: () => onChange(true),
+    onSuccess: () => {
+      // The platform may have completed what was typed.
+      setValue(address.get() ?? "");
+      onChange(true);
+    },
   });
   const saved = value.trim() !== "" && value.trim() === address.get();
 
@@ -29,7 +33,9 @@ export function ServerAddressField({ address, onChange }: Props) {
         <TextField
           className="flex-1"
           label="Jellyfin address"
-          type="url"
+          inputMode="url"
+          autoCapitalize="none"
+          spellCheck={false}
           required
           placeholder="https://jellyfin.example.com"
           value={value}

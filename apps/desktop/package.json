@@ -4,9 +4,23 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "tauri": "tauri"
+    "dev": "tauri dev",
+    "build": "tauri build",
+    "tauri": "tauri",
+    "frontend:dev": "vite --host 127.0.0.1",
+    "frontend:build": "vite build",
+    "typecheck": "tsc -p .",
+    "test": "vitest run --passWithNoTests"
+  },
+  "dependencies": {
+    "@maggi-stream/core": "^0.1.0",
+    "@tauri-apps/api": "^2.13.0"
   },
   "devDependencies": {
-    "@tauri-apps/cli": "^2.13.1"
+    "@tailwindcss/vite": "^4.3.5",
+    "@tauri-apps/cli": "^2.13.1",
+    "@vitejs/plugin-react": "^6.4.0",
+    "jsdom": "^29.1.1",
+    "vite": "^8.4.5"
   }
 }

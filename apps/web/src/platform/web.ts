@@ -12,6 +12,7 @@ export function createWebPlatform(): Platform {
     kind: "web",
     api: new JellyfinApi(new HttpTransport(), browserDeviceProfile(browserMediaProbe())),
     serverAddress: null,
+    windowControls: null,
     config: loadConfig,
     async createPlayer(options) {
       const { createWebPlayer } = await import("@maggi-stream/player");

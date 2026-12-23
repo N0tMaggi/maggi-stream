@@ -3,6 +3,7 @@ import { useState } from "react";
 import type { DataRouter } from "react-router";
 import { RouterProvider } from "react-router/dom";
 import { sessionKey } from "../features/auth/session.ts";
+import { WindowControls } from "../features/window/WindowControls.tsx";
 import { PlatformContext, type Platform } from "../platform/platform.ts";
 import { ToastProvider } from "../ui/Toast.tsx";
 import { createQueryClient } from "./queryClient.ts";
@@ -16,6 +17,7 @@ export function App({ platform, router }: { platform: Platform; router: DataRout
       kind: platform.kind,
       api,
       serverAddress: platform.serverAddress,
+      windowControls: platform.windowControls,
       config: () => platform.config(),
       createPlayer: (options) => platform.createPlayer(options),
     };
@@ -27,6 +29,7 @@ export function App({ platform, router }: { platform: Platform; router: DataRout
       <QueryClientProvider client={queryClient}>
         <ToastProvider>
           <RouterProvider router={router} />
+          <WindowControls />
         </ToastProvider>
       </QueryClientProvider>
     </PlatformContext>

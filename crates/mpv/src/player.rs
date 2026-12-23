@@ -1,0 +1,600 @@
+use std::collections::BTreeMap;
+use std::fs;
+use std::path::PathBuf;
+use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::thread;
+use std::time::{Duration, Instant};
+
+use serde::Serialize;
+use serde_json::{Value, json};
+
+use crate::client::{Mpv, MpvEvent, Stats, TrackKind};
+use crate::config::MpvConfig;
+use crate::enhance::{EnhancePlan, EnhanceSettings, RenderContext, SourceInfo, plan};
+use crate::error::Result;
+
+/// Position updates are sent at most this often, everything else at once.
+const POSITION_INTERVAL: Duration = Duration::from_millis(250);
+/// Window resizing settles for this long before the filter chain is rebuilt.
+const RESIZE_SETTLE: Duration = Duration::from_millis(200);
+
+const OBSERVED: [&str; 11] = [
+    "pause",
+    "time-pos",
+    "duration",
+    "demuxer-cache-time",
+    "volume",
+    "mute",
+    "speed",
+    "paused-for-cache",
+    "seeking",
+    "eof-reached",
+    "video-dec-params",
+];
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Status {
+    #[default]
+    Idle,
+    Loading,
+    Playing,
+    Paused,
+    Buffering,
+    Ended,
+    Error,
+}
+
+/// Same shape as `PlayerState` in `packages/core/src/player.ts`.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PlayerState {
+    pub status: Status,
+    pub error: Option<String>,
+    pub position_seconds: f64,
+    pub duration_seconds: f64,
+    pub buffered_seconds: f64,
+    pub volume: f64,
+    pub muted: bool,
+    pub rate: f64,
+}
+
+impl Default for PlayerState {
+    fn default() -> Self {
+        Self {
+            status: Status::Idle,
+            error: None,
+            position_seconds: 0.0,
+            duration_seconds: 0.0,
+            buffered_seconds: 0.0,
+            volume: 1.0,
+            muted: false,
+            rate: 1.0,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum PlayerEvent {
+    State(PlayerState),
+    /// Warning or error from mpv, free of credentials.
+    Log(String),
+    /// mpv is gone. Create a new [`Player`] to continue.
+    Closed,
+}
+
+/// Which subtitles to show once a file has been opened.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub enum SubtitleChoice {
+    /// What the file marks as default.
+    #[default]
+    Automatic,
+    Off,
+    /// Place among the subtitle tracks inside the file, starting at 0.
+    Embedded(usize),
+    /// Separate file, loaded with the same headers.
+    External(String),
+}
+
+#[derive(Debug, Clone, Default)]
+pub struct LoadRequest {
+    pub url: String,
+    /// Sent with every request of this file. Kept out of the process list.
+    pub headers: BTreeMap<String, String>,
+    pub start_seconds: f64,
+    /// Place among the audio tracks inside the file, starting at 0. `None` for
+    /// the default track.
+    pub audio: Option<usize>,
+    pub subtitles: SubtitleChoice,
+}
+
+enum Message {
+    Mpv(MpvEvent),
+    Enhance(EnhanceSettings),
+    Compare(Option<f64>),
+    Surface { size: (u32, u32), hdr: bool },
+}
+
+#[derive(Default)]
+struct Shared {
+    state: PlayerState,
+    tracks: Option<(Option<usize>, SubtitleChoice)>,
+}
+
+fn lock(shared: &Mutex<Shared>) -> MutexGuard<'_, Shared> {
+    shared.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// Playback with state tracking and live picture enhancement.
+///
+/// Methods block until mpv has answered, usually well below a millisecond.
+pub struct Player {
+    mpv: Arc<Mpv>,
+    shared: Arc<Mutex<Shared>>,
+    messages: Sender<Message>,
+}
+
+impl Player {
+    /// Starts mpv without loading anything. `rtx_available` comes from
+    /// [`crate::display::nvidia_adapter`]. `on_event` runs on a worker thread
+    /// and may call back into the player.
+    pub fn start(
+        config: &MpvConfig,
+        rtx_available: bool,
+        on_event: impl Fn(PlayerEvent) + Send + 'static,
+    ) -> Result<Self> {
+        let (messages, inbox) = mpsc::channel();
+        let events = messages.clone();
+        let mpv = Arc::new(Mpv::spawn(config, move |event| {
+            // Fails only after the worker has ended.
+            let _ = events.send(Message::Mpv(event));
+        })?);
+        for property in OBSERVED {
+            mpv.observe(property)?;
+        }
+        let shared = Arc::new(Mutex::new(Shared::default()));
+        let worker = Worker {
+            mpv: Arc::downgrade(&mpv),
+            shared: Arc::clone(&shared),
+            shader_dir: config.cache_dir.join("shaders"),
+            on_event: Box::new(on_event),
+            flags: Flags {
+                paused: false,
+                ..Flags::default()
+            },
+            settings: EnhanceSettings::default(),
+            context: RenderContext {
+                source: None,
+                surface: (0, 0),
+                compare: None,
+                rtx_available,
+                hdr_display: false,
+            },
+            applied: EnhancePlan::default(),
+            sent: PlayerState::default(),
+            sent_at: Instant::now(),
+            enhance_due: None,
+        };
+        thread::Builder::new()
+            .name("mpv-player".into())
+            .stack_size(512 * 1024)
+            .spawn(move || worker.run(&inbox))?;
+        Ok(Self {
+            mpv,
+            shared,
+            messages,
+        })
+    }
+
+    /// Direct access for everything this type does not cover.
+    pub fn mpv(&self) -> &Mpv {
+        &self.mpv
+    }
+
+    pub fn state(&self) -> PlayerState {
+        lock(&self.shared).state.clone()
+    }
+
+    pub fn load(&self, request: LoadRequest) -> Result<()> {
+        {
+            let mut shared = lock(&self.shared);
+            shared.tracks = Some((request.audio, request.subtitles));
+            shared.state.status = Status::Loading;
+            shared.state.error = None;
+            shared.state.position_seconds = request.start_seconds;
+            shared.state.duration_seconds = 0.0;
+        }
+        self.mpv.set_paused(false)?;
+        self.mpv
+            .load(&request.url, &request.headers, request.start_seconds)
+    }
+
+    /// Unloads the file and frees its buffers. mpv keeps running.
+    pub fn stop(&self) -> Result<()> {
+        self.mpv.stop()
+    }
+
+    pub fn play(&self) -> Result<()> {
+        self.mpv.set_paused(false)
+    }
+
+    pub fn pause(&self) -> Result<()> {
+        self.mpv.set_paused(true)
+    }
+
+    pub fn seek(&self, seconds: f64) -> Result<()> {
+        self.mpv.seek(seconds)
+    }
+
+    pub fn set_volume(&self, volume: f64) -> Result<()> {
+        self.mpv.set_volume(volume)
+    }
+
+    pub fn set_muted(&self, muted: bool) -> Result<()> {
+        self.mpv.set_muted(muted)
+    }
+
+    pub fn set_rate(&self, rate: f64) -> Result<()> {
+        self.mpv.set_rate(rate)
+    }
+
+    pub fn stats(&self) -> Result<Stats> {
+        self.mpv.stats()
+    }
+
+    /// Applies live. Rapid changes are merged, only the latest one counts.
+    pub fn set_enhance(&self, settings: EnhanceSettings) {
+        let _ = self.messages.send(Message::Enhance(settings));
+    }
+
+    /// Split position across the picture, original on the left. Needs the
+    /// custom engine. RTX filters run earlier and therefore affect both sides.
+    pub fn set_compare(&self, split: Option<f64>) {
+        let _ = self
+            .messages
+            .send(Message::Compare(split.filter(|s| s.is_finite())));
+    }
+
+    /// Size of the video surface in physical pixels and whether its monitor
+    /// currently runs in HDR.
+    pub fn set_surface(&self, size: (u32, u32), hdr: bool) {
+        let _ = self.messages.send(Message::Surface { size, hdr });
+    }
+}
+
+/// Raw playback flags from which the status is derived.
+#[derive(Default)]
+struct Flags {
+    loaded: bool,
+    paused: bool,
+    waiting: bool,
+    seeking: bool,
+    ended: bool,
+}
+
+struct Worker {
+    mpv: std::sync::Weak<Mpv>,
+    shared: Arc<Mutex<Shared>>,
+    shader_dir: PathBuf,
+    on_event: Box<dyn Fn(PlayerEvent) + Send>,
+    flags: Flags,
+    settings: EnhanceSettings,
+    context: RenderContext,
+    applied: EnhancePlan,
+    sent: PlayerState,
+    sent_at: Instant,
+    enhance_due: Option<Instant>,
+}
+
+impl Worker {
+    fn run(mut self, inbox: &Receiver<Message>) {
+        loop {
+            let message = match self.enhance_due {
+                None => inbox.recv().map_err(|_| RecvTimeoutError::Disconnected),
+                Some(due) => inbox.recv_timeout(due.saturating_duration_since(Instant::now())),
+            };
+            match message {
+                Ok(Message::Mpv(MpvEvent::Closed)) | Err(RecvTimeoutError::Disconnected) => break,
+                Ok(message) => self.handle(message),
+                Err(RecvTimeoutError::Timeout) => {
+                    self.enhance_due = None;
+                    self.apply_enhance();
+                }
+            }
+        }
+        (self.on_event)(PlayerEvent::Closed);
+    }
+
+    fn handle(&mut self, message: Message) {
+        match message {
+            Message::Mpv(event) => self.handle_event(event),
+            Message::Enhance(settings) => {
+                self.settings = settings;
+                self.schedule_enhance(Duration::ZERO);
+            }
+            Message::Compare(split) => {
+                self.context.compare = split;
+                self.schedule_enhance(Duration::ZERO);
+            }
+            Message::Surface { size, hdr } => {
+                if (self.context.surface, self.context.hdr_display) != (size, hdr) {
+                    self.context.surface = size;
+                    self.context.hdr_display = hdr;
+                    // Restarts the wait on purpose, a drag sends many sizes.
+                    self.enhance_due = Some(Instant::now() + RESIZE_SETTLE);
+                }
+            }
+        }
+    }
+
+    fn schedule_enhance(&mut self, delay: Duration) {
+        let due = Instant::now() + delay;
+        self.enhance_due = Some(self.enhance_due.map_or(due, |current| current.min(due)));
+    }
+
+    fn handle_event(&mut self, event: MpvEvent) {
+        match event {
+            MpvEvent::Property { name, value } => self.handle_property(&name, &value),
+            MpvEvent::StartFile => {
+                self.flags = Flags {
+                    paused: self.flags.paused,
+                    ..Flags::default()
+                };
+                self.update(|state| state.error = None);
+            }
+            MpvEvent::FileLoaded => {
+                self.flags.loaded = true;
+                self.select_tracks();
+                self.update(|_| {});
+            }
+            MpvEvent::EndFile { reason, error } => {
+                // `stop` and `redirect` mean that something else follows.
+                self.flags.loaded = false;
+                self.flags.ended = reason == "eof";
+                if reason == "error" {
+                    let text = error.unwrap_or_else(|| "The file could not be played.".into());
+                    self.update(|state| state.error = Some(text));
+                } else if reason != "redirect" {
+                    self.update(|_| {});
+                }
+            }
+            MpvEvent::Log { level, text } => {
+                (self.on_event)(PlayerEvent::Log(format!("{level}: {text}")));
+            }
+            MpvEvent::PlaybackRestart | MpvEvent::Closed => {}
+        }
+    }
+
+    fn handle_property(&mut self, name: &str, value: &Value) {
+        let flag = value.as_bool().unwrap_or(false);
+        let number = value.as_f64();
+        match name {
+            "pause" => self.flags.paused = flag,
+            "paused-for-cache" => self.flags.waiting = flag,
+            "seeking" => self.flags.seeking = flag,
+            "eof-reached" => self.flags.ended = flag,
+            "video-dec-params" => {
+                self.context.source = source_info(value);
+                if self.context.source.is_some() {
+                    self.schedule_enhance(Duration::ZERO);
+                }
+                return;
+            }
+            _ => {}
+        }
+        self.update(|state| match (name, number) {
+            ("time-pos", Some(seconds)) => state.position_seconds = seconds.max(0.0),
+            ("duration", Some(seconds)) => state.duration_seconds = seconds,
+            ("demuxer-cache-time", Some(seconds)) => state.buffered_seconds = seconds,
+            ("volume", Some(percent)) => state.volume = (percent / 100.0).clamp(0.0, 1.0),
+            ("speed", Some(rate)) => state.rate = rate,
+            ("mute", _) => state.muted = flag,
+            _ => {}
+        });
+    }
+
+    fn update(&mut self, change: impl FnOnce(&mut PlayerState)) {
+        let state = {
+            let mut shared = lock(&self.shared);
+            change(&mut shared.state);
+            shared.state.status = self.flags.status(&shared.state);
+            shared.state.clone()
+        };
+        let only_time_moved = PlayerState {
+            position_seconds: self.sent.position_seconds,
+            buffered_seconds: self.sent.buffered_seconds,
+            ..state.clone()
+        } == self.sent;
+        if state == self.sent || (only_time_moved && self.sent_at.elapsed() < POSITION_INTERVAL) {
+            return;
+        }
+        self.sent = state.clone();
+        self.sent_at = Instant::now();
+        (self.on_event)(PlayerEvent::State(state));
+    }
+
+    fn select_tracks(&self) {
+        let (Some(mpv), Some((audio, subtitles))) =
+            (self.mpv.upgrade(), lock(&self.shared).tracks.take())
+        else {
+            return;
+        };
+        let tracks = mpv.tracks().unwrap_or_default();
+        let find = |kind: TrackKind, position: usize| {
+            tracks
+                .iter()
+                .filter(|t| t.kind == kind && !t.external)
+                .nth(position)
+                .map(|t| t.id)
+        };
+        let result = audio
+            .and_then(|position| find(TrackKind::Audio, position))
+            .map_or(Ok(()), |id| mpv.select_track(TrackKind::Audio, Some(id)))
+            .and_then(|()| match subtitles {
+                SubtitleChoice::Automatic => Ok(()),
+                SubtitleChoice::Off => mpv.select_track(TrackKind::Subtitle, None),
+                SubtitleChoice::Embedded(position) => {
+                    mpv.select_track(TrackKind::Subtitle, find(TrackKind::Subtitle, position))
+                }
+                SubtitleChoice::External(url) => mpv.add_subtitle(&url),
+            });
+        self.report(result);
+    }
+
+    fn apply_enhance(&mut self) {
+        let Some(mpv) = self.mpv.upgrade() else {
+            return;
+        };
+        let next = plan(&self.settings, &self.context);
+        let result = self.apply(&mpv, &next);
+        // Remembered even after a failure, otherwise every resize would repeat it.
+        self.applied = next;
+        self.report(result);
+    }
+
+    fn apply(&self, mpv: &Mpv, next: &EnhancePlan) -> Result<()> {
+        for option in &next.options {
+            if !self.applied.options.contains(option) {
+                mpv.set(option.0, option.1)?;
+            }
+        }
+        if next.filters != self.applied.filters {
+            mpv.set("vf", next.filters.as_str())?;
+        }
+        // Values first, so that a new shader starts with the right ones.
+        if next.parameters != self.applied.parameters && next.shader.is_some() {
+            mpv.set("glsl-shader-opts", next.parameter_list())?;
+        }
+        if next.shader != self.applied.shader {
+            let files = match &next.shader {
+                None => json!([]),
+                Some(shader) => {
+                    fs::create_dir_all(&self.shader_dir)?;
+                    let path = self.shader_dir.join(&shader.name);
+                    fs::write(&path, &shader.source)?;
+                    json!([path])
+                }
+            };
+            mpv.set("glsl-shaders", files)?;
+        }
+        Ok(())
+    }
+
+    fn report(&self, result: Result<()>) {
+        if let Err(error) = result {
+            (self.on_event)(PlayerEvent::Log(format!("error: {error}")));
+        }
+    }
+}
+
+impl Flags {
+    fn status(&self, state: &PlayerState) -> Status {
+        if state.error.is_some() {
+            Status::Error
+        } else if self.ended {
+            Status::Ended
+        } else if !self.loaded {
+            match state.status {
+                Status::Loading => Status::Loading,
+                _ => Status::Idle,
+            }
+        } else if self.paused {
+            Status::Paused
+        } else if self.waiting || self.seeking {
+            Status::Buffering
+        } else {
+            Status::Playing
+        }
+    }
+}
+
+fn source_info(parameters: &Value) -> Option<SourceInfo> {
+    let size = |key: &str| {
+        let value = parameters.get(key)?.as_u64()?;
+        u32::try_from(value).ok().filter(|v| *v > 0)
+    };
+    let transfer = parameters
+        .get("gamma")
+        .and_then(Value::as_str)
+        .unwrap_or_default();
+    Some(SourceInfo {
+        width: size("w")?,
+        height: size("h")?,
+        hdr: matches!(transfer, "pq" | "hlg"),
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn status_priorities() {
+        let state = PlayerState::default();
+        let status = |flags: Flags| flags.status(&state);
+        assert_eq!(status(Flags::default()), Status::Idle);
+        assert_eq!(
+            status(Flags {
+                loaded: true,
+                ..Default::default()
+            }),
+            Status::Playing
+        );
+        assert_eq!(
+            status(Flags {
+                loaded: true,
+                waiting: true,
+                ..Default::default()
+            }),
+            Status::Buffering
+        );
+        assert_eq!(
+            status(Flags {
+                loaded: true,
+                waiting: true,
+                paused: true,
+                ..Default::default()
+            }),
+            Status::Paused
+        );
+        assert_eq!(
+            status(Flags {
+                loaded: true,
+                ended: true,
+                ..Default::default()
+            }),
+            Status::Ended
+        );
+        let loading = PlayerState {
+            status: Status::Loading,
+            ..Default::default()
+        };
+        assert_eq!(Flags::default().status(&loading), Status::Loading);
+        let failed = PlayerState {
+            error: Some("x".into()),
+            ..Default::default()
+        };
+        assert_eq!(
+            Flags {
+                loaded: true,
+                ..Default::default()
+            }
+            .status(&failed),
+            Status::Error
+        );
+    }
+
+    #[test]
+    fn detects_hdr_sources() {
+        assert_eq!(
+            source_info(&json!({"w": 3840, "h": 1608, "gamma": "pq"})),
+            Some(SourceInfo {
+                width: 3840,
+                height: 1608,
+                hdr: true
+            })
+        );
+        assert_eq!(source_info(&Value::Null), None);
+    }
+}

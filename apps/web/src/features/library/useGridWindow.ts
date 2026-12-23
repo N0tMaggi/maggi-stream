@@ -50,10 +50,11 @@ export function useGridWindow() {
 
   useLayoutEffect(() => {
     update();
-    window.addEventListener("scroll", update, { passive: true });
+    // Captured, because in the desktop app a container scrolls instead of the window.
+    window.addEventListener("scroll", update, { passive: true, capture: true });
     window.addEventListener("resize", update);
     return () => {
-      window.removeEventListener("scroll", update);
+      window.removeEventListener("scroll", update, { capture: true });
       window.removeEventListener("resize", update);
     };
   }, [update]);

@@ -4,6 +4,7 @@ import { Columns2, Copy, Download, Pencil, RotateCcw, Save, Trash2, X } from "lu
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Button, IconButton } from "../../ui/Button.tsx";
 import { Select, type SelectOption } from "../../ui/Select.tsx";
+import { WindowControlsSpace } from "../window/WindowControls.tsx";
 import { ControlRow } from "./ControlRow.tsx";
 import { compareReason, customEngineProblem, disabledReason, sharedReason, visibleGroups } from "./controls.ts";
 import { ImportPresetsButton } from "./ImportPresetsButton.tsx";
@@ -44,7 +45,7 @@ export function PicturePanel({ picture, comparing, onCompare, onCopy, onReset, o
         if (event.key === "Escape" && event.currentTarget.contains(event.target as Node)) onClose();
       }}
       aria-label="Picture settings"
-      className="absolute inset-y-0 right-0 z-30 flex w-90 flex-col border-l border-line bg-surface outline-none max-sm:inset-x-0 max-sm:top-auto max-sm:h-[58dvh] max-sm:w-auto max-sm:rounded-t-xl max-sm:border-t max-sm:border-l-0"
+      className="absolute inset-y-0 right-0 z-30 flex w-(--panel-width) flex-col border-l border-line bg-surface outline-none max-sm:inset-x-0 max-sm:top-auto max-sm:h-[58dvh] max-sm:w-auto max-sm:rounded-t-xl max-sm:border-t max-sm:border-l-0"
     >
       <header className="flex h-14 shrink-0 items-center gap-1 border-b border-line pr-2 pl-4">
         <h2 className="flex-1 font-semibold tracking-tight">Picture</h2>
@@ -54,6 +55,7 @@ export function PicturePanel({ picture, comparing, onCompare, onCopy, onReset, o
         <IconButton label="Copy settings" onClick={onCopy}><Copy /></IconButton>
         <IconButton label="Reset picture" onClick={onReset}><RotateCcw /></IconButton>
         <IconButton label="Close picture settings" onClick={onClose}><X /></IconButton>
+        <WindowControlsSpace className="-mr-2 ml-1 border-l border-line max-sm:hidden" />
       </header>
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-6">
         <Presets picture={picture} onTask={setTask} />

@@ -1,0 +1,30 @@
+fn main() {
+    // Only listed commands get a permission, and only capabilities/main.json grants them.
+    let commands = tauri_build::AppManifest::new().commands(&[
+        "server_address",
+        "connect_server",
+        "server_name",
+        "session",
+        "sign_in",
+        "sign_out",
+        "jellyfin_request",
+        "player_open",
+        "player_close",
+        "player_load",
+        "player_control",
+        "player_enhance",
+        "player_compare",
+        "player_place",
+        "player_capabilities",
+        "player_stats",
+        "set_fullscreen",
+        "window_action",
+        "window_maximized",
+    ]);
+    if let Err(error) =
+        tauri_build::try_build(tauri_build::Attributes::new().app_manifest(commands))
+    {
+        println!("cargo:warning={error:#}");
+        std::process::exit(1);
+    }
+}

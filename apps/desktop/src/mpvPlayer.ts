@@ -1,0 +1,199 @@
+import {
+  DEFAULT_ENHANCE, type EnhanceSettings, type PlaybackSource, type PlayerBackend, type PlayerCapabilities,
+  type PlayerState, type PlayerStats,
+} from "@maggi-stream/core";
+import { Channel } from "@tauri-apps/api/core";
+import { call } from "./ipc.ts";
+import { LatestSender } from "./latest.ts";
+import { toMpvSource } from "./source.ts";
+
+type PageEvent = { type: "state"; state: PlayerState } | { type: "capabilities" } | { type: "closed" };
+
+type Control =
+  | { type: "play" } | { type: "pause" }
+  | { type: "seek"; seconds: number }
+  | { type: "volume"; volume: number }
+  | { type: "muted"; muted: boolean }
+  | { type: "rate"; rate: number };
+
+export interface MpvPlayerOptions {
+  onCapabilitiesChange?(): void;
+}
+
+const IDLE: PlayerState = {
+  status: "idle", error: null, positionSeconds: 0, durationSeconds: 0, bufferedSeconds: 0, volume: 1, muted: false, rate: 1,
+};
+
+/**
+ * Drives mpv, whose picture sits behind the page. `mount` keeps the native
+ * surface below `host`; everything above `host` has to be transparent.
+ */
+export class MpvPlayer implements PlayerBackend {
+  readonly kind = "desktop";
+  readonly #options: MpvPlayerOptions;
+  readonly #listeners = new Set<(state: PlayerState) => void>();
+  readonly #volume = new LatestSender<number>((volume) => this.#control({ type: "volume", volume }));
+  readonly #position = new LatestSender<number>((seconds) => this.#control({ type: "seek", seconds }));
+  readonly #enhance = new LatestSender<EnhanceSettings>((settings) => this.#call("player_enhance", { settings }));
+  readonly #compare = new LatestSender<number | null>((split) => this.#call("player_compare", { split }));
+  #id: number | null = null;
+  #opening: Promise<void> | null = null;
+  #destroyed = false;
+  #host: HTMLElement | null = null;
+  #resize: ResizeObserver | null = null;
+  #state = IDLE;
+  #settings: EnhanceSettings = DEFAULT_ENHANCE;
+  #split: number | null = null;
+
+  constructor(options: MpvPlayerOptions = {}) {
+    this.#options = options;
+  }
+
+  async capabilities(): Promise<PlayerCapabilities> {
+    const rtx = await call<{ rtxSuperResolution: boolean; rtxHdr: boolean }>("player_capabilities");
+    return { target: "mpv", customPipeline: true, customPipelineReason: null, compare: true, ...rtx };
+  }
+
+  async mount(host: HTMLElement): Promise<void> {
+    this.#host = host;
+    await this.#open();
+    this.#resize = new ResizeObserver(() => this.#place());
+    this.#resize.observe(host);
+  }
+
+  async load(source: PlaybackSource): Promise<void> {
+    // mpv may have crashed on the previous file.
+    await this.#open();
+    this.#update({
+      status: "loading", error: null, positionSeconds: source.startSeconds, durationSeconds: source.durationSeconds ?? 0,
+    });
+    await this.#call("player_load", { source: toMpvSource(source) });
+  }
+
+  play(): Promise<void> {
+    return this.#control({ type: "play" });
+  }
+
+  pause(): Promise<void> {
+    return this.#control({ type: "pause" });
+  }
+
+  async seek(seconds: number): Promise<void> {
+    this.#position.push(seconds);
+  }
+
+  setVolume(volume: number): void {
+    this.#update({ volume });
+    this.#volume.push(volume);
+  }
+
+  setMuted(muted: boolean): void {
+    this.#update({ muted });
+    void this.#control({ type: "muted", muted }).catch(() => undefined);
+  }
+
+  setRate(rate: number): void {
+    this.#update({ rate });
+    void this.#control({ type: "rate", rate }).catch(() => undefined);
+  }
+
+  setEnhance(settings: EnhanceSettings): void {
+    this.#settings = settings;
+    this.#enhance.push(settings);
+  }
+
+  setCompare(split: number | null): void {
+    this.#split = split;
+    this.#compare.push(split);
+  }
+
+  getState(): PlayerState {
+    return this.#state;
+  }
+
+  subscribe(listener: (state: PlayerState) => void): () => void {
+    this.#listeners.add(listener);
+    return () => this.#listeners.delete(listener);
+  }
+
+  stats(): Promise<PlayerStats> {
+    return this.#call("player_stats");
+  }
+
+  async destroy(): Promise<void> {
+    this.#destroyed = true;
+    this.#listeners.clear();
+    this.#resize?.disconnect();
+    // Otherwise a player that is still starting would stay behind.
+    await this.#opening?.catch(() => undefined);
+    await this.#close();
+  }
+
+  #open(): Promise<void> {
+    if (this.#id !== null) return Promise.resolve();
+    this.#opening ??= this.#start().finally(() => {
+      this.#opening = null;
+    });
+    return this.#opening;
+  }
+
+  async #start(): Promise<void> {
+    const events = new Channel<PageEvent>();
+    const id = await call<number>("player_open", { events });
+    this.#id = id;
+    if (this.#destroyed) return this.#close();
+    events.onmessage = (event) => this.#onEvent(id, event);
+    this.#place();
+    this.#enhance.push(this.#settings);
+    this.#compare.push(this.#split);
+    this.#volume.push(this.#state.volume);
+    await this.#control({ type: "muted", muted: this.#state.muted });
+  }
+
+  async #close(): Promise<void> {
+    if (this.#id === null) return;
+    const id = this.#id;
+    this.#id = null;
+    await call("player_close", { id });
+  }
+
+  #onEvent(id: number, event: PageEvent): void {
+    if (id !== this.#id) return;
+    switch (event.type) {
+      case "state":
+        this.#update(event.state);
+        break;
+      case "capabilities":
+        this.#options.onCapabilitiesChange?.();
+        break;
+      case "closed":
+        void this.#close().catch(() => undefined);
+        this.#update({ status: "error", error: "The player stopped unexpectedly." });
+        break;
+    }
+  }
+
+  /** Tells Rust how far `host` is from the edges of the page. */
+  #place(): void {
+    if (!this.#host || this.#id === null) return;
+    const { left, top, right, bottom } = this.#host.getBoundingClientRect();
+    const insets = { left, top, right: innerWidth - right, bottom: innerHeight - bottom };
+    void this.#call("player_place", { insets }).catch(() => undefined);
+  }
+
+  #update(change: Partial<PlayerState>): void {
+    if (this.#destroyed) return;
+    this.#state = { ...this.#state, ...change };
+    this.#listeners.forEach((listener) => listener(this.#state));
+  }
+
+  #control(control: Control): Promise<void> {
+    return this.#call("player_control", { control });
+  }
+
+  async #call<T = void>(command: string, args: Record<string, unknown> = {}): Promise<T> {
+    // Without a running mpv there is nothing to change. `#start` sends the current values.
+    if (this.#id === null) return undefined as T;
+    return call<T>(command, { id: this.#id, ...args });
+  }
+}

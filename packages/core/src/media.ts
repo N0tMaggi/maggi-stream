@@ -1,0 +1,193 @@
+/** Normalised view of a Jellyfin library. The UI never sees raw Jellyfin DTOs. */
+
+export type ItemKind = "movie" | "series" | "season" | "episode" | "collection" | "folder" | "other";
+export type ImageKind = "poster" | "backdrop" | "thumb" | "logo";
+
+export interface User {
+  id: string;
+  name: string;
+  hasAvatar: boolean;
+}
+
+export interface Library {
+  id: string;
+  name: string;
+  kind: "movies" | "series" | "mixed";
+}
+
+export interface MediaItem {
+  id: string;
+  kind: ItemKind;
+  title: string;
+  overview: string | null;
+  year: number | null;
+  runtimeSeconds: number | null;
+  communityRating: number | null;
+  officialRating: string | null;
+  genres: string[];
+  seriesId: string | null;
+  seriesTitle: string | null;
+  seasonId: string | null;
+  seasonNumber: number | null;
+  episodeNumber: number | null;
+  /** Image tags by kind. A missing kind means the server has no such image. */
+  images: Partial<Record<ImageKind, { itemId: string; tag: string }>>;
+  played: boolean;
+  favorite: boolean;
+  positionSeconds: number;
+  /** 0 to 1. */
+  progress: number;
+  unplayedCount: number;
+}
+
+export interface Person {
+  id: string;
+  name: string;
+  role: string | null;
+  imageTag: string | null;
+}
+
+export interface MediaItemDetails extends MediaItem {
+  tagline: string | null;
+  studios: string[];
+  people: Person[];
+  versions: MediaVersion[];
+}
+
+export interface MediaVersion {
+  id: string;
+  name: string;
+  container: string | null;
+  sizeBytes: number | null;
+  bitrate: number | null;
+  video: VideoTrack | null;
+  audio: AudioTrack[];
+  subtitles: SubtitleTrack[];
+}
+
+export interface VideoTrack {
+  codec: string;
+  width: number;
+  height: number;
+  bitrate: number | null;
+  frameRate: number | null;
+  range: "SDR" | "HDR";
+}
+
+export interface AudioTrack {
+  /** Jellyfin stream index. */
+  index: number;
+  label: string;
+  language: string | null;
+  codec: string;
+  channels: number | null;
+  isDefault: boolean;
+}
+
+export interface SubtitleTrack {
+  index: number;
+  label: string;
+  language: string | null;
+  codec: string;
+  isDefault: boolean;
+  isForced: boolean;
+  /** Text tracks render in the client, image tracks need the server to burn them in. */
+  isText: boolean;
+}
+
+export interface ItemQuery {
+  libraryId?: string;
+  kinds?: ItemKind[];
+  search?: string;
+  genre?: string;
+  favorite?: boolean;
+  unplayed?: boolean;
+  sort?: "name" | "added" | "released" | "rating" | "random";
+  descending?: boolean;
+  offset?: number;
+  limit?: number;
+}
+
+export interface Page<T> {
+  items: T[];
+  total: number;
+}
+
+export interface PlaybackRequest {
+  itemId: string;
+  versionId?: string;
+  audioIndex?: number;
+  /** `null` switches subtitles off, `undefined` keeps the server's choice. */
+  subtitleIndex?: number | null;
+  startSeconds?: number;
+  /** Bits per second. `undefined` means original quality. */
+  maxBitrate?: number;
+}
+
+export interface PlaybackSource {
+  itemId: string;
+  versionId: string;
+  playSessionId: string;
+  method: "direct" | "remux" | "transcode";
+  protocol: "file" | "hls";
+  url: string;
+  /** Only the desktop client needs these; never put credentials in `url`. */
+  headers: Record<string, string>;
+  startSeconds: number;
+  durationSeconds: number | null;
+  audioIndex: number | null;
+  subtitleIndex: number | null;
+  /** WebVTT for the selected text track. */
+  subtitleUrl: string | null;
+  version: MediaVersion;
+}
+
+export interface PlaybackProgress {
+  source: PlaybackSource;
+  positionSeconds: number;
+  paused: boolean;
+  muted: boolean;
+  /** 0 to 1. */
+  volume: number;
+}
+
+/** Thrown by every `MediaApi` method. */
+export class ApiError extends Error {
+  readonly code: "unauthorized" | "forbidden" | "not-found" | "rate-limited" | "unreachable" | "unknown";
+  constructor(code: ApiError["code"], message: string) {
+    super(message);
+    this.name = "ApiError";
+    this.code = code;
+  }
+}
+
+export interface MediaApi {
+  /** Resolves to `null` when nobody is signed in. */
+  session(): Promise<User | null>;
+  login(username: string, password: string): Promise<User>;
+  logout(): Promise<void>;
+
+  libraries(): Promise<Library[]>;
+  resume(limit?: number): Promise<MediaItem[]>;
+  nextUp(limit?: number): Promise<MediaItem[]>;
+  latest(libraryId: string, limit?: number): Promise<MediaItem[]>;
+  items(query: ItemQuery): Promise<Page<MediaItem>>;
+  genres(libraryId: string): Promise<string[]>;
+  item(id: string): Promise<MediaItemDetails>;
+  seasons(seriesId: string): Promise<MediaItem[]>;
+  episodes(seriesId: string, seasonId: string): Promise<MediaItem[]>;
+  similar(id: string, limit?: number): Promise<MediaItem[]>;
+
+  setFavorite(id: string, favorite: boolean): Promise<void>;
+  setPlayed(id: string, played: boolean): Promise<void>;
+
+  playback(request: PlaybackRequest): Promise<PlaybackSource>;
+  reportStart(progress: PlaybackProgress): Promise<void>;
+  reportProgress(progress: PlaybackProgress): Promise<void>;
+  /** Must survive the page being closed (`fetch` with `keepalive`). */
+  reportStopped(progress: PlaybackProgress): Promise<void>;
+
+  imageUrl(item: MediaItem, kind: ImageKind, width: number): string | null;
+  personImageUrl(person: Person, width: number): string | null;
+  avatarUrl(user: User): string | null;
+}

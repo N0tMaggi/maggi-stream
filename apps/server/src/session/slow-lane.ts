@@ -1,4 +1,4 @@
-import { setTimeout as delay } from "node:timers/promises";
+const delay = (ms: number): Promise<void> => new Promise((resolve) => { setTimeout(resolve, ms); });
 
 export interface SlowLaneOptions {
   /** Pause before every admission, which bounds the throughput per key. */

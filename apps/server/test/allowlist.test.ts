@@ -3,13 +3,17 @@ import { matchRoute } from "../src/proxy/allowlist.ts";
 import { cleanQuery, stripCredentials, stripCredentialsFromJson } from "../src/proxy/credentials.ts";
 import { ITEM } from "./harness.ts";
 
+const PROVIDER = "0a".repeat(16);
+const REFUSED = [null, "method-not-allowed"];
+
 describe("matchRoute", () => {
   it.each([
     ["GET", "/UserViews"], ["GET", "/Items"], ["GET", `/Items/${ITEM}`], ["GET", `/Shows/${ITEM}/Episodes`],
     ["POST", `/Items/${ITEM}/PlaybackInfo`], ["DELETE", `/UserFavoriteItems/${ITEM}`],
     ["GET", `/videos/01234567-89ab-cdef-0123-456789abcdef/master.m3u8`], ["GET", `/Videos/${ITEM}/hls1/main/-1.mp4`],
     ["GET", `/Videos/${ITEM}/${ITEM}/Subtitles/2/0/Stream.vtt`], ["HEAD", `/Videos/${ITEM}/stream`],
-    ["GET", `/Items/${ITEM}/Images/Primary`],
+    ["GET", `/Items/${ITEM}/Images/Primary`], ["GET", `/Items/${ITEM}/RemoteSearch/Subtitles/ger`],
+    ["POST", `/Items/${ITEM}/RemoteSearch/Subtitles/${PROVIDER}_srt-ger-123-sdh`],
   ])("allows %s %s", (method, path) => {
     expect(matchRoute(method, path)).toMatchObject({ path });
   });
@@ -22,6 +26,17 @@ describe("matchRoute", () => {
     `/Items/${ITEM}%00`, `/Items/${ITEM}%0a`, "/Items\n", "/%zz", `/Items/${ITEM}/Images/Primary/..`,
   ])("refuses %j", (path) => {
     expect(matchRoute("GET", path)).toBeNull();
+  });
+
+  it.each([
+    "", "ger", PROVIDER, `${PROVIDER}_`, `${PROVIDER}_a/b`, `${PROVIDER}_a%2Fb`, `${PROVIDER}_a%252Fb`, `${PROVIDER}_a%20b`,
+    `${PROVIDER}_a%3Fb`, `${PROVIDER}_a;b`, `${PROVIDER}_a%0a`, `${PROVIDER}_%C3%A4`, `${PROVIDER}_${"a".repeat(513)}`, `xyz_${PROVIDER}`, "..",
+  ])("does not download subtitle %j", (id) => {
+    expect(REFUSED).toContain(matchRoute("POST", `/Items/${ITEM}/RemoteSearch/Subtitles/${id}`));
+  });
+
+  it.each(["de", "germ", "g-r", "ge%72r", "..", `${PROVIDER}_srt-ger-1`])("does not search in language %j", (language) => {
+    expect(REFUSED).toContain(matchRoute("GET", `/Items/${ITEM}/RemoteSearch/Subtitles/${language}`));
   });
 
   it("refuses other methods on known paths", () => {

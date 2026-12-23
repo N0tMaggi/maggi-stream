@@ -8,6 +8,9 @@ pub struct User {
     pub id: String,
     pub name: String,
     pub avatar_tag: Option<String>,
+    /// May search and download subtitles. Missing in sessions stored by older versions.
+    #[serde(default)]
+    pub can_manage_subtitles: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize)]

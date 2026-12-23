@@ -37,10 +37,14 @@ dto!(ServerInfoDto {
     version: String,
     product_name: String,
 });
+dto!(UserPolicyDto {
+    enable_subtitle_management: bool,
+});
 dto!(UserDto {
     id: String,
     name: String,
     primary_image_tag: Option<String>,
+    policy: UserPolicyDto,
 });
 dto!(AuthenticationDto {
     user: UserDto,

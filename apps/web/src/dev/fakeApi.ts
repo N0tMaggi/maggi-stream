@@ -1,14 +1,13 @@
 import {
   ApiError, type ItemQuery, type Library, type MediaApi, type MediaItem, type Page, type PlaybackProgress,
-  type PlaybackRequest, type User,
+  type PlaybackRequest, type SubtitleTrack, type User,
 } from "@maggi-stream/core";
-import { createFakeItems, fakeDetails, fakeVersions, GENRES } from "./fakeLibrary.ts";
+import { createFakeItems, fakeDetails, fakeRemoteSubtitles, fakeVersions, GENRES } from "./fakeLibrary.ts";
 
 const LIBRARIES: Library[] = [
   { id: "movies", name: "Movies", kind: "movies" },
   { id: "shows", name: "Shows", kind: "series" },
 ];
-const USER: User = { id: "user-1", name: "demo", hasAvatar: false };
 const SESSION_KEY = "maggi-stream.fake-session";
 
 export interface FakeApi extends MediaApi {
@@ -18,11 +17,13 @@ export interface FakeApi extends MediaApi {
 }
 
 /** An in-memory server. Any password works except `wrong`. */
-export function createFakeApi({ signedIn = false, delayMs = 0 } = {}): FakeApi {
+export function createFakeApi({ signedIn = false, delayMs = 0, canManageSubtitles = true } = {}): FakeApi {
+  const user: User = { id: "user-1", name: "demo", hasAvatar: false, canManageSubtitles };
   const items = createFakeItems();
   const reports: FakeApi["reports"] = [];
   if (signedIn) sessionStorage.setItem(SESSION_KEY, "1");
   let playSession = 0;
+  const downloaded = new Map<string, SubtitleTrack[]>();
 
   const isSignedIn = () => sessionStorage.getItem(SESSION_KEY) === "1";
   const wait = () => new Promise((resolve) => setTimeout(resolve, delayMs));
@@ -48,7 +49,7 @@ export function createFakeApi({ signedIn = false, delayMs = 0 } = {}): FakeApi {
     expireSession: () => sessionStorage.removeItem(SESSION_KEY),
     session: async () => {
       await wait();
-      return isSignedIn() ? USER : null;
+      return isSignedIn() ? user : null;
     },
     async login(username, password) {
       await wait();
@@ -56,7 +57,7 @@ export function createFakeApi({ signedIn = false, delayMs = 0 } = {}): FakeApi {
       if (username === "offline") throw new ApiError("unreachable", "No answer");
       if (password === "wrong") throw new ApiError("unauthorized", "Wrong password");
       sessionStorage.setItem(SESSION_KEY, "1");
-      return USER;
+      return user;
     },
     async logout() {
       sessionStorage.removeItem(SESSION_KEY);
@@ -75,7 +76,14 @@ export function createFakeApi({ signedIn = false, delayMs = 0 } = {}): FakeApi {
     similar: (id, limit = 12) => guarded(() => items.filter((item) => item.kind === find(id).kind && item.id !== id).slice(20, 20 + limit)),
     setFavorite: (id, favorite) => guarded(() => void (find(id).favorite = favorite)),
     setPlayed: (id, played) => guarded(() => void Object.assign(find(id), { played, positionSeconds: 0, progress: 0 })),
-    playback: (request) => guarded(() => fakeSource(request, ++playSession)),
+    searchSubtitles: (_itemId, language) => guarded(() => fakeRemoteSubtitles(language)),
+    downloadSubtitle: (itemId, subtitleId) =>
+      guarded(() => {
+        const language = subtitleId.split("-")[1] ?? "";
+        const track = { index: 5, label: `${language} - SUBRIP - External`, language, codec: "subrip", isDefault: false, isForced: false, isText: true, isExternal: true };
+        downloaded.set(itemId, [track]);
+      }),
+    playback: (request) => guarded(() => fakeSource(request, ++playSession, downloaded.get(request.itemId))),
     reportStart: report("start"),
     reportProgress: report("progress"),
     reportStopped: report("stopped"),
@@ -106,10 +114,11 @@ function filterItems(items: readonly MediaItem[], query: ItemQuery): MediaItem[]
   return order ? result.sort((a, b) => order(a, b) * direction) : result;
 }
 
-function fakeSource(request: PlaybackRequest, playSession: number) {
+function fakeSource(request: PlaybackRequest, playSession: number, downloaded: readonly SubtitleTrack[] = []) {
   const versions = fakeVersions(request.itemId);
-  const version = versions.find(({ id }) => id === request.versionId) ?? versions[0];
-  if (!version) throw new ApiError("not-found", request.itemId);
+  const original = versions.find(({ id }) => id === request.versionId) ?? versions[0];
+  if (!original) throw new ApiError("not-found", request.itemId);
+  const version = { ...original, subtitles: [...original.subtitles, ...downloaded] };
   const transcode = request.maxBitrate !== undefined && request.maxBitrate < (version.bitrate ?? 0);
   return {
     itemId: request.itemId,

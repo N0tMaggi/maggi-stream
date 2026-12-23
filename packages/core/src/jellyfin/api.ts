@@ -1,12 +1,13 @@
 import type {
   ImageKind, ItemQuery, Library, MediaApi, MediaItem, MediaItemDetails, Page, Person, PlaybackProgress,
-  PlaybackRequest, PlaybackSource, User,
+  PlaybackRequest, PlaybackSource, RemoteSubtitle, User,
 } from "../media.ts";
-import type { Query, Transport } from "../transport.ts";
+import type { Query, SessionUser, Transport } from "../transport.ts";
 import type { DeviceProfile } from "./device-profile.ts";
-import type { ItemDto, PlaybackInfoDto, QueryResultDto } from "./dto.ts";
+import type { ItemDto, PlaybackInfoDto, QueryResultDto, RemoteSubtitleDto } from "./dto.ts";
 import { toItemType, toLibrary, toMediaItem, toMediaItemDetails } from "./map.ts";
 import { playbackInfoBody, progressBody, stoppedBody, toPlaybackSource } from "./playback.ts";
+import { toRemoteSubtitles } from "./remote-subtitles.ts";
 
 const LIST_FIELDS = "Overview,Genres";
 const IMAGE_TYPE: Readonly<Record<ImageKind, string>> = {
@@ -20,8 +21,8 @@ const SORT_BY: Readonly<Record<NonNullable<ItemQuery["sort"]>, string>> = {
   random: "Random",
 };
 
-const toUser = ({ id, name, avatarTag }: { id: string; name: string; avatarTag: string | null }): User => ({
-  id, name, hasAvatar: avatarTag !== null,
+const toUser = ({ id, name, avatarTag, canManageSubtitles }: SessionUser): User => ({
+  id, name, hasAvatar: avatarTag !== null, canManageSubtitles,
 });
 
 const segment = encodeURIComponent;
@@ -117,6 +118,15 @@ export class JellyfinApi implements MediaApi {
 
   setPlayed(id: string, played: boolean): Promise<void> {
     return this.#transport.request(played ? "POST" : "DELETE", `/UserPlayedItems/${segment(id)}`);
+  }
+
+  async searchSubtitles(itemId: string, language: string): Promise<RemoteSubtitle[]> {
+    const path = `/Items/${segment(itemId)}/RemoteSearch/Subtitles/${segment(language)}`;
+    return toRemoteSubtitles(await this.#get<RemoteSubtitleDto[]>(path));
+  }
+
+  downloadSubtitle(itemId: string, subtitleId: string): Promise<void> {
+    return this.#transport.request("POST", `/Items/${segment(itemId)}/RemoteSearch/Subtitles/${segment(subtitleId)}`);
   }
 
   async playback(request: PlaybackRequest): Promise<PlaybackSource> {

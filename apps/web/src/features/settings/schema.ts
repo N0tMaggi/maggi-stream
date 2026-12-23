@@ -28,6 +28,8 @@ export interface AppSettings {
   seriesPictures: Record<string, Picture>;
   ownPresets: EnhancePreset[];
   playback: PlaybackDefaults;
+  /** Last language that subtitles were searched in. */
+  subtitleSearchLanguage: string | null;
   volume: number;
   muted: boolean;
   sidebarCollapsed: boolean;
@@ -46,6 +48,7 @@ export const DEFAULT_SETTINGS: Readonly<AppSettings> = Object.freeze({
   seriesPictures: {},
   ownPresets: [],
   playback: { audioLanguage: null, subtitleLanguage: null, subtitleScale: 1, autoplayNext: true, maxBitrate: null },
+  subtitleSearchLanguage: null,
   volume: 1,
   muted: false,
   sidebarCollapsed: false,
@@ -111,6 +114,7 @@ export function parseSettings(input: unknown): AppSettings {
     seriesPictures: parsePictures(source.seriesPictures),
     ownPresets: parseOwnPresets(source.ownPresets),
     playback: parsePlayback(source.playback),
+    subtitleSearchLanguage: language(source.subtitleSearchLanguage),
     volume: typeof source.volume === "number" && source.volume >= 0 && source.volume <= 1 ? source.volume : 1,
     muted: bool(source.muted, false),
     sidebarCollapsed: bool(source.sidebarCollapsed, false),

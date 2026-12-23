@@ -1,7 +1,5 @@
 import { ApiError } from "../media.ts";
-import type { Query, RequestOptions, Transport } from "../transport.ts";
-
-type SessionUser = NonNullable<Awaited<ReturnType<Transport["session"]>>>;
+import type { Query, RequestOptions, SessionUser, Transport } from "../transport.ts";
 
 const CODE_BY_STATUS: Readonly<Record<number, ApiError["code"]>> = {
   401: "unauthorized", 403: "forbidden", 404: "not-found", 429: "rate-limited", 502: "unreachable", 504: "unreachable",

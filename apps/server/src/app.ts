@@ -26,6 +26,8 @@ const LOGINS_PER_NETWORK = 40;
 const LOGINS_PER_DEVICE = 10;
 /** Above this, attempts for the name have to queue. */
 const LOGINS_PER_USERNAME = 30;
+const REMOTE_SUBTITLE_WINDOW_MS = 10 * 60_000;
+const REMOTE_SUBTITLES_PER_IP = 40;
 const MAX_LOGGED_PATH = 200;
 
 const SAFE_METHODS: ReadonlySet<string | undefined> = new Set(["GET", "HEAD"]);
@@ -43,6 +45,7 @@ export function createApp({ config, staticFiles, log }: AppDependencies): Server
     secret: config.sessionSecret, lifetimeSeconds: config.sessionSeconds, insecureCookie: config.insecureCookie,
   });
   const access = new AccessChecker({ jellyfin });
+  const remoteSubtitles = new RateLimiter({ limit: REMOTE_SUBTITLES_PER_IP, windowMs: REMOTE_SUBTITLE_WINDOW_MS });
   const sessionRoutes = new SessionRoutes({
     jellyfin, sessions, access, log,
     loginsByIp: new RateLimiter({ limit: LOGINS_PER_IP, windowMs: LOGIN_WINDOW_MS }),
@@ -61,7 +64,9 @@ export function createApp({ config, staticFiles, log }: AppDependencies): Server
     const ip = clientIp(request, config.trustedProxies);
     if (!SAFE_METHODS.has(request.method)) assertSameOrigin(request);
     if (path.startsWith(`${PROXY_PREFIX}/`)) {
-      return proxyToJellyfin({ jellyfin, sessions, access }, request, response, path.slice(PROXY_PREFIX.length), search, ip);
+      return proxyToJellyfin(
+        { jellyfin, sessions, access, remoteSubtitles }, request, response, path.slice(PROXY_PREFIX.length), search, ip,
+      );
     }
     switch (`${request.method} ${path}`) {
       case "GET /api/config":

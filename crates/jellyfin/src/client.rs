@@ -445,6 +445,7 @@ mod tests {
                 id: "u".into(),
                 name: "n".into(),
                 avatar_tag: None,
+                can_manage_subtitles: false,
             },
         };
         let signed_in = client().with_session(Some(session));

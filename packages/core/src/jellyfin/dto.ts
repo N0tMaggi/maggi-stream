@@ -90,6 +90,20 @@ export interface MediaSourceDto {
   TranscodingUrl?: string | null;
 }
 
+export interface RemoteSubtitleDto {
+  Id?: string | null;
+  Name?: string | null;
+  ProviderName?: string | null;
+  Format?: string | null;
+  CommunityRating?: number | null;
+  DownloadCount?: number | null;
+  IsHashMatch?: boolean | null;
+  AiTranslated?: boolean | null;
+  MachineTranslated?: boolean | null;
+  Forced?: boolean | null;
+  HearingImpaired?: boolean | null;
+}
+
 export interface PlaybackInfoDto {
   MediaSources?: MediaSourceDto[] | null;
   PlaySessionId?: string | null;

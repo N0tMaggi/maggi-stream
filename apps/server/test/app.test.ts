@@ -17,7 +17,7 @@ afterEach(() => harness.close());
 describe("session", () => {
   it("signs in, reports the user and signs out at Jellyfin", async () => {
     const { port, upstream } = await start((request, response) =>
-      response.end(request.url === "/base/Users/Me" ? JSON.stringify({ Id: "u1", Name: "demo", PrimaryImageTag: "t" }) : ""));
+      response.end(request.url === "/base/Users/Me" ? JSON.stringify({ Id: "u1", Name: "demo", PrimaryImageTag: "t", Policy: { EnableSubtitleManagement: true } }) : ""));
     const signedIn = await signInAs(port);
     expect(signedIn.status).toBe(200);
     expect(signedIn.body).not.toContain(TOKEN);
@@ -25,7 +25,7 @@ describe("session", () => {
 
     const cookie = signedIn.headers["set-cookie"]?.[0]?.split(";")[0] ?? "";
     const session = await call(port, "/api/session", { headers: { Cookie: cookie } });
-    expect(JSON.parse(session.body)).toEqual({ user: { id: "u1", name: "demo", avatarTag: "t" } });
+    expect(JSON.parse(session.body)).toEqual({ user: { id: "u1", name: "demo", avatarTag: "t", canManageSubtitles: true } });
     expect(upstream[1]?.headers.authorization).toContain(`Token="${TOKEN}"`);
 
     const signedOut = await call(port, "/api/session", { method: "DELETE", headers: { ...SAME_ORIGIN, Cookie: cookie } });
@@ -221,6 +221,26 @@ describe("proxy", () => {
       expect((await call(port, `/api/jf/Videos/${path}`, { headers })).status).toBe(404);
     }
     expect(upstream.some(({ url }) => url.includes("/Videos/"))).toBe(false);
+  });
+
+  it("limits subtitle requests per address and keeps other sites away from them", async () => {
+    const { port, signIn, upstream } = await start(undefined, { TRUSTED_PROXIES: "1" });
+    const cookie = await signIn();
+    const base = `/api/jf/Items/${ITEM}/RemoteSearch/Subtitles`;
+    const subtitle = `${base}/${"a".repeat(32)}_srt-ger-1`;
+    const from = (ip: string) => ({ ...SAME_ORIGIN, Cookie: cookie, "X-Forwarded-For": ip });
+
+    const crossSite = { ...from("1.1.1.1"), "Sec-Fetch-Site": "cross-site" };
+    expect((await call(port, subtitle, { method: "POST", headers: crossSite })).status).toBe(403);
+    expect((await call(port, subtitle, { method: "POST", headers: from("1.1.1.1") })).status).toBe(200);
+    expect(upstream.at(-1)).toMatchObject({ method: "POST", url: subtitle.replace("/api/jf", "/base") });
+
+    for (let index = 0; index < 39; index += 1) expect((await call(port, `${base}/ger`, { headers: from("1.1.1.1") })).status).toBe(200);
+    const blocked = await call(port, `${base}/ger`, { headers: from("1.1.1.1") });
+    expect(blocked.status).toBe(429);
+    expect(Number(blocked.headers["retry-after"])).toBeGreaterThan(0);
+    expect((await call(port, `${base}/ger`, { headers: from("2.2.2.2") })).status).toBe(200);
+    expect((await call(port, "/api/jf/UserViews", { headers: from("1.1.1.1") })).status).toBe(200);
   });
 
   it("does not follow redirects", async () => {

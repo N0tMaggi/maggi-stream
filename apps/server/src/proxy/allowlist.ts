@@ -1,6 +1,6 @@
 /** Which part of the Jellyfin API the browser may use. Everything else is refused. */
 
-export type RouteKind = "json" | "playback-info" | "image" | "video" | "playlist" | "segment" | "subtitles";
+export type RouteKind = "json" | "playback-info" | "image" | "video" | "playlist" | "segment" | "subtitles" | "remote-subtitles";
 
 interface Route {
   methods: readonly string[];
@@ -11,6 +11,9 @@ interface Route {
 const ID = "[0-9a-f-]{32,36}";
 /** Media source ids are usually item ids, but plugins may choose their own. */
 const SOURCE_ID = "[0-9a-z_-]{1,128}";
+
+/** Hash of the provider name and the id at the provider. None of these characters needs encoding. */
+const REMOTE_SUBTITLE_ID = "[0-9a-f]{32}_[0-9a-z._~-]{1,512}";
 
 const route = (methods: readonly string[], pattern: string, kind: RouteKind = "json"): Route => ({
   methods, kind, pattern: new RegExp(`^/${pattern}$`, "i"),
@@ -31,6 +34,8 @@ const ROUTES: readonly Route[] = [
   route(TOGGLE, `User(FavoriteItems|PlayedItems)/${ID}`),
   route(["POST"], "Sessions/Playing(/Progress|/Stopped)?"),
   route(["POST"], `Items/${ID}/PlaybackInfo`, "playback-info"),
+  route(READ, `Items/${ID}/RemoteSearch/Subtitles/[a-z]{3}`, "remote-subtitles"),
+  route(["POST"], `Items/${ID}/RemoteSearch/Subtitles/${REMOTE_SUBTITLE_ID}`, "remote-subtitles"),
   route(FILE, `Items/${ID}/Images/(Primary|Backdrop|Thumb|Logo)`, "image"),
   route(FILE, "UserImage", "image"),
   route(FILE, `Videos/${ID}/stream`, "video"),

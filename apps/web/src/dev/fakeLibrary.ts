@@ -1,4 +1,4 @@
-import type { ItemKind, MediaItem, MediaItemDetails, MediaVersion } from "@maggi-stream/core";
+import type { ItemKind, MediaItem, MediaItemDetails, MediaVersion, RemoteSubtitle } from "@maggi-stream/core";
 
 /** Invented titles for development and tests. */
 
@@ -61,12 +61,27 @@ export function createFakeItems(): MediaItem[] {
   return [...movies, ...series, ...seasons, ...episodes];
 }
 
+/** Has no subtitles of its own. */
+export const WITHOUT_SUBTITLES = "movie-3";
+
+export function fakeRemoteSubtitles(language: string): RemoteSubtitle[] {
+  if (language !== "eng" && language !== "ger") return [];
+  const base = {
+    provider: "Fake provider", format: "srt", rating: null, isHashMatch: false, isHearingImpaired: false, isForced: false, isMachineTranslated: false,
+  };
+  return [
+    { ...base, id: `srt-${language}-1`, name: "Silent.Harbor.1080p.WEB", downloads: 120, isHashMatch: true },
+    { ...base, id: `srt-${language}-2`, name: "Silent.Harbor.720p.HDTV", downloads: 5400, rating: 8.5, isHearingImpaired: true },
+    { ...base, id: `srt-${language}-3`, name: "Silent Harbor", downloads: 1, isMachineTranslated: true, isForced: true },
+  ];
+}
+
 export function fakeVersions(id: string): MediaVersion[] {
   const audio = [
     { index: 1, label: "English 5.1", language: "eng", codec: "ac3", channels: 6, isDefault: true, isExternal: false },
     { index: 2, label: "German stereo", language: "ger", codec: "aac", channels: 2, isDefault: false, isExternal: false },
   ];
-  const subtitles = [
+  const subtitles = id === WITHOUT_SUBTITLES ? [] : [
     { index: 3, label: "English", language: "eng", codec: "subrip", isDefault: false, isForced: false, isText: true, isExternal: false },
     { index: 4, label: "German", language: "ger", codec: "pgssub", isDefault: false, isForced: false, isText: false, isExternal: false },
   ];

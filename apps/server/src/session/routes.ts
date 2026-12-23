@@ -33,19 +33,26 @@ interface PublicUser {
   id: string;
   name: string;
   avatarTag: string | null;
+  canManageSubtitles: boolean;
 }
 
 interface JellyfinUser {
   Id?: unknown;
   Name?: unknown;
   PrimaryImageTag?: unknown;
+  Policy?: { EnableSubtitleManagement?: unknown } | null;
 }
 
 function toPublicUser(dto: JellyfinUser | null | undefined): PublicUser {
   if (typeof dto?.Id !== "string" || typeof dto.Name !== "string") {
     throw new HttpError(502, "unknown", "Jellyfin sent an unexpected answer.");
   }
-  return { id: dto.Id, name: dto.Name, avatarTag: typeof dto.PrimaryImageTag === "string" ? dto.PrimaryImageTag : null };
+  return {
+    id: dto.Id,
+    name: dto.Name,
+    avatarTag: typeof dto.PrimaryImageTag === "string" ? dto.PrimaryImageTag : null,
+    canManageSubtitles: dto.Policy?.EnableSubtitleManagement === true,
+  };
 }
 
 function parseCredentials(body: unknown): { username: string; password: string } {

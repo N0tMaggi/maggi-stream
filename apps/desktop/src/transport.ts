@@ -1,10 +1,8 @@
-import type { Query, RequestOptions, Transport } from "@maggi-stream/core";
+import type { Query, RequestOptions, SessionUser, Transport } from "@maggi-stream/core";
 import { call } from "./ipc.ts";
 
 /** Answered in Rust, which adds the access token. Has to match `media_protocol.rs`. */
 const MEDIA_ORIGIN = "http://media.localhost";
-
-type SessionUser = NonNullable<Awaited<ReturnType<Transport["session"]>>>;
 
 function toStrings(query: Query = {}): Record<string, string> {
   return Object.fromEntries(

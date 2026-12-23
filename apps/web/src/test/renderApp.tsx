@@ -11,12 +11,13 @@ interface Options {
   signedIn?: boolean;
   capabilities?: PlayerCapabilities;
   failures?: number;
+  canManageSubtitles?: boolean;
   windowControls?: WindowControls | null;
 }
 
 /** Renders the real app and routes on top of the in-memory server and player. */
-export function renderApp(path: string, { signedIn = true, capabilities = WEB_CAPABILITIES, failures = 0, windowControls = null }: Options = {}) {
-  const api = createFakeApi({ signedIn });
+export function renderApp(path: string, { signedIn = true, capabilities = WEB_CAPABILITIES, failures = 0, windowControls = null, canManageSubtitles = true }: Options = {}) {
+  const api = createFakeApi({ signedIn, canManageSubtitles });
   const players: FakePlayer[] = [];
   const platform: Platform = {
     kind: "web",

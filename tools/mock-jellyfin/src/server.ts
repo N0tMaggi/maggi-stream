@@ -11,13 +11,17 @@ import { Parameters } from "./parameters.ts";
 import { playbackInfo } from "./playback.ts";
 import type { PlaybackInfoRequest } from "./playback.ts";
 import { page, queryItems } from "./query.ts";
+import { ExternalSubtitles, FAILING_LANGUAGE, searchSubtitles } from "./remote-subtitles.ts";
 import { mainPlaylist, masterPlaylist, segmentPath, sendFile } from "./streaming.ts";
 import { webVtt } from "./subtitles.ts";
 import { UserDataStore } from "./user-data.ts";
 
-const USERNAME = "demo";
-const PASSWORD = "demo";
-const USER = { Id: idOf("user:demo"), Name: USERNAME, ServerId: "mock", HasPassword: true, PrimaryImageTag: IMAGE_TAG };
+/** The password is the name. `guest` may not manage subtitles, which is the default in Jellyfin. */
+const USERS = ["demo", "guest"].map((name) => ({
+  Id: idOf(`user:${name}`), Name: name, ServerId: "mock", HasPassword: true, PrimaryImageTag: IMAGE_TAG,
+  Policy: { IsAdministrator: false, EnableSubtitleManagement: name === "demo" },
+}));
+type User = (typeof USERS)[number];
 const PLAYLIST_TYPE = "application/x-mpegURL";
 const MAX_REPORTS = 200;
 
@@ -29,6 +33,7 @@ interface Context {
   search: string;
   parameters: Parameters;
   token: string;
+  user: User | undefined;
   deviceId: string;
 }
 
@@ -70,11 +75,12 @@ function parseAuthorization(header = ""): Parameters {
 
 export function createMockServer(media: MediaStore): Server {
   const users = new UserDataStore();
-  const tokens = new Set<string>();
+  const external = new ExternalSubtitles();
+  const tokens = new Map<string, User>();
   const reports: { event: string; at: string; body: PlaybackReport }[] = [];
   const routes: Route[] = [];
   const route = (method: string, pattern: string, handler: Handler, isPublic = false): void => {
-    const source = pattern.replaceAll("{id}", "([0-9a-f-]{32,36})").replaceAll("{index}", "(-?\\d+)");
+    const source = pattern.replaceAll("{id}", "([0-9a-f-]{32,36})").replaceAll("{index}", "(-?\\d+)").replaceAll("{name}", "([^/]+)");
     routes.push({ method, pattern: new RegExp(`^${source}$`, "i"), handler, isPublic });
   };
   const open = (method: string, pattern: string, handler: Handler): void => route(method, pattern, handler, true);
@@ -94,12 +100,13 @@ export function createMockServer(media: MediaStore): Server {
   open("POST", "/Users/AuthenticateByName", async ({ request, response, deviceId }) => {
     const { Username, Pw } = await readJson<{ Username?: string; Pw?: string }>(request);
     if (!deviceId) return empty(response, 400);
-    if (Username?.toLowerCase() !== USERNAME || Pw !== PASSWORD) return empty(response, 401);
+    const user = USERS.find(({ Name }) => Name === Username?.toLowerCase());
+    if (!user || Pw !== user.Name) return empty(response, 401);
     const token = randomBytes(16).toString("hex");
-    tokens.add(token);
-    json(response, { User: USER, AccessToken: token, ServerId: "mock" });
+    tokens.set(token, user);
+    json(response, { User: user, AccessToken: token, ServerId: "mock" });
   });
-  route("GET", "/Users/Me", ({ response }) => json(response, USER));
+  route("GET", "/Users/Me", ({ response, user }) => json(response, user));
   route("POST", "/Sessions/Logout", ({ response, token }) => {
     tokens.delete(token);
     empty(response);
@@ -116,9 +123,23 @@ export function createMockServer(media: MediaStore): Server {
       .sort((a, b) => b.addedAt - a.addedAt);
     json(response, page(items, parameters).map((item) => toItem(item, users)));
   });
-  route("GET", "/Items/{id}", withItem((item, { response }) => json(response, toItemDetails(item, users, media))));
+  route("GET", "/Items/{id}", withItem((item, { response }) => json(response, toItemDetails(item, users, media, external))));
   route("GET", "/Items/{id}/Similar", withItem((item, context) =>
     list(context, ITEMS.filter((other) => other.id !== item.id && other.type === item.type && other.genres.some((genre) => item.genres.includes(genre))))));
+  // As in Jellyfin, every version is an item of its own here.
+  const ownsVersion = (id = ""): boolean => ITEMS.some(({ versions }) => versions.some((version) => version.id === id.replaceAll("-", "")));
+  route("GET", "/Items/{id}/RemoteSearch/Subtitles/{name}", ({ response, user, path: [id, language = ""] }) => {
+    if (!user?.Policy.EnableSubtitleManagement) return empty(response, 403);
+    if (!ownsVersion(id)) return empty(response, 404);
+    if (language === FAILING_LANGUAGE) return empty(response, 500);
+    json(response, searchSubtitles(language));
+  });
+  route("POST", "/Items/{id}/RemoteSearch/Subtitles/{name}", ({ response, user, path: [id = "", subtitleId = ""] }) => {
+    if (!user?.Policy.EnableSubtitleManagement) return empty(response, 403);
+    if (!ownsVersion(id)) return empty(response, 404);
+    external.download(id.replaceAll("-", ""), subtitleId);
+    empty(response);
+  });
   route("GET", "/Genres", ({ response, parameters }) => {
     const parentId = parameters.get("ParentId");
     const names = new Set(ITEMS.filter((item) => !parentId || item.libraryId === parentId).flatMap((item) => item.genres));
@@ -154,7 +175,7 @@ export function createMockServer(media: MediaStore): Server {
   open("GET", "/mock/reports", ({ response }) => json(response, reports));
 
   route("POST", "/Items/{id}/PlaybackInfo", withItem(async (item, { request, response, token, deviceId }) =>
-    json(response, playbackInfo(item, await readJson<PlaybackInfoRequest>(request), media, token, deviceId))));
+    json(response, playbackInfo(item, await readJson<PlaybackInfoRequest>(request), media, external, token, deviceId))));
   // Like Jellyfin, images and media are readable without a token.
   open("GET", "/Videos/{id}/stream", withItem(async (item, { request, response, parameters }) => {
     const clip = clipOf(item, parameters);
@@ -176,9 +197,14 @@ export function createMockServer(media: MediaStore): Server {
   }));
   route("GET", "/Videos/{id}/{id}/Subtitles/{index}(?:/\\d+)?/Stream\\.vtt", withItem((item, { response, path }) => {
     const clip = item.versions.find(({ id }) => id === path[1])?.clip;
-    const subtitle = clip?.subtitles[Number(path[2]) - 1 - clip.audio.length];
-    if (!clip || subtitle?.codec !== "subrip") return empty(response, 404);
-    text(response, "text/vtt; charset=utf-8", webVtt(subtitle.language, clip.seconds));
+    if (!clip) return empty(response, 404);
+    const languages = [
+      ...clip.subtitles.map(({ codec, language }) => (codec === "subrip" ? language : null)),
+      ...external.of(path[1] ?? "").map(({ language }) => language),
+    ];
+    const language = languages[Number(path[2]) - 1 - clip.audio.length];
+    if (!language) return empty(response, 404);
+    text(response, "text/vtt; charset=utf-8", webVtt(language, clip.seconds));
   }));
 
   open("GET", "/Items/{id}/Images/(Primary|Backdrop|Thumb)", ({ response, path: [id = "", type = ""] }) => {
@@ -190,7 +216,7 @@ export function createMockServer(media: MediaStore): Server {
     const title = item.type === "Season" ? `${findItem(item.seriesId)?.name ?? ""} ${item.name}` : item.name;
     text(response, "image/svg+xml", isWide ? backdrop(title) : poster(title, `${item.year}  ${item.genres.join(", ")}`));
   });
-  open("GET", "/UserImage", ({ response }) => text(response, "image/svg+xml", portrait(USERNAME.toUpperCase())));
+  open("GET", "/UserImage", ({ response }) => text(response, "image/svg+xml", portrait("DEMO")));
 
   return createServer((request, response) => {
     const url = new URL(request.url ?? "/", "http://mock");
@@ -203,7 +229,7 @@ export function createMockServer(media: MediaStore): Server {
     if (!match.isPublic && !tokens.has(token)) return empty(response, 401);
     const path = match.pattern.exec(url.pathname)?.slice(1).map((value) => value ?? "") ?? [];
     Promise.resolve(match.handler({
-      request, response, path, search: url.search, parameters, token, deviceId: authorization.get("DeviceId") ?? "",
+      request, response, path, search: url.search, parameters, token, user: tokens.get(token), deviceId: authorization.get("DeviceId") ?? "",
     })).catch((error: unknown) => {
       console.error(error);
       if (response.headersSent) response.destroy();

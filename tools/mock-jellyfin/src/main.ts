@@ -9,5 +9,5 @@ const PORT = Number(process.env["MOCK_JELLYFIN_PORT"] ?? 8097);
 const media = new MediaStore(fileURLToPath(new URL("../media", import.meta.url)));
 await media.prepare(Object.values(CLIPS));
 createMockServer(media).listen(PORT, HOST, () => {
-  console.log(`Mock Jellyfin on http://${HOST}:${PORT}, user demo, password demo`);
+  console.log(`Mock Jellyfin on http://${HOST}:${PORT}, users demo and guest, password like the name`);
 });

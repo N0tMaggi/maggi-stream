@@ -1,11 +1,15 @@
 import type { MediaVersion, PlaybackSource } from "@maggi-stream/core";
-import { Captions, Check, Settings } from "lucide-react";
+import { clsx } from "clsx";
+import { Captions, Check, Search, Settings } from "lucide-react";
 import { DropdownMenu } from "radix-ui";
-import type { ReactNode } from "react";
-import { IconButton } from "../../ui/Button.tsx";
+import { useEffect, useState, type ReactNode } from "react";
+import { Button, IconButton } from "../../ui/Button.tsx";
 import { menuContentClass, menuIndicatorClass, menuItemClass, menuLabelClass } from "../../ui/menuStyles.ts";
+import { useUser } from "../auth/session.ts";
 import { QUALITY_OPTIONS, qualityBitrate, qualityValue } from "../settings/quality.ts";
 import { settingsStore } from "../settings/store.ts";
+import { FindSubtitles } from "../subtitles/FindSubtitles.tsx";
+import { text as subtitleText } from "../subtitles/text.ts";
 import type { PlaybackController } from "./controller.ts";
 import { RATES } from "./rates.ts";
 import { preferredTracks } from "./startRequest.ts";
@@ -62,28 +66,44 @@ interface Props {
 
 export function TracksMenu({ controller, source, onOpenChange }: Props) {
   const { audio, subtitles } = source.version;
+  const { canManageSubtitles } = useUser();
+  const [finding, setFinding] = useState(false);
+  useEffect(() => onOpenChange(finding), [finding, onOpenChange]);
+  const isMissing = canManageSubtitles && subtitles.length === 0;
+
   return (
-    <PlayerMenu label="Audio and subtitles" icon={<Captions />} onOpenChange={onOpenChange}>
-      <Choice
-        label="Subtitles"
-        value={source.subtitleIndex === null ? NO_SUBTITLES : String(source.subtitleIndex)}
-        options={[
-          { value: NO_SUBTITLES, label: "Off" },
-          ...subtitles.map(({ index, label, isText }) => ({
-            value: String(index), label: isText ? label : `${label} (server converts video)`,
-          })),
-        ]}
-        onChange={(value) => void controller.change({ subtitleIndex: value === NO_SUBTITLES ? null : Number(value) })}
-      />
-      {audio.length > 0 && (
-        <Choice
-          label="Audio"
-          value={String(source.audioIndex ?? "")}
-          options={audio.map(({ index, label }) => ({ value: String(index), label }))}
-          onChange={(value) => void controller.change({ audioIndex: Number(value) })}
-        />
+    <>
+      {isMissing && (
+        <Button onClick={() => setFinding(true)} className="mr-1 max-lg:hidden"><Search />{subtitleText.find}</Button>
       )}
-    </PlayerMenu>
+      <PlayerMenu label="Audio and subtitles" icon={<Captions />} onOpenChange={onOpenChange}>
+        <Choice
+          label="Subtitles"
+          value={source.subtitleIndex === null ? NO_SUBTITLES : String(source.subtitleIndex)}
+          options={[
+            { value: NO_SUBTITLES, label: "Off" },
+            ...subtitles.map(({ index, label, isText }) => ({
+              value: String(index), label: isText ? label : `${label} (server converts video)`,
+            })),
+          ]}
+          onChange={(value) => void controller.change({ subtitleIndex: value === NO_SUBTITLES ? null : Number(value) })}
+        />
+        {canManageSubtitles && (
+          <DropdownMenu.Item className={clsx(menuItemClass, isMissing && "font-medium text-accent")} onSelect={() => setFinding(true)}>
+            <Search aria-hidden className="absolute left-2" />{subtitleText.find}
+          </DropdownMenu.Item>
+        )}
+        {audio.length > 0 && (
+          <Choice
+            label="Audio"
+            value={String(source.audioIndex ?? "")}
+            options={audio.map(({ index, label }) => ({ value: String(index), label }))}
+            onChange={(value) => void controller.change({ audioIndex: Number(value) })}
+          />
+        )}
+      </PlayerMenu>
+      {canManageSubtitles && <FindSubtitles controller={controller} source={source} open={finding} onOpenChange={setFinding} />}
+    </>
   );
 }
 

@@ -19,8 +19,8 @@ function setup(answer: unknown = {}) {
       const defined = Object.entries(query).filter(([, value]) => value !== undefined).map(([name, value]) => [name, String(value)]);
       return `/x${path}?${new URLSearchParams(Object.fromEntries(defined) as Record<string, string>)}`;
     },
-    session: () => Promise.resolve({ id: "u", name: "demo", avatarTag: null }),
-    login: () => Promise.resolve({ id: "u", name: "demo", avatarTag: "t" }),
+    session: () => Promise.resolve({ id: "u", name: "demo", avatarTag: null, canManageSubtitles: false }),
+    login: () => Promise.resolve({ id: "u", name: "demo", avatarTag: "t", canManageSubtitles: true }),
     logout: () => Promise.resolve(),
   };
   return { api: new JellyfinApi(transport, mpvDeviceProfile()), calls };
@@ -91,6 +91,33 @@ describe("playback", () => {
     await api.reportStopped(progress);
     expect(calls[0]?.options?.body).toMatchObject({ PositionTicks: 20_000_000, PlayMethod: "DirectPlay", IsPaused: true, VolumeLevel: 46, SubtitleStreamIndex: -1 });
     expect(calls[1]).toMatchObject({ path: "/Sessions/Playing/Stopped", options: { keepalive: true, body: { PlaySessionId: "ps" } } });
+  });
+});
+
+describe("subtitles from providers", () => {
+  const PROVIDER = "f".repeat(32);
+
+  it("puts the best match first and leaves out what cannot be requested", async () => {
+    const { api, calls } = setup([
+      { Id: `${PROVIDER}_machine`, Name: "Machine", DownloadCount: 900, AiTranslated: true },
+      { Id: `${PROVIDER}_forced`, Name: "Forced", DownloadCount: 800, Forced: true },
+      { Id: `${PROVIDER}_rare`, Name: " ", ProviderName: "Provider", DownloadCount: 5, CommunityRating: 0 },
+      { Id: `${PROVIDER}_popular`, Name: "Popular", DownloadCount: 700, HearingImpaired: true, Format: "srt" },
+      { Id: `${PROVIDER}_srt-ger-1`, Name: "Same file", DownloadCount: 1, IsHashMatch: true },
+      { Id: `${PROVIDER}_../../System/Restart`, Name: "Bad" },
+      { Id: null, Name: "No id" },
+    ]);
+    const found = await api.searchSubtitles(ITEM, "ger");
+    expect(calls[0]).toMatchObject({ method: "GET", path: `/Items/${ITEM}/RemoteSearch/Subtitles/ger` });
+    expect(found.map(({ name }) => name)).toEqual(["Same file", "Popular", "Provider", "Forced", "Machine"]);
+    expect(found[1]).toMatchObject({ format: "srt", downloads: 700, isHearingImpaired: true, isHashMatch: false });
+    expect(found[2]).toMatchObject({ rating: null, provider: "Provider" });
+  });
+
+  it("asks the server to download one", async () => {
+    const { api, calls } = setup();
+    await api.downloadSubtitle(ITEM, `${PROVIDER}_srt-ger-1-sdh`);
+    expect(calls[0]).toMatchObject({ method: "POST", path: `/Items/${ITEM}/RemoteSearch/Subtitles/${PROVIDER}_srt-ger-1-sdh` });
   });
 });
 

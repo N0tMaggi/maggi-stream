@@ -2,6 +2,7 @@ import type { Clip } from "./clips.ts";
 import { findItem, secondsOf } from "./library.ts";
 import type { Item, Version } from "./library.ts";
 import type { MediaStore } from "./media-store.ts";
+import type { ExternalSubtitle, ExternalSubtitles } from "./remote-subtitles.ts";
 import type { UserDataStore } from "./user-data.ts";
 
 export const TICKS = 10_000_000;
@@ -10,7 +11,7 @@ export const IMAGE_TAG = "mock1";
 
 const LANGUAGE_NAMES: Readonly<Record<string, string>> = { eng: "English", ger: "German" };
 
-function streams(clip: Clip) {
+function streams(clip: Clip, external: readonly ExternalSubtitle[]) {
   const language = (code: string): string => LANGUAGE_NAMES[code] ?? code;
   const firstSubtitle = 1 + clip.audio.length;
   return [
@@ -31,16 +32,24 @@ function streams(clip: Clip) {
       SupportsExternalStream: subtitle.codec !== "PGSSUB",
       DisplayTitle: `${subtitle.title} - ${subtitle.codec.toUpperCase()}`,
     })),
+    ...external.map((subtitle, index) => ({
+      Type: "Subtitle", Index: firstSubtitle + clip.subtitles.length + index, Codec: "subrip", Language: subtitle.language, Title: subtitle.title,
+      IsDefault: false, IsForced: subtitle.isForced, IsHearingImpaired: subtitle.isHearingImpaired, IsExternal: true,
+      IsTextSubtitleStream: true, SupportsExternalStream: true, Path: `/media/${clip.file}.${subtitle.file}`,
+      DisplayTitle: [
+        subtitle.title, language(subtitle.language), subtitle.isHearingImpaired && "Hearing Impaired", subtitle.isForced && "Forced", "SUBRIP", "External",
+      ].filter(Boolean).join(" - "),
+    })),
   ];
 }
 
-export function toMediaSource(media: MediaStore, { id, clip }: Version) {
+export function toMediaSource(media: MediaStore, external: ExternalSubtitles, { id, clip }: Version) {
   const size = media.size(clip);
   return {
     Id: id, Protocol: "File", Type: "Default", Name: clip.name, Container: clip.container, Path: `/media/${clip.file}`,
     Size: size, Bitrate: Math.round((size * 8) / clip.seconds), ETag: IMAGE_TAG, RunTimeTicks: clip.seconds * TICKS,
     IsRemote: false, SupportsDirectPlay: true, SupportsDirectStream: true, SupportsTranscoding: true,
-    DefaultAudioStreamIndex: 1, MediaStreams: streams(clip),
+    DefaultAudioStreamIndex: 1, MediaStreams: streams(clip, external.of(id)),
   };
 }
 
@@ -76,12 +85,12 @@ export function toItem(item: Item, users: UserDataStore) {
   };
 }
 
-export function toItemDetails(item: Item, users: UserDataStore, media: MediaStore) {
+export function toItemDetails(item: Item, users: UserDataStore, media: MediaStore, external: ExternalSubtitles) {
   return {
     ...toItem(item, users),
     Taglines: item.tagline ? [item.tagline] : [],
     Studios: [{ Name: item.studio, Id: IMAGE_TAG }],
     People: item.people.map(({ id, name, role, type }) => ({ Id: id, Name: name, Role: role, Type: type, PrimaryImageTag: IMAGE_TAG })),
-    ...(item.versions.length > 0 && { MediaSources: item.versions.map((version) => toMediaSource(media, version)) }),
+    ...(item.versions.length > 0 && { MediaSources: item.versions.map((version) => toMediaSource(media, external, version)) }),
   };
 }

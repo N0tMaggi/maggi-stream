@@ -164,9 +164,11 @@ function EngineNotice({ picture: { settings, capabilities, setValue } }: { pictu
   if (settings.engine === "custom") return null;
   return (
     <Notice>
-      {capabilities.target === "webgpu" && (
-        <p>In Driver mode, RTX Video works only if you switch it on in the NVIDIA app, and this site cannot detect whether it is active.</p>
-      )}
+      <p>
+        {capabilities.target === "webgpu"
+          ? "In Driver mode, RTX Video works only if you switch it on in the NVIDIA app, and this site cannot detect whether it is active."
+          : "Cleanup, sharpening, film grain and color need the Custom engine."}
+      </p>
       <Button onClick={() => setValue("engine", "custom")} className="mt-2.5">Switch to Custom</Button>
     </Notice>
   );

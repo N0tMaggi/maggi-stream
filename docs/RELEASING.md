@@ -4,7 +4,8 @@
 2. Commit, then `git tag v1.2.3` and `git push origin main v1.2.3`.
 
 The `Release` workflow runs all checks, builds on a clean Windows machine and
-publishes the release with an installer, a portable ZIP and `SHA256SUMS.txt`.
+publishes the release: an installer and a portable ZIP for both the standard and
+the Lite edition, and `SHA256SUMS.txt`.
 If a check fails or the tag does not match the version, nothing is published.
 Starting the workflow by hand builds the same files without publishing them.
 

@@ -6,6 +6,7 @@ on:
     branches: [main]
     paths: &paths
       - "apps/desktop/**"
+      - "apps/lite/**"
       - "crates/**"
       - "Cargo.*"
       - "clippy.toml"

@@ -1,0 +1,236 @@
+//! Everything a user reads, in English and German. Every text is a field of
+//! [`Text`], so a missing translation does not compile.
+
+#[cfg(test)]
+mod contract;
+mod de;
+mod en;
+mod errors;
+mod picture;
+
+pub use errors::{address_error, address_warning, connect_error, server_error, sign_in_error};
+use serde::{Deserialize, Serialize};
+use windows::Win32::Globalization::GetUserDefaultUILanguage;
+
+pub use picture::{ControlText, PictureText};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Language {
+    #[serde(rename = "en")]
+    English,
+    #[serde(rename = "de")]
+    German,
+}
+
+impl Language {
+    pub fn of_windows() -> Self {
+        const PRIMARY_LANGUAGE: u16 = 0x3ff;
+        const GERMAN: u16 = 0x07;
+        // SAFETY: takes no arguments and cannot fail.
+        if unsafe { GetUserDefaultUILanguage() } & PRIMARY_LANGUAGE == GERMAN {
+            Self::German
+        } else {
+            Self::English
+        }
+    }
+
+    pub fn text(self) -> &'static Text {
+        match self {
+            Self::English => &en::TEXT,
+            Self::German => &de::TEXT,
+        }
+    }
+}
+
+type Format1 = fn(&str) -> String;
+type Count = fn(u32) -> String;
+
+pub struct Text {
+    pub picture: PictureText,
+
+    // Sign-in
+    pub connect_hint: &'static str,
+    pub server_address: &'static str,
+    pub address_example: &'static str,
+    pub connect: &'static str,
+    pub connecting: &'static str,
+    pub connect_anyway: &'static str,
+    pub sign_in_hint: Format1,
+    pub username: &'static str,
+    pub password: &'static str,
+    pub sign_in: &'static str,
+    pub signing_in: &'static str,
+    pub other_server: &'static str,
+
+    // Navigation
+    pub home: &'static str,
+    pub settings: &'static str,
+    pub sign_out: &'static str,
+    pub search: &'static str,
+    pub back: &'static str,
+    pub minimize: &'static str,
+    pub maximize: &'static str,
+    pub restore: &'static str,
+    pub close: &'static str,
+
+    // Browsing
+    pub continue_watching: &'static str,
+    pub next_up: &'static str,
+    pub latest_in: Format1,
+    pub time_left: Format1,
+    pub no_libraries: &'static str,
+    pub nothing_found: &'static str,
+    pub nothing_found_hint: &'static str,
+    pub search_hint: &'static str,
+    pub titles: Count,
+    pub sort_by: &'static str,
+    pub sort_name: &'static str,
+    pub sort_added: &'static str,
+    pub sort_released: &'static str,
+    pub sort_rating: &'static str,
+    pub unplayed: &'static str,
+    pub favorites: &'static str,
+    pub play: &'static str,
+    pub play_item: Format1,
+    pub resume: &'static str,
+    pub resume_at: Format1,
+    pub start_over: &'static str,
+    pub details: &'static str,
+    pub favorite: &'static str,
+    pub played: &'static str,
+    pub episodes: &'static str,
+    /// As in `S1 E3`.
+    pub episode_letter: char,
+    pub no_episodes: &'static str,
+    pub similar: &'static str,
+    pub rating: Format1,
+    pub loading: &'static str,
+    pub retry: &'static str,
+    pub load_failed: &'static str,
+
+    // Player
+    pub pause: &'static str,
+    pub back_10: &'static str,
+    pub forward_10: &'static str,
+    pub next_episode: &'static str,
+    pub next_episode_in: Count,
+    pub cancel: &'static str,
+    pub watch_again: &'static str,
+    pub close_player: &'static str,
+    pub mute: &'static str,
+    pub unmute: &'static str,
+    pub audio: &'static str,
+    pub subtitles: &'static str,
+    pub audio_and_subtitles: &'static str,
+    pub speed: &'static str,
+    pub quality: &'static str,
+    pub version: &'static str,
+    pub playback: &'static str,
+    pub fullscreen: &'static str,
+    pub leave_fullscreen: &'static str,
+    pub off: &'static str,
+    pub on: &'static str,
+    pub playback_failed: &'static str,
+    pub player_failed: &'static str,
+    pub mpv_missing: &'static str,
+    pub shortcuts: &'static str,
+    pub shortcut_labels: [&'static str; crate::player::shortcuts::COUNT],
+    pub change_not_saved: &'static str,
+    pub settings_not_saved: &'static str,
+    pub update_available: Format1,
+    pub installed_version: Format1,
+    pub stretched: &'static str,
+    pub update_download: &'static str,
+    pub update_later: &'static str,
+    pub update_not_opened: &'static str,
+    pub installed_hint: &'static str,
+    pub check_now: &'static str,
+    pub checking: &'static str,
+    pub up_to_date: &'static str,
+    pub check_failed: &'static str,
+    pub check_updates: &'static str,
+    pub check_updates_hint: &'static str,
+    pub space_key: &'static str,
+    pub statistics: &'static str,
+    /// Source, output, dropped frames, time per frame.
+    pub stat_labels: [&'static str; 4],
+
+    // Picture
+    pub picture_settings: &'static str,
+    pub preset: &'static str,
+    pub changed: &'static str,
+    pub compare: &'static str,
+    pub original: &'static str,
+    pub enhanced: &'static str,
+    pub reset_picture: &'static str,
+    pub explain: &'static str,
+    pub needs_custom: &'static str,
+    pub needs_sharpen: &'static str,
+    pub needs_grain: &'static str,
+    pub no_rtx: &'static str,
+    pub no_hdr: &'static str,
+
+    // Settings
+    pub general: &'static str,
+    pub language: &'static str,
+    pub language_hint: &'static str,
+    pub language_auto: &'static str,
+    pub account: &'static str,
+    pub signed_in_as: Format1,
+    pub autoplay: &'static str,
+    pub autoplay_hint: &'static str,
+    pub audio_language: &'static str,
+    pub audio_language_hint: &'static str,
+    pub subtitle_language_hint: &'static str,
+    pub as_in_file: &'static str,
+    pub quality_hint: &'static str,
+    pub original_quality: &'static str,
+    pub up_to: Format1,
+    pub picture_hint: &'static str,
+    pub stored_here: &'static str,
+    /// Names of the entries in [`crate::player::tracks::LANGUAGES`].
+    pub track_languages: [&'static str; crate::player::tracks::LANGUAGES.len()],
+    pub decimal_separator: char,
+
+    // Errors
+    pub address_empty: &'static str,
+    pub address_scheme: &'static str,
+    pub address_credentials: &'static str,
+    pub address_invalid: &'static str,
+    pub address_exposed: &'static str,
+    pub no_answer: Format1,
+    pub no_answer_https: Format1,
+    pub not_jellyfin: Format1,
+    pub redirected: Format1,
+    pub wrong_password: &'static str,
+    pub session_ended: &'static str,
+    pub forbidden: &'static str,
+    pub not_found: &'static str,
+    pub rate_limited: &'static str,
+    pub unreachable: &'static str,
+    pub unexpected: &'static str,
+    pub credential_store: &'static str,
+}
+
+#[cfg(test)]
+mod tests {
+    use maggi_mpv::enhance::built_in_presets;
+
+    use super::*;
+
+    #[test]
+    fn presets_have_a_text_in_both_languages() {
+        for language in [Language::English, Language::German] {
+            let ids: Vec<_> = built_in_presets().iter().map(|p| p.id).collect();
+            let texts: Vec<_> = language
+                .text()
+                .picture
+                .presets
+                .iter()
+                .map(|p| p.id)
+                .collect();
+            assert_eq!(ids, texts);
+        }
+    }
+}

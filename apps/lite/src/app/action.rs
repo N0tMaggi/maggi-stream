@@ -1,0 +1,97 @@
+use maggi_jellyfin::SortBy;
+use serde_json::Value;
+
+use super::browse::Route;
+use crate::gfx::Rect;
+use crate::menu::Menu;
+use crate::settings::SubtitlePreference;
+use crate::text::Language;
+use crate::ui::{Field, ScrollId};
+
+/// Everything a click, a key or a menu can ask for.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Action {
+    Minimize,
+    Maximize,
+    Close,
+
+    FocusField(Field),
+    Connect,
+    SignIn,
+    ChangeServer,
+    SignOut,
+
+    DismissNotice,
+    CheckUpdates,
+    OpenDownload,
+    ToggleUpdates,
+
+    Open(Route),
+    Back,
+    Reload,
+    ScrollRow(u32, f32),
+    SelectSeason(usize),
+    SelectVersion(usize),
+    Sort(SortBy),
+    ToggleUnplayed,
+    ToggleFavorites,
+    ToggleFavorite,
+    TogglePlayed,
+
+    /// Opens below, or beside, the given place.
+    OpenMenu(Menu, Rect),
+
+    Play {
+        item: String,
+        start: Option<f64>,
+    },
+    Player(PlayerAction),
+
+    Preset(&'static str),
+    SetControl(&'static str, Value),
+    ResetPicture,
+    Explain(&'static str),
+
+    SetLanguage(Option<Language>),
+    ToggleAutoplay,
+    SetAudioLanguage(Option<&'static str>),
+    SetSubtitles(SubtitlePreference),
+    SetQuality(Option<u64>),
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum PlayerAction {
+    TogglePlay,
+    Skip(f64),
+    Next,
+    Restart,
+    Retry,
+    Leave,
+    CancelCountdown,
+    ToggleMute,
+    Louder(f64),
+    Audio(i64),
+    Subtitles(Option<i64>),
+    ToggleSubtitles,
+    Speed(f64),
+    Faster(i32),
+    Quality(Option<u64>),
+    Version(String),
+    Fullscreen,
+    TogglePanel,
+    ToggleCompare,
+    ToggleStats,
+    ToggleHelp,
+}
+
+/// What can be dragged.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Slider {
+    Seek,
+    Volume,
+    /// Key of a picture setting.
+    Control(&'static str),
+    /// Line between original and enhanced picture.
+    Split,
+    Scroll(ScrollId),
+}

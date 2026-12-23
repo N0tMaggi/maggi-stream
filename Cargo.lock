@@ -1585,6 +1585,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "maggi-stream-lite"
+version = "0.1.0"
+dependencies = [
+ "embed-resource",
+ "maggi-jellyfin",
+ "maggi-mpv",
+ "maggi-updates",
+ "serde",
+ "serde_json",
+ "windows",
+ "windows-numerics",
+]
+
+[[package]]
 name = "maggi-updates"
 version = "0.1.0"
 dependencies = [

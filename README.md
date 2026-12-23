@@ -11,5 +11,12 @@ Every picture setting is explained in
 
 The interface is available in English and German.
 
+For Windows there are two editions, each as an installer and as a portable ZIP:
+
+- **maggi-stream**, with everything.
+- **maggi-stream Lite**, a small native app for PCs with little memory. It has the
+  same picture settings, but no own presets, no picture per title and no search
+  for subtitles.
+
 The PC apps ask GitHub at most once a day whether there is a newer release. They
 install nothing, and you can switch this off in the settings.

@@ -9,7 +9,7 @@ import { episodeCode } from "../../lib/format.ts";
 import { Button, IconButton } from "../../ui/Button.tsx";
 import { useToast } from "../../ui/Toast.tsx";
 import { CompareDivider } from "../enhance/CompareDivider.tsx";
-import { compareReason, originalPreset } from "../enhance/controls.ts";
+import { comparePreset, compareReason, originalPreset } from "../enhance/controls.ts";
 import { PictureContextMenu } from "../enhance/PictureContextMenu.tsx";
 import { PicturePanel } from "../enhance/PicturePanel.tsx";
 import { copySettings } from "../enhance/presetFile.ts";
@@ -52,7 +52,7 @@ export function PlayerView({ item, player: { controller, capabilities }, surface
   const picture = usePicture({ itemId: item.id, seriesId: item.seriesId }, capabilities);
   const [split, setSplit] = useState(0.5);
   const [compareWanted, setCompareWanted] = useState(false);
-  const comparing = compareWanted && compareReason(picture.settings, capabilities) === null;
+  const comparing = compareWanted && picture.settings.engine === "custom" && compareReason(capabilities) === null;
   const [statsShown, setStatsShown] = useState(false);
   const [panelOpen, setPanelOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
@@ -85,10 +85,16 @@ export function PlayerView({ item, player: { controller, capabilities }, surface
   const reset = () => {
     if (originalPreset) picture.applyPreset(originalPreset);
   };
+  const setComparing = (on: boolean) => {
+    setCompareWanted(on);
+    if (!on || settings.engine === "custom" || !comparePreset) return;
+    picture.applyPreset(comparePreset);
+    toast(t.picture.compareWith(pictureText.preset(comparePreset).name));
+  };
   const toggleCompare = () => {
-    const problem = compareReason(settings, capabilities);
+    const problem = compareReason(capabilities);
     if (problem) toast(t.picture.reasons[problem]);
-    else setCompareWanted(!compareWanted);
+    else setComparing(!comparing);
   };
   const toggleSubtitles = () => {
     if (!source) return;
@@ -146,7 +152,7 @@ export function PlayerView({ item, player: { controller, capabilities }, surface
       <PictureContextMenu
         picture={picture}
         comparing={comparing}
-        onCompare={setCompareWanted}
+        onCompare={setComparing}
         statsShown={statsShown}
         onStats={setStatsShown}
         onOpenPanel={() => setPanelOpen(true)}
@@ -204,7 +210,7 @@ export function PlayerView({ item, player: { controller, capabilities }, surface
         <PicturePanel
           picture={picture}
           comparing={comparing}
-          onCompare={setCompareWanted}
+          onCompare={setComparing}
           onCopy={copy}
           onReset={reset}
           onClose={() => setPanelOpen(false)}

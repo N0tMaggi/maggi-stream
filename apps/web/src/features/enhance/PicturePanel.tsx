@@ -27,7 +27,7 @@ export function PicturePanel({ picture, comparing, onCompare, onCopy, onReset, o
   const { t, pictureText } = useLocale();
   const [task, setTask] = useState<PresetTask | null>(null);
   const { settings, capabilities } = picture;
-  const compareProblem = compareReason(settings, capabilities);
+  const compareProblem = compareReason(capabilities);
   const panel = useRef<HTMLElement>(null);
 
   // Keyboard users continue inside the panel and get back to where they were.

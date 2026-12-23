@@ -41,6 +41,16 @@ it("applies presets, single values and compare from the context menu", async () 
   expect(player.compare).toBeNull();
 });
 
+it("turns on a preset for the comparison when the original is shown", async () => {
+  const user = userEvent.setup({ pointerEventsCheck: 0 });
+  const { player } = await openPlayer();
+  expect(player.enhance.engine).toBe("native");
+  await user.click(within(await openMenu()).getByRole("menuitemcheckbox", { name: "Compare split view" }));
+  expect(player.enhance).toMatchObject({ engine: "custom", sharpen: 30 });
+  expect(player.compare).toBe(0.5);
+  expect(await screen.findByText(/Compared with the preset Balanced/)).toBeTruthy();
+});
+
 it("changes the picture live from the panel and saves an own preset", async () => {
   const user = userEvent.setup({ pointerEventsCheck: 0 });
   const { player } = await openPlayer();

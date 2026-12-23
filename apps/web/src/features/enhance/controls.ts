@@ -59,9 +59,9 @@ export function sharedReason(
   return reasons.size === 1 && only ? only : null;
 }
 
-export function compareReason(settings: EnhanceSettings, capabilities: PlayerCapabilities): DisabledReason | null {
-  if (settings.engine === "native") return customEngineProblem(capabilities) ?? "needs-custom";
-  return capabilities.compare ? null : "no-compare";
+/** Why there can be no comparison on this device, whatever the settings are. */
+export function compareReason(capabilities: PlayerCapabilities): DisabledReason | null {
+  return customEngineProblem(capabilities) ?? (capabilities.compare ? null : "no-compare");
 }
 
 const decimals = (step: number) => String(step).split(".")[1]?.length ?? 0;
@@ -89,4 +89,6 @@ export function formatValue(control: EnhanceControl, value: EnhanceValue, { t, f
 }
 
 export const ORIGINAL_PRESET_ID = "original";
+/** Turned on for a comparison when the picture is not enhanced yet. */
+export const comparePreset = BUILT_IN_PRESETS.find((preset) => preset.id === "balanced");
 export const originalPreset = BUILT_IN_PRESETS.find((preset) => preset.id === ORIGINAL_PRESET_ID) ?? BUILT_IN_PRESETS[0];

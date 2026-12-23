@@ -19,7 +19,8 @@ describe("availability", () => {
     expect(disabledReason("sharpen", DEFAULT_ENHANCE, WEB_CAPABILITIES)).toBe("needs-custom");
     expect(disabledReason("sharpen", CUSTOM, WEB_CAPABILITIES)).toBeNull();
     expect(disabledReason("grainSize", CUSTOM, WEB_CAPABILITIES)).toBe("needs-grain");
-    expect(compareReason(DEFAULT_ENHANCE, WEB_CAPABILITIES)).toBe("needs-custom");
+    expect(compareReason(WEB_CAPABILITIES)).toBeNull();
+    expect(compareReason({ ...WEB_CAPABILITIES, compare: false })).toBe("no-compare");
   });
 
   it("passes on why the pipeline cannot run", () => {

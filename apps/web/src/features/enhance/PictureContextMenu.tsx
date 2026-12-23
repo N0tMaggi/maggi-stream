@@ -30,7 +30,7 @@ export function PictureContextMenu({
   const { t, pictureText } = useLocale();
   const own = useOwnPresets();
   const { settings, capabilities } = picture;
-  const compareProblem = compareReason(settings, capabilities);
+  const compareProblem = compareReason(capabilities);
   const pressed = useRef(false);
 
   return (

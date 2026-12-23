@@ -255,6 +255,7 @@ export const de: Texts = {
     preset: "Preset",
     ownPresets: "Eigene Presets",
     compare: "Geteilter Vergleich",
+    compareWith: (preset) => `Verglichen wird mit dem Preset „${preset}“. Zieh die Linie, um sie zu verschieben.`,
     splitPosition: "Position der Trennlinie",
     original: "Original",
     enhanced: "Verbessert",

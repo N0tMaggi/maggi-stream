@@ -278,6 +278,7 @@ export const en = {
     preset: "Preset",
     ownPresets: "Own presets",
     compare: "Compare split view",
+    compareWith: (preset: string) => `Compared with the preset ${preset}. Drag the line to move it.`,
     splitPosition: "Split position",
     original: "Original",
     enhanced: "Enhanced",

@@ -14,6 +14,7 @@ import { setSecurityHeaders } from "./security-headers.ts";
 import { ServerName } from "./server-name.ts";
 import { SessionRoutes } from "./session/routes.ts";
 import { SessionStore } from "./session/session-store.ts";
+import { SlowLane } from "./session/slow-lane.ts";
 import type { StaticFiles } from "./static-files.ts";
 
 const PRODUCT_NAME = "maggi-stream";
@@ -21,7 +22,7 @@ const PROXY_PREFIX = "/api/jf";
 const LOGIN_WINDOW_MS = 15 * 60_000;
 const LOGINS_PER_IP = 10;
 const LOGINS_PER_NETWORK = 40;
-/** Above this, attempts for the name are slowed down, not refused. */
+/** Above this, attempts for the name have to queue. */
 const LOGINS_PER_USERNAME = 30;
 const MAX_LOGGED_PATH = 200;
 
@@ -45,6 +46,7 @@ export function createApp({ config, staticFiles, log }: AppDependencies): Server
     loginsByIp: new RateLimiter({ limit: LOGINS_PER_IP, windowMs: LOGIN_WINDOW_MS }),
     loginsByNetwork: new RateLimiter({ limit: LOGINS_PER_NETWORK, windowMs: LOGIN_WINDOW_MS }),
     loginsByUsername: new RateLimiter({ limit: LOGINS_PER_USERNAME, windowMs: LOGIN_WINDOW_MS }),
+    busyUsernames: new SlowLane({ intervalMs: 2_000, maxWaiting: 5 }),
   });
 
   async function route(request: IncomingMessage, response: ServerResponse, path: string, search: string): Promise<void> {

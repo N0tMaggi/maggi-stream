@@ -1,5 +1,4 @@
 import { randomUUID } from "node:crypto";
-import { setTimeout as delay } from "node:timers/promises";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { rateLimitKey } from "../client-ip.ts";
 import { HttpError, readJson, sendEmpty, sendJson } from "../http.ts";
@@ -8,12 +7,12 @@ import type { Log } from "../log.ts";
 import type { AccessChecker } from "../proxy/access.ts";
 import type { RateLimiter } from "../rate-limit.ts";
 import type { SessionStore } from "./session-store.ts";
+import type { SlowLane } from "./slow-lane.ts";
 
 const MAX_BODY_BYTES = 4096;
 const MAX_USERNAME_LENGTH = 256;
 const MAX_PASSWORD_LENGTH = 1024;
-/** Slows down guessing from many addresses without locking the owner of the account out. */
-const BUSY_USERNAME_DELAY_MS = 2_000;
+const BUSY_RETRY_SECONDS = 30;
 
 export interface SessionRouteDependencies {
   jellyfin: JellyfinClient;
@@ -22,6 +21,8 @@ export interface SessionRouteDependencies {
   loginsByIp: RateLimiter;
   loginsByNetwork: RateLimiter;
   loginsByUsername: RateLimiter;
+  /** For names with many attempts: bounds guessing from many addresses, but still lets the owner in. */
+  busyUsernames: SlowLane;
   log: Log;
 }
 
@@ -76,19 +77,20 @@ export class SessionRoutes {
   }
 
   async signIn(request: IncomingMessage, response: ServerResponse, ip: string): Promise<void> {
-    const { jellyfin, sessions, loginsByIp, loginsByNetwork, loginsByUsername, log } = this.#deps;
+    const { jellyfin, sessions, loginsByIp, loginsByNetwork, loginsByUsername, busyUsernames, log } = this.#deps;
     const { username, password } = parseCredentials(await readJson(request, MAX_BODY_BYTES));
 
     const ipKey = rateLimitKey(ip);
     const usernameKey = username.trim().normalize("NFKC").toLowerCase();
     const networkKey = rateLimitKey(ip, 48);
     const wait = loginsByIp.consume(ipKey) || loginsByNetwork.consume(networkKey);
-    if (wait > 0) {
+    const refuse = (seconds: number): never => {
       log("warn", "sign-in rate limited", { ip });
-      throw new HttpError(429, "rate-limited", "Too many attempts. Try again later.", { "Retry-After": String(wait) });
-    }
+      throw new HttpError(429, "rate-limited", "Too many attempts. Try again later.", { "Retry-After": String(seconds) });
+    };
+    if (wait > 0) refuse(wait);
 
-    if (loginsByUsername.consume(usernameKey) > 0) await delay(BUSY_USERNAME_DELAY_MS);
+    if (loginsByUsername.consume(usernameKey) > 0 && !await busyUsernames.enter(usernameKey)) refuse(BUSY_RETRY_SECONDS);
 
     // Jellyfin keeps one token per device, so a new id lets every browser sign in and out on its own.
     const deviceId = randomUUID();

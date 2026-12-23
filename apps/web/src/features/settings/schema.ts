@@ -35,6 +35,8 @@ export interface AppSettings {
   volume: number;
   muted: boolean;
   sidebarCollapsed: boolean;
+  /** Only has an effect where the platform has `updates`. */
+  checkForUpdates: boolean;
 }
 
 export const SUBTITLE_SCALES: readonly number[] = [0.75, 1, 1.3, 1.6];
@@ -54,6 +56,7 @@ export const DEFAULT_SETTINGS: Readonly<AppSettings> = Object.freeze({
   volume: 1,
   muted: false,
   sidebarCollapsed: false,
+  checkForUpdates: true,
 });
 
 type Fields = Record<string, unknown>;
@@ -120,5 +123,6 @@ export function parseSettings(input: unknown): AppSettings {
     volume: typeof source.volume === "number" && source.volume >= 0 && source.volume <= 1 ? source.volume : 1,
     muted: bool(source.muted, false),
     sidebarCollapsed: bool(source.sidebarCollapsed, false),
+    checkForUpdates: bool(source.checkForUpdates, true),
   };
 }

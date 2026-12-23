@@ -9,6 +9,7 @@ import { MobileNav } from "./MobileNav.tsx";
 import { PageScroll } from "./PageScroll.tsx";
 import { SearchBox } from "./SearchBox.tsx";
 import { Sidebar } from "./Sidebar.tsx";
+import { UpdateNotice } from "./UpdateNotice.tsx";
 
 export function AppShell() {
   const { t } = useLocale();
@@ -45,6 +46,7 @@ export function AppShell() {
           </main>
         </PageScroll>
       </div>
+      <UpdateNotice />
     </div>
   );
 }

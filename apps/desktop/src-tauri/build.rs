@@ -20,6 +20,9 @@ fn main() {
         "set_fullscreen",
         "window_action",
         "window_maximized",
+        "check_for_update",
+        "dismiss_update",
+        "open_update_page",
     ]);
     if let Err(error) =
         tauri_build::try_build(tauri_build::Attributes::new().app_manifest(commands))

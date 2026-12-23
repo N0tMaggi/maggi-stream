@@ -1,8 +1,9 @@
 use maggi_jellyfin::SessionStore;
+use maggi_updates::Updates;
 use tauri::webview::{Color, NewWindowResponse, PageLoadEvent};
 use tauri::{App, Manager, Url, WebviewWindowBuilder, WindowEvent};
 
-use crate::commands::{jellyfin, player, window};
+use crate::commands::{jellyfin, player, updates, window};
 use crate::media_protocol;
 use crate::player::PlayerHost;
 use crate::session::SessionState;
@@ -36,8 +37,15 @@ pub fn run() -> tauri::Result<()> {
             window::set_fullscreen,
             window::window_action,
             window::window_maximized,
+            updates::check_for_update,
+            updates::dismiss_update,
+            updates::open_update_page,
         ])
-        .setup(|app| Ok(open_window(app)?))
+        .setup(|app| {
+            let file = app.path().app_local_data_dir()?.join("updates.json");
+            app.manage(Updates::load(file, "maggi-stream"));
+            Ok(open_window(app)?)
+        })
         .on_window_event(|window, event| {
             let recheck_display = match event {
                 // The window of mpv belongs to another process. If it is still inside

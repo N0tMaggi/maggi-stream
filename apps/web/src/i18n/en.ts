@@ -233,6 +233,22 @@ export const en = {
     storedOnPc: "These settings are stored on this PC only.",
   },
 
+  updates: {
+    available: (version: string) => `Version ${version} is available`,
+    availableHint: "You download and install it yourself.",
+    download: "Open download page",
+    later: "Later",
+    notOpened: "The browser could not be opened.",
+    installed: (version: string) => `Version ${version}`,
+    installedHint: "Installed on this PC.",
+    checkNow: "Check now",
+    checking: "Checking for new versions.",
+    upToDate: "There is no newer version.",
+    failed: "Could not check for new versions. Try again later.",
+    automatic: "Check for new versions",
+    automaticHint: "Contacts GitHub at most once a day. Nothing is installed.",
+  },
+
   presets: {
     /** Values that belong to no preset. */
     custom: "Custom",

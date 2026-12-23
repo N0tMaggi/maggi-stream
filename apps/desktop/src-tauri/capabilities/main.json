@@ -23,6 +23,9 @@
     "allow-player-stats",
     "allow-set-fullscreen",
     "allow-window-action",
-    "allow-window-maximized"
+    "allow-window-maximized",
+    "allow-check-for-update",
+    "allow-dismiss-update",
+    "allow-open-update-page"
   ]
 }

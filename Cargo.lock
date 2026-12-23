@@ -1576,10 +1576,22 @@ version = "0.1.0"
 dependencies = [
  "maggi-jellyfin",
  "maggi-mpv",
+ "maggi-updates",
  "serde",
  "serde_json",
  "tauri",
  "tauri-build",
+ "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "maggi-updates"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "thiserror 2.0.24",
+ "ureq",
  "windows-sys 0.61.2",
 ]
 

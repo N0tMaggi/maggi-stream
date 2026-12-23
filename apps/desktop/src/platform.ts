@@ -4,6 +4,7 @@ import { AddressError, type AddressProblem, type Platform, type ServerAddress } 
 import { call } from "./ipc.ts";
 import { MpvPlayer } from "./mpvPlayer.ts";
 import { TauriTransport } from "./transport.ts";
+import { updates } from "./updates.ts";
 import { createWindowControls } from "./windowControls.ts";
 
 /** The codes of `connect_server`, see `src-tauri/src/error.rs` and `session.rs`. */
@@ -46,6 +47,7 @@ export async function createDesktopPlatform(): Promise<Platform> {
     api: new JellyfinApi(new TauriTransport(), mpvDeviceProfile()),
     serverAddress,
     windowControls: createWindowControls(),
+    updates,
     async config() {
       return { productName: "maggi-stream", serverName: serverAddress.get() ? await call<string>("server_name") : "" };
     },

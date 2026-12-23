@@ -211,6 +211,22 @@ export const de: Texts = {
     storedOnPc: "Diese Einstellungen werden nur auf diesem PC gespeichert.",
   },
 
+  updates: {
+    available: (version) => `Version ${version} ist da`,
+    availableHint: "Du lädst und installierst sie selbst.",
+    download: "Zum Download",
+    later: "Später",
+    notOpened: "Der Browser konnte nicht geöffnet werden.",
+    installed: (version) => `Version ${version}`,
+    installedHint: "Auf diesem PC installiert.",
+    checkNow: "Jetzt prüfen",
+    checking: "Suche nach neuen Versionen.",
+    upToDate: "Es gibt keine neuere Version.",
+    failed: "Die Suche nach neuen Versionen hat nicht geklappt. Versuch es später noch einmal.",
+    automatic: "Nach neuen Versionen suchen",
+    automaticHint: "Fragt höchstens einmal am Tag bei GitHub nach. Installiert wird nichts.",
+  },
+
   presets: {
     custom: "Angepasst",
     changed: "Geändert",

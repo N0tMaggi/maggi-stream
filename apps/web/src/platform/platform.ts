@@ -43,6 +43,20 @@ export interface WindowControls {
   startDrag(): void;
 }
 
+/** Only for apps people install themselves. Tells about new versions, installs nothing. */
+export interface AppUpdates {
+  /** The version of this app. */
+  readonly installed: string;
+  /** Asks at most once a day and never rejects. Returns the version to announce, `null` also after `dismiss`. */
+  refresh(): Promise<string | null>;
+  /** Asks now, also returns a dismissed version. Rejects when there is no usable answer. */
+  check(): Promise<string | null>;
+  /** Stops announcing the version found last. */
+  dismiss(): Promise<void>;
+  /** Shows the download page of the version found last in the browser. */
+  openPage(): Promise<void>;
+}
+
 export interface PlayerOptions {
   /** To be called when `capabilities()` would answer differently, for example after loading an HDR file. */
   onCapabilitiesChange(): void;
@@ -56,6 +70,8 @@ export interface Platform {
   readonly serverAddress: ServerAddress | null;
   /** `null` when something else, such as the browser, draws the window frame. */
   readonly windowControls: WindowControls | null;
+  /** `null` when the operator updates the app, as on the website. */
+  readonly updates: AppUpdates | null;
   config(): Promise<AppConfig>;
   /** A new surface per call. May be async so that the player code loads on demand. */
   createPlayer(options: PlayerOptions): PlayerBackend | Promise<PlayerBackend>;

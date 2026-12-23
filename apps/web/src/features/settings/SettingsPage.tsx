@@ -10,8 +10,10 @@ import { findPreset, pictureOf, samePicture, saveDefaultPicture, useOwnPresets }
 import { LANGUAGES } from "./languages.ts";
 import { OwnPresets } from "./OwnPresets.tsx";
 import { qualityBitrate, qualityOptions, qualityValue } from "./quality.ts";
+import { Row } from "./Row.tsx";
 import { SUBTITLE_SCALES } from "./schema.ts";
 import { updatePlaybackDefaults, useSettings } from "./store.ts";
+import { UpdateRows } from "./UpdateRows.tsx";
 
 const FROM_FILE = "";
 
@@ -19,7 +21,7 @@ export function Component() {
   const locale = useLocale();
   const { t, format } = locale;
   const playback = useSettings((settings) => settings.playback);
-  const { kind } = usePlatform();
+  const { kind, updates } = usePlatform();
   const languages = LANGUAGES.map(({ code }) => ({ value: code, label: format.languageName(code) }));
   const subtitleSizes = SUBTITLE_SCALES.map((scale) => ({
     value: String(scale), label: scale === 1 ? t.settings.normalSize : format.percent(scale),
@@ -83,6 +85,7 @@ export function Component() {
             <Row title={t.language.label} description={t.language.description}>
               <LanguageSelect />
             </Row>
+            {updates && <UpdateRows updates={updates} />}
           </Section>
         </div>
       </div>
@@ -123,17 +126,5 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
       <h2 className="mb-3 text-lg font-semibold tracking-tight">{title}</h2>
       <div className="divide-y divide-line rounded-xl border border-line bg-surface">{children}</div>
     </section>
-  );
-}
-
-function Row({ title, description, children }: { title: string; description: string; children: ReactNode }) {
-  return (
-    <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 p-4">
-      <div className="min-w-0 flex-1 basis-60">
-        <h3 className="text-sm font-medium">{title}</h3>
-        <p className="mt-0.5 text-sm text-muted">{description}</p>
-      </div>
-      {children}
-    </div>
   );
 }

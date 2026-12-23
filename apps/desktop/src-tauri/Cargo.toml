@@ -16,6 +16,7 @@ tauri-build = { version = "2", default-features = false , features = [] }
 [dependencies]
 maggi-jellyfin.workspace = true
 maggi-mpv.workspace = true
+maggi-updates.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 tauri = { version = "2", default-features = false, features = ["compression", "wry"] }

@@ -1,0 +1,11 @@
+# Releasing
+
+1. `node tools/version.ts set 1.2.3`, then `cargo check` to update `Cargo.lock`.
+2. Commit, then `git tag v1.2.3` and `git push origin main v1.2.3`.
+
+The `Release` workflow runs all checks, builds on a clean Windows machine and
+publishes the release with an installer, a portable ZIP and `SHA256SUMS.txt`.
+If a check fails or the tag does not match the version, nothing is published.
+Starting the workflow by hand builds the same files without publishing them.
+
+The files are not signed, so Windows SmartScreen warns on the first start.

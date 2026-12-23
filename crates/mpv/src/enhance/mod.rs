@@ -4,6 +4,7 @@
 //! A test compares both sides.
 
 mod controls;
+mod framing;
 mod plan;
 mod presets;
 mod settings;
@@ -12,5 +13,5 @@ mod shader;
 pub use controls::{Control, ControlKind, controls, groups};
 pub use plan::{EnhancePlan, RenderContext, SourceInfo, plan};
 pub use presets::{Preset, built_in_presets};
-pub use settings::{Engine, EnhanceSettings, Upscaler};
+pub use settings::{Aspect, Engine, EnhanceSettings, Fit, Upscaler};
 pub use shader::ShaderFile;

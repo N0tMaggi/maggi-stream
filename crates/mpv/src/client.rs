@@ -63,6 +63,7 @@ pub struct Track {
 #[derive(Debug, Clone, Default, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Stats {
+    /// Size of the film with square pixels, as the web player reports it.
     pub source_width: u32,
     pub source_height: u32,
     pub output_width: u32,
@@ -232,8 +233,8 @@ impl Mpv {
                 as u32
         };
         Ok(Stats {
-            source_width: field(&video, "w") as u32,
-            source_height: field(&video, "h") as u32,
+            source_width: field(&video, "dw") as u32,
+            source_height: field(&video, "dh") as u32,
             output_width: visible("w", "ml", "mr"),
             output_height: visible("h", "mt", "mb"),
             dropped_frames: count("frame-drop-count") + count("decoder-frame-drop-count"),

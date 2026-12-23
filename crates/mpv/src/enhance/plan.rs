@@ -1,3 +1,4 @@
+use super::framing;
 use super::settings::{Engine, EnhanceSettings, Upscaler};
 use super::shader::{Pass, ShaderFile};
 
@@ -13,6 +14,8 @@ const MIN_RTX_FACTOR: f64 = 1.02;
 pub struct SourceInfo {
     pub width: u32,
     pub height: u32,
+    /// Shape the file asks for. Differs from the size when pixels are not square.
+    pub display: (u32, u32),
     pub hdr: bool,
 }
 
@@ -22,7 +25,7 @@ pub struct RenderContext {
     pub source: Option<SourceInfo>,
     /// Size of the video surface in physical pixels.
     pub surface: (u32, u32),
-    /// Split position across the picture, original on the left.
+    /// Split position across the visible part of the picture, original on the left.
     pub compare: Option<f64>,
     pub rtx_available: bool,
     pub hdr_display: bool,
@@ -38,7 +41,7 @@ pub struct EnhancePlan {
     /// Live shader values. Changing them does not recompile anything.
     pub parameters: Vec<(&'static str, f64)>,
     /// Further mpv properties.
-    pub options: Vec<(&'static str, &'static str)>,
+    pub options: Vec<(&'static str, String)>,
 }
 
 impl EnhancePlan {
@@ -67,6 +70,23 @@ pub fn plan(settings: &EnhanceSettings, context: &RenderContext) -> EnhancePlan 
         Vec::new()
     };
     let shader = (!passes.is_empty()).then(|| ShaderFile::build(&passes, settings.render_scale));
+    let mut options = vec![
+        (
+            "scale",
+            match settings.upscaler {
+                Upscaler::Bilinear if custom => "bilinear",
+                _ => "lanczos",
+            }
+            .to_owned(),
+        ),
+        (
+            "target-colorspace-hint",
+            if rtx_hdr { "yes" } else { "auto" }.to_owned(),
+        ),
+    ];
+    let (visible_width, visible_height) = visible_part(settings, context);
+    let is_cropped = visible_width < 1.0 || visible_height < 1.0;
+    options.extend(framing::options(settings, context.surface, is_cropped));
     EnhancePlan {
         filters: filters(rtx_factor, rtx_hdr),
         parameters: if shader.is_some() {
@@ -75,19 +95,7 @@ pub fn plan(settings: &EnhanceSettings, context: &RenderContext) -> EnhancePlan 
             Vec::new()
         },
         shader,
-        options: vec![
-            (
-                "scale",
-                match settings.upscaler {
-                    Upscaler::Bilinear if custom => "bilinear",
-                    _ => "lanczos",
-                },
-            ),
-            (
-                "target-colorspace-hint",
-                if rtx_hdr { "yes" } else { "auto" },
-            ),
-        ],
+        options,
     }
 }
 
@@ -106,7 +114,7 @@ fn filters(rtx_factor: Option<f64>, rtx_hdr: bool) -> String {
     }
 }
 
-/// Factor that makes the picture fill the surface, times the render scale.
+/// Factor that gives the picture its size on screen, times the render scale.
 fn rtx_factor(settings: &EnhanceSettings, context: &RenderContext) -> Option<f64> {
     if !settings.rtx_super_resolution || !context.rtx_available {
         return None;
@@ -117,7 +125,11 @@ fn rtx_factor(settings: &EnhanceSettings, context: &RenderContext) -> Option<f64
     } else {
         1.0
     };
-    let factor = (fit(context)? * render_scale)
+    let (width, height) = picture_size(settings, context)?;
+    // Films without square pixels or with a changed shape grow differently in
+    // both directions. The larger one counts, so that no detail is lost.
+    let enlargement = (width / source_width).max(height / source_height);
+    let factor = (enlargement * render_scale)
         .min(MAX_RTX_FACTOR)
         .min((MAX_RTX_WIDTH / source_width).min(MAX_RTX_HEIGHT / source_height));
     (factor >= MIN_RTX_FACTOR).then_some(factor)
@@ -129,12 +141,37 @@ fn source_size(context: &RenderContext) -> Option<(f64, f64)> {
         .then(|| (f64::from(source.width), f64::from(source.height)))
 }
 
-/// Display pixels per source pixel with the aspect ratio kept.
-fn fit(context: &RenderContext) -> Option<f64> {
-    let (width, height) = source_size(context)?;
-    let (surface_width, surface_height) = context.surface;
-    let factor = (f64::from(surface_width) / width).min(f64::from(surface_height) / height);
-    (factor > 0.0).then_some(factor)
+fn surface_size(context: &RenderContext) -> Option<(f64, f64)> {
+    let (width, height) = context.surface;
+    (width > 0 && height > 0).then(|| (f64::from(width), f64::from(height)))
+}
+
+/// Size of the whole picture on screen, including what is cut off.
+fn picture_size(settings: &EnhanceSettings, context: &RenderContext) -> Option<(f64, f64)> {
+    let (width, height) = context.source?.display;
+    let aspect = f64::from(width) / f64::from(height);
+    (aspect.is_finite() && aspect > 0.0)
+        .then(|| surface_size(context))
+        .flatten()
+        .map(|surface| framing::picture_size(settings, aspect, surface))
+}
+
+/// Share of the picture that is on screen, per direction.
+fn visible_part(settings: &EnhanceSettings, context: &RenderContext) -> (f64, f64) {
+    let Some(((width, height), surface)) =
+        picture_size(settings, context).zip(surface_size(context))
+    else {
+        return (1.0, 1.0);
+    };
+    // Less than a pixel is rounding, not a cut.
+    let share = |surface: f64, picture: f64| {
+        if picture - surface < 1.0 {
+            1.0
+        } else {
+            surface / picture
+        }
+    };
+    (share(surface.0, width), share(surface.1, height))
 }
 
 fn passes(settings: &EnhanceSettings, context: &RenderContext) -> Vec<Pass> {
@@ -170,10 +207,13 @@ fn passes(settings: &EnhanceSettings, context: &RenderContext) -> Vec<Pass> {
 
 fn parameters(settings: &EnhanceSettings, context: &RenderContext) -> Vec<(&'static str, f64)> {
     let (width, height) = source_size(context).unwrap_or((1920.0, 1080.0));
+    let (visible_width, visible_height) = visible_part(settings, context);
     let hdr = context.source.is_some_and(|s| s.hdr);
     vec![
         ("ms_source_w", width),
         ("ms_source_h", height),
+        ("ms_visible_w", visible_width),
+        ("ms_visible_h", visible_height),
         ("ms_deblock", settings.deblock / 100.0),
         ("ms_denoise", settings.denoise / 100.0),
         ("ms_deband", settings.deband / 100.0),
@@ -202,13 +242,14 @@ fn parameters(settings: &EnhanceSettings, context: &RenderContext) -> Vec<(&'sta
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::enhance::built_in_presets;
+    use crate::enhance::{Aspect, Fit, built_in_presets};
 
     fn context(source: (u32, u32), surface: (u32, u32)) -> RenderContext {
         RenderContext {
             source: Some(SourceInfo {
                 width: source.0,
                 height: source.1,
+                display: source,
                 hdr: false,
             }),
             surface,
@@ -278,6 +319,75 @@ mod tests {
     }
 
     #[test]
+    fn rtx_factor_covers_the_whole_framed_picture() {
+        let factor =
+            |settings: EnhanceSettings, context: &RenderContext| plan(&settings, context).filters;
+        let classic = context((960, 720), (2560, 1440));
+        let framed = |fit, zoom| EnhanceSettings {
+            fit,
+            zoom,
+            ..preset("rtx")
+        };
+        assert_eq!(
+            factor(framed(Fit::Fit, 1.0), &classic),
+            "d3d11vpp=scale=2.0000:scaling-mode=nvidia"
+        );
+        assert_eq!(
+            factor(framed(Fit::Fit, 1.25), &classic),
+            "d3d11vpp=scale=2.5000:scaling-mode=nvidia"
+        );
+        assert_eq!(
+            factor(framed(Fit::Fill, 1.0), &classic),
+            "d3d11vpp=scale=2.6667:scaling-mode=nvidia"
+        );
+        // DVD: 720 columns are shown 1920 pixels wide.
+        let mut dvd = context((720, 576), (1920, 1080));
+        dvd.source = dvd.source.map(|source| SourceInfo {
+            display: (1024, 576),
+            ..source
+        });
+        assert_eq!(
+            factor(preset("rtx"), &dvd),
+            "d3d11vpp=scale=2.6667:scaling-mode=nvidia"
+        );
+    }
+
+    #[test]
+    fn shaders_and_subtitles_know_what_is_cut_off() {
+        let option = |plan: &EnhancePlan, name: &str| {
+            plan.options
+                .iter()
+                .find(|(n, _)| *n == name)
+                .unwrap()
+                .1
+                .clone()
+        };
+        let context = context((960, 720), (1600, 900));
+        let whole = plan(&preset("balanced"), &context);
+        assert_eq!(parameter(&whole, "ms_visible_h"), 1.0);
+        assert_eq!(option(&whole, "sub-ass-force-margins"), "no");
+        let settings = EnhanceSettings {
+            fit: Fit::Fill,
+            ..preset("balanced")
+        };
+        let filled = plan(&settings, &context);
+        assert_eq!(parameter(&filled, "ms_visible_w"), 1.0);
+        assert_eq!(parameter(&filled, "ms_visible_h"), 0.75);
+        assert_eq!(option(&filled, "sub-ass-force-margins"), "yes");
+        assert_eq!(option(&filled, "stretch-image-subs-to-screen"), "yes");
+        assert_eq!(filled.shader, whole.shader);
+        // The changed shape fits the surface, so nothing is missing.
+        let widened = EnhanceSettings {
+            aspect: Aspect::Wide,
+            ..settings
+        };
+        assert_eq!(
+            option(&plan(&widened, &context), "sub-ass-force-margins"),
+            "no"
+        );
+    }
+
+    #[test]
     fn rtx_needs_the_card_and_a_source() {
         let mut context = context((1280, 720), (2560, 1440));
         context.rtx_available = false;
@@ -298,10 +408,14 @@ mod tests {
         context.hdr_display = true;
         let hdr = plan(&settings, &context);
         assert_eq!(hdr.filters, "d3d11vpp=nvidia-true-hdr=yes");
-        assert!(hdr.options.contains(&("target-colorspace-hint", "yes")));
+        assert!(
+            hdr.options
+                .contains(&("target-colorspace-hint", "yes".to_owned()))
+        );
         context.source = Some(SourceInfo {
             width: 1920,
             height: 1080,
+            display: (1920, 1080),
             hdr: true,
         });
         assert_eq!(plan(&settings, &context).filters, "");
@@ -340,7 +454,11 @@ mod tests {
             value[control.key] = match control.kind {
                 crate::enhance::ControlKind::Range { max, .. } => max.into(),
                 crate::enhance::ControlKind::Toggle => true.into(),
-                crate::enhance::ControlKind::Select { options } => options[0].0.into(),
+                crate::enhance::ControlKind::Select { options } => {
+                    let current = value[control.key].clone();
+                    let other = options.iter().find(|(id, _)| current != *id);
+                    other.unwrap().0.into()
+                }
             };
             assert_ne!(
                 plan(&EnhanceSettings::sanitize(&value), &context),

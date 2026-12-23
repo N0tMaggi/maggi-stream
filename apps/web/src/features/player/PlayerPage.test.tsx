@@ -72,6 +72,21 @@ it("changes the picture live from the panel and saves an own preset", async () =
   expect(player.enhance.sharpen).toBe(33);
 });
 
+it("changes the picture format with the Driver engine and keeps it across presets", async () => {
+  const user = userEvent.setup({ pointerEventsCheck: 0 });
+  const { player } = await openPlayer();
+  await user.keyboard("p");
+  const panel = await screen.findByRole("complementary", { name: "Picture settings" });
+  fireEvent.change(within(panel).getByRole("slider", { name: "Zoom" }), { target: { value: "1.25" } });
+  expect(player.enhance).toMatchObject({ engine: "native", zoom: 1.25 });
+  expect(within(panel).queryByText(/Changed from/)).toBeNull();
+
+  await user.click(within(panel).getByRole("button", { name: "Sharp" }));
+  expect(player.enhance).toMatchObject({ engine: "custom", sharpen: 60, zoom: 1.25 });
+  await user.click(within(panel).getByRole("button", { name: "Reset picture" }));
+  expect(player.enhance).toMatchObject({ engine: "native", sharpen: 0, zoom: 1 });
+});
+
 it("explains why the custom engine cannot run", async () => {
   const user = userEvent.setup({ pointerEventsCheck: 0 });
   settingsStore.update(({ picture }) => ({ picture: { ...picture, settings: { ...picture.settings, engine: "custom" } } }));
@@ -82,7 +97,7 @@ it("explains why the custom engine cannot run", async () => {
     },
   });
   await user.keyboard("p");
-  expect(await screen.findByText(/no WebGPU\. The picture is shown without changes/)).toBeTruthy();
+  expect(await screen.findByText(/no WebGPU\. Only the picture format still applies/)).toBeTruthy();
   expect(screen.getByRole<HTMLInputElement>("slider", { name: "Sharpen" }).disabled).toBe(true);
 });
 

@@ -19,6 +19,39 @@ Du weißt nicht, wo du anfangen sollst? Wähle ein Preset und schalte **Geteilte
 - **Film**: Sanft bereinigt, mit sichtbarem Korn.
 - **Anime**: Klare Linien und ruhige Flächen ohne Streifen.
 
+## Bildformat
+
+Legt fest, wie der Film auf deinem Bildschirm sitzt. Wirkt mit beiden Engines. Presets lassen es, wie es ist.
+
+### Einpassung
+
+Was passiert, wenn Film und Bildschirm verschieden geformt sind. Standard „Einpassen“.
+
+Ein alter 4:3-Film hat nicht die Form eines breiten Bildschirms, und ein Kinofilm ist oft breiter als er. Hier wählst du zwischen Balken, abgeschnittenen Rändern und Verzerrung. Bleiben mit „Füllen“ schwarze Balken sichtbar, gehören sie zur Datei: Dann hilft „Zoom“.
+
+- **Einpassen**: Zeigt das ganze Bild. Schwarze Balken füllen den Rest des Bildschirms.
+- **Füllen**: Füllt den Bildschirm ohne Verzerrung. Ränder, die nicht passen, werden abgeschnitten.
+- **Strecken**: Füllt den Bildschirm mit dem ganzen Bild. Gesichter wirken zu breit oder zu schmal.
+
+### Seitenverhältnis
+
+Korrigiert Filme, die gestaucht oder gestreckt aussehen. Standard „Wie in der Datei“.
+
+Nur nötig, wenn Gesichter oder Kreise zu breit oder zu schmal aussehen, weil in der Datei die falsche Form steht. Das ganze Bild wird in die gewählte Form gebracht. Mit „Strecken“ hat es keine Wirkung. Um Balken bei einem Film loszuwerden, der richtig aussieht, nimm stattdessen „Einpassung“.
+
+- **Wie in der Datei**: Die Form, die in der Datei steht. Richtig für fast jeden Film.
+- **4:3**: Altes Fernsehen und frühes Kino.
+- **5:4**: Fast quadratisch, von alten Computerbildschirmen.
+- **16:9**: Fernsehen und die meisten Serien von heute.
+- **1,85:1**: Kinoformat, etwas breiter als 16:9.
+- **2,39:1**: Sehr breites Kinoformat.
+
+### Zoom
+
+Vergrößert das Bild und schiebt so schwarze Balken hinaus. Bereich 1 bis 2 ×, Standard 1.
+
+Manche Dateien enthalten schwarze Balken als Teil des Bildes. Erhöhe den Zoom, bis sie weg sind. Das Bild wächst gleichmäßig aus der Mitte, und was den Bildschirm verlässt, wird abgeschnitten. Ein 2,39:1-Film in einer 16:9-Datei braucht auf einem ebenso breiten Bildschirm etwa 1,35. Untertitel, die der Player selbst zeichnet, bleiben immer ganz sichtbar.
+
 ## Engine
 
 Legt fest, wer das Bild bearbeitet: dein Grafiktreiber oder maggi-stream.
@@ -27,9 +60,9 @@ Legt fest, wer das Bild bearbeitet: dein Grafiktreiber oder maggi-stream.
 
 Wer das Bild verbessert. Standard „Treiber“.
 
-Das ist der Hauptschalter. Alle Einstellungen in den Gruppen darunter wirken nur mit „Eigene“. Alles läuft live auf deiner Grafikkarte, die Datei auf dem Server wird nie verändert.
+Das ist der Hauptschalter. Alle Einstellungen in den Gruppen darunter wirken nur mit „Eigene“. „Bildformat“ wirkt mit beiden. Alles läuft live auf deiner Grafikkarte, die Datei auf dem Server wird nie verändert.
 
-- **Treiber**: Dein Grafiktreiber zeigt das Bild. maggi-stream verändert nichts, der Treiber kann selbst hochskalieren, etwa mit RTX Video. Braucht am wenigsten Leistung.
+- **Treiber**: Dein Grafiktreiber zeigt das Bild. maggi-stream wendet nur das Bildformat an, der Treiber kann selbst hochskalieren, etwa mit RTX Video. Braucht am wenigsten Leistung.
 - **Eigene**: maggi-stream verbessert jedes Bild live auf deiner Grafikkarte, mit allen Einstellungen darunter. Braucht mehr Leistung.
 
 ### RTX Super Resolution (nur in der Desktop-App)

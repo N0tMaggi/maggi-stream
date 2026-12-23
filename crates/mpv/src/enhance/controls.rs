@@ -29,6 +29,7 @@ pub struct Control {
 /// Group id and label in display order.
 pub const fn groups() -> &'static [(&'static str, &'static str)] {
     &[
+        ("frame", "Picture format"),
         ("engine", "Engine"),
         ("scaling", "Upscaling"),
         ("cleanup", "Cleanup"),
@@ -68,6 +69,38 @@ const fn control(
 pub const fn controls() -> &'static [Control] {
     const {
         &[
+            control(
+                "fit",
+                "frame",
+                "Framing",
+                "What happens when film and screen have different shapes.",
+                ControlKind::Select {
+                    options: &[("fit", "Fit"), ("fill", "Fill"), ("stretch", "Stretch")],
+                },
+            ),
+            control(
+                "aspect",
+                "frame",
+                "Aspect ratio",
+                "Corrects films that look squashed or stretched.",
+                ControlKind::Select {
+                    options: &[
+                        ("file", "As in the file"),
+                        ("4:3", "4:3"),
+                        ("5:4", "5:4"),
+                        ("16:9", "16:9"),
+                        ("1.85:1", "1.85:1"),
+                        ("2.39:1", "2.39:1"),
+                    ],
+                },
+            ),
+            control(
+                "zoom",
+                "frame",
+                "Zoom",
+                "Enlarges the picture to push black bars out of view.",
+                range(1.0, 2.0, 0.01, "×"),
+            ),
             control(
                 "engine",
                 "engine",

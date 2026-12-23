@@ -6,7 +6,9 @@ import { PARAM_FIELDS, PARAMS_FLOATS, PARAMS_WGSL, packParams, type ParamField }
 const layout: Layout = {
   canvas: { width: 2560, height: 1440 },
   display: { x: 0, y: 186, width: 2560, height: 1067 },
-  source: { width: 1280, height: 534 },
+  frame: { width: 1280, height: 534 },
+  source: { x: 0, y: 0, width: 1280, height: 534 },
+  image: { x: 0, y: 186, width: 2560, height: 1067 },
   render: { width: 5120, height: 2134 },
 };
 

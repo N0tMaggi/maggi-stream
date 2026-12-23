@@ -1,4 +1,4 @@
-import { DEFAULT_ENHANCE } from "@maggi-stream/core";
+import { DEFAULT_ENHANCE, presetSettings } from "@maggi-stream/core";
 import { expect, it } from "vitest";
 import { parsePresetFile, readPresetFile, serializePresets } from "./presetFile.ts";
 
@@ -6,15 +6,23 @@ const file = (presets: unknown, extra = {}) =>
   JSON.stringify({ format: "maggi-stream-presets", version: 1, presets, ...extra });
 
 it("reads what it has written", () => {
-  const settings = { ...DEFAULT_ENHANCE, engine: "custom" as const, sharpen: 42 };
+  const settings = presetSettings({ ...DEFAULT_ENHANCE, engine: "custom", sharpen: 42 });
   const [preset] = parsePresetFile(serializePresets([{ name: "Mine", settings }]));
   expect(preset).toMatchObject({ name: "Mine", builtIn: false, settings });
 });
 
 it("clamps values, ignores unknown keys and shortens names", () => {
   const [preset] = parsePresetFile(file([{ name: "x".repeat(200), settings: { grain: 1e9, script: "<script>" } }]));
-  expect(preset?.settings).toEqual({ ...DEFAULT_ENHANCE, grain: 100 });
+  expect(preset?.settings).toEqual(presetSettings({ ...DEFAULT_ENHANCE, grain: 100 }));
   expect(preset?.name).toHaveLength(40);
+});
+
+it("neither writes nor reads the framing", () => {
+  const settings = { ...DEFAULT_ENHANCE, zoom: 1.5 };
+  expect(serializePresets([{ name: "Mine", settings }])).not.toContain("zoom");
+  const [preset] = parsePresetFile(file([{ name: "A", settings: { zoom: 1.5, grain: 5 } }]));
+  expect(preset?.settings).toEqual(presetSettings({ ...DEFAULT_ENHANCE, grain: 5 }));
+  expect(() => parsePresetFile(file([{ name: "A", settings: { zoom: 1.5 } }]))).toThrow("no-presets");
 });
 
 it.each([

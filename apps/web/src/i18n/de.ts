@@ -296,6 +296,7 @@ export const de: Texts = {
       "hdr-video": "HDR-Videos zeigt der Browser selbst an.",
       "video-too-large": "Das Video ist zu groß für diese Grafikkarte.",
       "graphics-failed": "Die Grafikkarte hat einen Fehler gemeldet.",
+      stretched: "Wirkt nicht, solange „Einpassung“ auf „Strecken“ steht.",
       "needs-custom": "Wirkt mit der Engine „Eigene“.",
       "no-custom": "Die Engine „Eigene“ läuft auf diesem Gerät nicht.",
       "needs-sharpen": "Wirkt, sobald „Schärfen“ über 0 steht.",
@@ -304,7 +305,7 @@ export const de: Texts = {
       "no-hdr": "RTX HDR ist auf diesem Gerät oder Bildschirm nicht verfügbar.",
       "no-compare": "Der Vergleich ist auf diesem Gerät nicht verfügbar.",
     },
-    shownUnchanged: (reason) => `${reason} Das Bild wird unverändert gezeigt.`,
+    onlyFormat: (reason) => `${reason} Nur das Bildformat wirkt noch.`,
     driverNoticeWeb:
       "Mit der Engine „Treiber“ läuft RTX Video nur, wenn du es in der NVIDIA App einschaltest. Ob es aktiv ist, kann diese Website nicht erkennen.",
     driverNoticeDesktop: "Bereinigen, Schärfen, Filmkorn und Farbe brauchen die Engine „Eigene“.",

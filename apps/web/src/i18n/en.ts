@@ -311,6 +311,7 @@ export const en = {
     /** Why something in the picture settings has no effect. */
     reasons: {
       ...pipelineProblems,
+      stretched: "Has no effect while Framing is set to Stretch.",
       "needs-custom": "Works with the Custom engine.",
       "no-custom": "The Custom engine cannot run on this device.",
       "needs-sharpen": "Has an effect once Sharpen is above 0.",
@@ -319,7 +320,7 @@ export const en = {
       "no-hdr": "RTX HDR is not available on this device or display.",
       "no-compare": "Compare is not available on this device.",
     } satisfies Record<DisabledReason, string>,
-    shownUnchanged: (reason: string) => `${reason} The picture is shown without changes.`,
+    onlyFormat: (reason: string) => `${reason} Only the picture format still applies.`,
     driverNoticeWeb:
       "In Driver mode, RTX Video works only if you switch it on in the NVIDIA app, and this site cannot detect whether it is active.",
     driverNoticeDesktop: "Cleanup, sharpening, film grain and color need the Custom engine.",

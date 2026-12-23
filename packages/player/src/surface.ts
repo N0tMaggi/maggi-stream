@@ -1,11 +1,12 @@
-import { letterbox, type Rect, type Size } from "./enhance/geometry.ts";
+import { DEFAULT_ENHANCE, framePicture, type Framing, type FrameSettings, type Rect, type Size } from "@maggi-stream/core";
 
 const FILL = "position:absolute;inset:0;width:100%;height:100%;";
 
 /**
  * The stacked elements of the player: video, canvas and subtitles. Nothing
  * here may put filters, opacity or transforms on the video, because the
- * browser would then stop handing it to the GPU driver.
+ * browser would then stop handing it to the GPU driver. The framing only sets
+ * its position and size.
  */
 export class Surface {
   readonly video = document.createElement("video");
@@ -16,11 +17,13 @@ export class Surface {
   readonly #root = document.createElement("div");
   readonly #observer: ResizeObserver;
   readonly #onResize: () => void;
+  #frame: FrameSettings = DEFAULT_ENHANCE;
 
   constructor(onResize: () => void) {
     this.#onResize = onResize;
     this.#root.style.cssText = `${FILL}background:#000;overflow:hidden;`;
-    this.video.style.cssText = `${FILL}object-fit:contain;`;
+    // A page may limit videos to the width of their parent, but a picture that is cut off is larger.
+    this.video.style.cssText = `${FILL}max-width:none;max-height:none;object-fit:fill;`;
     this.video.playsInline = true;
     this.video.preload = "auto";
     this.canvas.style.cssText = `${FILL}display:none;pointer-events:none;`;
@@ -28,7 +31,7 @@ export class Surface {
     this.subtitles.style.cssText = "position:absolute;pointer-events:none;";
     this.#root.append(this.video, this.canvas, this.subtitles);
     this.#observer = new ResizeObserver(([entry]) => { if (entry) this.#measure(entry); });
-    this.video.addEventListener("resize", () => this.#placeSubtitles());
+    this.video.addEventListener("resize", () => this.#place());
   }
 
   mount(host: HTMLElement): void {
@@ -42,10 +45,16 @@ export class Surface {
     }
   }
 
-  /** Picture area in device pixels. */
-  pictureRect(): Rect {
+  setFrame(frame: FrameSettings): void {
+    this.#frame = frame;
+    this.#place();
+  }
+
+  /** Where the picture is, in device pixels. */
+  framing(): Framing {
+    // The browser has already applied the pixel shape of the file to these.
     const { videoWidth, videoHeight } = this.video;
-    return letterbox(this.size, videoWidth > 0 ? videoWidth / videoHeight : 16 / 9);
+    return framePicture(this.size, videoWidth > 0 ? videoWidth / videoHeight : 16 / 9, this.#frame);
   }
 
   destroy(): void {
@@ -61,14 +70,19 @@ export class Surface {
         width: Math.round(entry.contentRect.width * devicePixelRatio),
         height: Math.round(entry.contentRect.height * devicePixelRatio),
       };
-    this.#placeSubtitles();
+    this.#place();
     this.#onResize();
   }
 
-  #placeSubtitles(): void {
+  #place(): void {
     if (this.size.width === 0 || this.size.height === 0) return;
-    const { x, y, width, height } = this.pictureRect();
-    const { style } = this.subtitles;
+    const { picture, visible } = this.framing();
+    this.#placeElement(this.video, picture);
+    // Text stays on screen, even where the picture is cut off.
+    this.#placeElement(this.subtitles, visible);
+  }
+
+  #placeElement({ style }: HTMLElement, { x, y, width, height }: Rect): void {
     style.left = `${(100 * x) / this.size.width}%`;
     style.top = `${(100 * y) / this.size.height}%`;
     style.width = `${(100 * width) / this.size.width}%`;

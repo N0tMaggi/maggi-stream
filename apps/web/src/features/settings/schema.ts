@@ -1,5 +1,6 @@
 import {
-  BUILT_IN_PRESETS, DEFAULT_ENHANCE, sanitizeEnhance, type EnhancePreset, type EnhanceSettings, type Language,
+  BUILT_IN_PRESETS, DEFAULT_ENHANCE, presetSettings, sanitizeEnhance,
+  type EnhancePreset, type EnhanceSettings, type Language, type PresetSettings,
 } from "@maggi-stream/core";
 
 /** A picture as it is remembered: the values and the preset they started from. */
@@ -96,8 +97,8 @@ function parseOwnPresets(input: unknown): EnhancePreset[] {
   });
 }
 
-export function ownPreset(id: string, name: string, settings: EnhanceSettings): EnhancePreset {
-  return { id, name, description: "", builtIn: false, settings };
+export function ownPreset(id: string, name: string, settings: PresetSettings): EnhancePreset {
+  return { id, name, description: "", builtIn: false, settings: presetSettings(settings) };
 }
 
 function parsePlayback(input: unknown): PlaybackDefaults {

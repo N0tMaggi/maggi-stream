@@ -2,7 +2,6 @@ import { DEFAULT_ENHANCE, ENHANCE_CONTROLS, type RangeControl } from "@maggi-str
 import { describe, expect, it } from "vitest";
 import { WEB_CAPABILITIES } from "../../dev/fakePlayer.ts";
 import { compareReason, disabledReason, rangeStops, snap, visibleGroups } from "./controls.ts";
-import { pictureRect } from "./pictureRect.ts";
 
 const CUSTOM = { ...DEFAULT_ENHANCE, engine: "custom" as const };
 const keys = (target: "webgpu" | "mpv") =>
@@ -23,6 +22,14 @@ describe("availability", () => {
     expect(compareReason({ ...WEB_CAPABILITIES, compare: false })).toBe("no-compare");
   });
 
+  it("keeps the picture format available with every engine", () => {
+    const capabilities = { ...WEB_CAPABILITIES, customPipeline: false, customPipelineReason: "no-webgpu" as const };
+    for (const settings of [DEFAULT_ENHANCE, CUSTOM]) {
+      for (const key of ["fit", "aspect", "zoom"] as const) expect(disabledReason(key, settings, capabilities)).toBeNull();
+    }
+    expect(disabledReason("aspect", { ...CUSTOM, fit: "stretch" }, WEB_CAPABILITIES)).toBe("stretched");
+  });
+
   it("passes on why the pipeline cannot run", () => {
     const capabilities = { ...WEB_CAPABILITIES, customPipeline: false, customPipelineReason: "no-webgpu" as const };
     expect(disabledReason("engine", DEFAULT_ENHANCE, capabilities)).toBe("no-webgpu");
@@ -39,8 +46,4 @@ describe("range values", () => {
   it("offers the current value between the stops", () => {
     expect(rangeStops(range("sharpen"), 30)).toEqual([0, 25, 30, 50, 75, 100]);
   });
-});
-
-it("finds the picture between black bars", () => {
-  expect(pictureRect(1000, 1000, 2)).toEqual({ left: 0, top: 250, width: 1000, height: 500 });
 });

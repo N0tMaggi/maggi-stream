@@ -1,5 +1,5 @@
 import {
-  BUILT_IN_PRESETS, ENHANCE_CONTROLS, ENHANCE_GROUPS,
+  BUILT_IN_PRESETS, ENHANCE_CONTROLS, ENHANCE_GROUPS, isFrameKey,
   type EnhanceControl, type EnhanceKey, type EnhanceSettings, type PipelineProblem, type PlayerCapabilities, type RangeControl,
 } from "@maggi-stream/core";
 import type { Locale } from "../../i18n/locale.ts";
@@ -16,7 +16,7 @@ export function visibleGroups({ target }: PlayerCapabilities) {
 
 /** Why something has no effect right now. The UI has a text for every reason. */
 export type DisabledReason =
-  | PipelineProblem | "needs-custom" | "no-custom" | "needs-sharpen" | "needs-grain" | "no-rtx" | "no-hdr" | "no-compare";
+  | PipelineProblem | "needs-custom" | "stretched" | "no-custom" | "needs-sharpen" | "needs-grain" | "no-rtx" | "no-hdr" | "no-compare";
 
 /** Why the custom pipeline cannot run, or `null` if it can. */
 export function customEngineProblem(capabilities: PlayerCapabilities): DisabledReason | null {
@@ -28,6 +28,8 @@ export function customEngineProblem(capabilities: PlayerCapabilities): DisabledR
 export function disabledReason(
   key: EnhanceKey, settings: EnhanceSettings, capabilities: PlayerCapabilities,
 ): DisabledReason | null {
+  // The framing is no enhancement, so it does not depend on an engine.
+  if (isFrameKey(key)) return key === "aspect" && settings.fit === "stretch" ? "stretched" : null;
   switch (key) {
     case "engine":
       return customEngineProblem(capabilities);
@@ -88,7 +90,5 @@ export function formatValue(control: EnhanceControl, value: EnhanceValue, { t, f
   return control.unit ? `${number} ${control.unit}` : number;
 }
 
-export const ORIGINAL_PRESET_ID = "original";
 /** Turned on for a comparison when the picture is not enhanced yet. */
 export const comparePreset = BUILT_IN_PRESETS.find((preset) => preset.id === "balanced");
-export const originalPreset = BUILT_IN_PRESETS.find((preset) => preset.id === ORIGINAL_PRESET_ID) ?? BUILT_IN_PRESETS[0];

@@ -69,7 +69,7 @@ export class Renderer {
    */
   prepare(settings: EnhanceSettings, layout: Layout): Promise<void> | null {
     const steps = buildPlan(settings, layout);
-    const key = JSON.stringify([steps, layout.display]);
+    const key = JSON.stringify([steps, layout]);
     if (this.#plan?.key === key) return null;
     const missing = steps.filter((step) => !this.#pipelines.has(pipelineKey(step)));
     if (missing.length > 0) return Promise.all(missing.map((step) => this.#compile(step))).then(() => undefined);

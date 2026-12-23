@@ -113,7 +113,7 @@ function DefaultPreset() {
         options={[...(isPreset ? [] : [custom]), ...[...BUILT_IN_PRESETS, ...own].map((preset) => ({ value: preset.id, label: pictureText.preset(preset).name }))]}
         onChange={(id) => {
           const next = findPreset(own, id);
-          if (next) saveDefaultPicture(pictureOf(next));
+          if (next) saveDefaultPicture(pictureOf(next, picture.settings));
         }}
       />
     </Row>

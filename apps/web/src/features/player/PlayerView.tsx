@@ -9,7 +9,7 @@ import { episodeCode } from "../../lib/format.ts";
 import { Button, IconButton } from "../../ui/Button.tsx";
 import { useToast } from "../../ui/Toast.tsx";
 import { CompareDivider } from "../enhance/CompareDivider.tsx";
-import { comparePreset, compareReason, originalPreset } from "../enhance/controls.ts";
+import { comparePreset, compareReason } from "../enhance/controls.ts";
 import { PictureContextMenu } from "../enhance/PictureContextMenu.tsx";
 import { PicturePanel } from "../enhance/PicturePanel.tsx";
 import { copySettings } from "../enhance/presetFile.ts";
@@ -26,10 +26,8 @@ import { ShortcutsDialog } from "./ShortcutsDialog.tsx";
 import { StatsOverlay } from "./StatsOverlay.tsx";
 import { useIdle } from "./useIdle.ts";
 import { useNextEpisode } from "./useNextEpisode.ts";
-import { usePlayback, type ReadyPlayer } from "./usePlayer.ts";
+import { useAspect, usePlayback, type ReadyPlayer } from "./usePlayer.ts";
 import { changeVolume, toggleMute } from "./volume.ts";
-
-const DEFAULT_ASPECT = 16 / 9;
 
 interface Props {
   item: MediaItemDetails;
@@ -49,6 +47,7 @@ export function PlayerView({ item, player: { controller, capabilities }, surface
   const source = usePlayback(controller, (snapshot) => snapshot.source);
   const fallback = usePlayback(controller, (snapshot) => snapshot.fallback);
 
+  const aspect = useAspect(controller);
   const picture = usePicture({ itemId: item.id, seriesId: item.seriesId }, capabilities);
   const [split, setSplit] = useState(0.5);
   const [compareWanted, setCompareWanted] = useState(false);
@@ -81,9 +80,6 @@ export function PlayerView({ item, player: { controller, capabilities }, surface
       () => toast(t.picture.copied),
       () => toast(t.picture.copyRefused),
     );
-  };
-  const reset = () => {
-    if (originalPreset) picture.applyPreset(originalPreset);
   };
   const setComparing = (on: boolean) => {
     setCompareWanted(on);
@@ -139,7 +135,6 @@ export function PlayerView({ item, player: { controller, capabilities }, surface
     else sleep();
   };
 
-  const video = source?.version.video;
   const busy = phase === "loading" || (phase === "ready" && (status === "loading" || status === "buffering"));
   const barClass = clsx(
     "absolute left-0 z-20 transition-opacity",
@@ -157,7 +152,7 @@ export function PlayerView({ item, player: { controller, capabilities }, surface
         onStats={setStatsShown}
         onOpenPanel={() => setPanelOpen(true)}
         onCopy={copy}
-        onReset={reset}
+        onReset={picture.reset}
         onOpenChange={setMenuOpen}
       >
         <div
@@ -172,7 +167,7 @@ export function PlayerView({ item, player: { controller, capabilities }, surface
       </PictureContextMenu>
 
       {comparing && (
-        <CompareDivider surface={surface} aspect={video ? video.width / video.height : DEFAULT_ASPECT} split={split} onChange={setSplit} />
+        <CompareDivider surface={surface} aspect={aspect} frame={settings} split={split} onChange={setSplit} />
       )}
       {statsShown && <StatsOverlay controller={controller} picture={picture.label} />}
       {busy && (
@@ -212,7 +207,7 @@ export function PlayerView({ item, player: { controller, capabilities }, surface
           comparing={comparing}
           onCompare={setComparing}
           onCopy={copy}
-          onReset={reset}
+          onReset={picture.reset}
           onClose={() => setPanelOpen(false)}
         />
       )}

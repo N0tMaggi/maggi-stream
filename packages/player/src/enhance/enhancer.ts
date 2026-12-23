@@ -2,7 +2,7 @@ import { DEFAULT_ENHANCE, type EnhanceSettings, type PipelineProblem, type Rende
 import { RetryBudget } from "../retry-budget.ts";
 import type { Surface } from "../surface.ts";
 import { readFrameInfo, type FrameInfo } from "./frame-info.ts";
-import { renderSize, type Layout, type RenderLimits } from "./geometry.ts";
+import { layoutFor, type Layout, type RenderLimits } from "./geometry.ts";
 import { Governor } from "./governor.ts";
 import { probeGpu, requestDevice, type GpuSupport } from "./gpu.ts";
 import { Renderer } from "./renderer.ts";
@@ -331,13 +331,8 @@ export class Enhancer {
       this.#blockSource("video-too-large");
       return null;
     }
-    const display = this.#surface.pictureRect();
-    return {
-      canvas: size,
-      display,
-      source: info.pixels,
-      render: renderSize(display, this.#settings.renderScale * this.#governor.scale, limits),
-    };
+    const scale = this.#settings.renderScale * this.#governor.scale;
+    return layoutFor(size, info.pixels, this.#surface.framing(), scale, limits);
   }
 
   #trackSubmission(gpu: Gpu): void {

@@ -14,6 +14,8 @@ use std::sync::mpsc::{self, Receiver};
 use std::thread;
 use std::time::{Duration, Instant};
 
+use serde_json::json;
+
 use maggi_mpv::enhance::{EnhanceSettings, built_in_presets};
 use maggi_mpv::{
     LoadRequest, MpvConfig, Player, PlayerEvent, Status, SubtitleChoice, TrackKind, display,
@@ -92,7 +94,16 @@ fn start(
     })
     .unwrap();
     player.mpv().set("focus-on", "never").unwrap();
+    player.mpv().set("border", false).unwrap();
+    resize(&player, (1280, 720));
     (player, events, log)
+}
+
+/// The window stays left of all monitors, so that tests do not cover anything.
+fn resize(player: &Player, (width, height): (u32, u32)) {
+    let geometry = format!("{width}x{height}+-20000+0");
+    player.mpv().set("geometry", geometry).unwrap();
+    player.set_surface((width, height), false);
 }
 
 fn wait_for(player: &Player, what: &str, condition: impl Fn(&Player) -> bool) {
@@ -126,13 +137,7 @@ fn problems(log: &Path) -> Vec<String> {
 fn plays_every_preset_without_errors_or_drops() {
     let (player, _events, log) = start("presets", |_| {});
     player.set_muted(true).unwrap();
-    let size = (2560, 1440);
-    player
-        .mpv()
-        .set("geometry", format!("{}x{}", size.0, size.1))
-        .unwrap();
-    player.mpv().set("border", false).unwrap();
-    player.set_surface(size, false);
+    resize(&player, (2560, 1440));
     let url = std::env::var("MAGGI_CLIP").unwrap_or_else(|_| clip().display().to_string());
     player
         .load(LoadRequest {
@@ -185,7 +190,6 @@ fn plays_every_preset_without_errors_or_drops() {
 fn every_control_compiles_on_its_own() {
     let (player, _events, log) = start("controls", |_| {});
     player.set_muted(true).unwrap();
-    player.set_surface((1280, 720), false);
     player
         .load(LoadRequest {
             url: clip().display().to_string(),
@@ -218,6 +222,66 @@ fn every_control_compiles_on_its_own() {
             let name = format!("{key}-{}.png", value.to_string().replace('"', ""));
             fs::create_dir_all(dir).unwrap();
             player.mpv().screenshot(&dir.join(name)).unwrap();
+        }
+    }
+    drop(player);
+    assert_eq!(problems(&log), Vec::<String>::new());
+}
+
+/// Left, right, top and bottom distance of the picture to the window.
+fn margins(player: &Player) -> [i64; 4] {
+    let output = player.mpv().get("osd-dimensions").unwrap();
+    ["ml", "mr", "mt", "mb"].map(|key| output[key].as_i64().unwrap())
+}
+
+#[test]
+#[ignore = "needs mpv, ffmpeg and a GPU"]
+fn frames_the_picture_and_follows_the_window() {
+    let (player, _events, log) = start("framing", |_| {});
+    player.set_muted(true).unwrap();
+    player
+        .load(LoadRequest {
+            url: clip().display().to_string(),
+            ..Default::default()
+        })
+        .unwrap();
+    wait_for(&player, "playback", |p| p.state().status == Status::Playing);
+    // The clip is 16:9.
+    let cases = [
+        ((1200, 900), json!({}), [0, 0, 112, 113]),
+        ((1200, 900), json!({ "fit": "fill" }), [-200, -200, 0, 0]),
+        ((1200, 900), json!({ "fit": "stretch" }), [0, 0, 0, 0]),
+        (
+            (1200, 900),
+            json!({ "fit": "stretch", "zoom": 1.5 }),
+            [-300, -300, -225, -225],
+        ),
+        (
+            (1600, 800),
+            json!({ "fit": "stretch", "zoom": 1.5 }),
+            [-400, -400, -200, -200],
+        ),
+        ((1600, 800), json!({ "aspect": "4:3" }), [266, 267, 0, 0]),
+        (
+            (1600, 800),
+            json!({ "aspect": "2.39:1", "fit": "fill", "zoom": 2 }),
+            [-1112, -1112, -400, -400],
+        ),
+        ((1600, 800), json!({}), [89, 89, 0, 0]),
+    ];
+    for engine in ["native", "custom"] {
+        for (size, mut settings, expected) in cases.clone() {
+            settings["engine"] = engine.into();
+            settings["sharpen"] = 50.into();
+            resize(&player, size);
+            player.set_enhance(EnhanceSettings::sanitize(&settings));
+            thread::sleep(Duration::from_millis(700));
+            let found = margins(&player);
+            let close = found.iter().zip(expected).all(|(a, b)| a.abs_diff(b) <= 1);
+            assert!(close, "{size:?} {settings}: {found:?}, not {expected:?}");
+            let stats = player.stats().unwrap();
+            assert!(stats.output_width <= size.0 && stats.output_height <= size.1);
+            assert_eq!((stats.source_width, stats.source_height), (640, 360));
         }
     }
     drop(player);

@@ -54,6 +54,17 @@ UI, validation, WebGPU and mpv follow that table. Adding a setting starts there.
 `pictureTexts(language)` in `enhance-text.ts` returns every name and explanation.
 `node tools/picture-docs.ts` writes `PICTURE_SETTINGS.md` and `PICTURE_SETTINGS.de.md` from it.
 
+The picture format (`fit`, `aspect`, `zoom`) belongs to the film. Presets do not
+contain it, and it works with both engines. `framePicture` in
+`packages/core/src/framing.ts` decides where the picture is. The `<video>`
+element gets that place through its position and size only, and the custom
+pipeline processes just the part that is on screen.
+
+mpv places the picture itself, `crates/mpv/src/enhance/framing.rs` translates the
+settings to its options. Its shaders only see the part that is on screen, so
+`shaders/common.glsl` finds out where that part lies in the film. While edges are
+cut off, subtitles that belong to the picture move to the edge of the window.
+
 On the web, RTX Video is applied by the browser and the driver to a plain
 `<video>` element. A site can neither enable nor detect it, and it cannot be
 combined with the custom pipeline. On the desktop, mpv can run both in sequence.

@@ -6,7 +6,8 @@ import { createWebPlayer } from "../src/index.ts";
 
 const CLIPS = [
   "film-720.mp4", "film-720-low.mp4", "film-720-blocky.mp4", "pattern-720.mp4", "bars-720.mp4",
-  "gradient-720.mp4", "hdr-720.mp4", "hls/index.m3u8", "missing.mp4",
+  "gradient-720.mp4", "shape-4x3.mp4", "shape-239.mp4", "shape-239-bars.mp4", "shape-anamorphic.mp4",
+  "hdr-720.mp4", "hls/index.m3u8", "missing.mp4",
 ];
 
 const element = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;

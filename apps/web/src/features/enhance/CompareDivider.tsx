@@ -1,12 +1,13 @@
+import { framePicture, type FrameSettings, type Size } from "@maggi-stream/core";
 import { ChevronsLeftRight } from "lucide-react";
 import { useEffect, useState, type PointerEvent, type RefObject } from "react";
 import { useLocale } from "../../i18n/locale.ts";
-import { pictureRect, type PictureRect } from "./pictureRect.ts";
 
 interface Props {
   surface: RefObject<HTMLElement | null>;
   /** Width divided by height of the video. */
   aspect: number;
+  frame: FrameSettings;
   split: number;
   onChange(split: number): void;
 }
@@ -15,21 +16,28 @@ const STEP = 0.02;
 const clamp = (value: number) => Math.min(1, Math.max(0, value));
 
 /** The movable line between the original on the left and the enhanced picture on the right. */
-export function CompareDivider({ surface, aspect, split, onChange }: Props) {
+export function CompareDivider({ surface, aspect, frame, split, onChange }: Props) {
   const { t } = useLocale();
-  const [rect, setRect] = useState<PictureRect | null>(null);
+  const [size, setSize] = useState<Size | null>(null);
 
   useEffect(() => {
     const element = surface.current;
     if (!element) return;
-    const measure = () => setRect(pictureRect(element.clientWidth, element.clientHeight, aspect));
+    const measure = () => setSize({ width: element.clientWidth, height: element.clientHeight });
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(element);
     return () => observer.disconnect();
-  }, [surface, aspect]);
+  }, [surface]);
 
-  if (!rect) return null;
+  if (!size) return null;
+  // In device pixels like the players, so that the line sits exactly on the edge between both pictures.
+  const device = { width: Math.round(size.width * devicePixelRatio), height: Math.round(size.height * devicePixelRatio) };
+  const { visible } = framePicture(device, aspect, frame);
+  const rect = {
+    left: visible.x / devicePixelRatio, top: visible.y / devicePixelRatio,
+    width: visible.width / devicePixelRatio, height: visible.height / devicePixelRatio,
+  };
 
   const drag = (event: PointerEvent<HTMLElement>) => {
     if (!surface.current || !event.currentTarget.hasPointerCapture(event.pointerId)) return;

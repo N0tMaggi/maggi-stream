@@ -3,7 +3,8 @@ import type { Layout } from "./geometry.ts";
 
 /** Order defines the uniform buffer layout; the WGSL struct is generated from it. */
 export const PARAM_FIELDS = [
-  "sourceWidth", "sourceHeight", "displayX", "displayY", "displayWidth", "displayHeight",
+  "frameWidth", "frameHeight", "sourceX", "sourceY", "sourceWidth", "sourceHeight",
+  "imageX", "imageY", "displayX", "displayY", "displayWidth", "displayHeight",
   "deblock", "denoise", "deband", "antiRinging",
   "sharpen", "sharpenSigma", "clarity", "claritySigma",
   "grain", "grainSize", "grainColor", "grainShadows",
@@ -39,11 +40,17 @@ export function needsColorPass(settings: EnhanceSettings): boolean {
 export function packParams(
   target: Float32Array, settings: EnhanceSettings, layout: Layout, { frame, split }: FrameParams,
 ): void {
-  const { source, display, render } = layout;
-  const renderRatio = render.height / display.height;
+  const { frame: grid, source, image, display, render } = layout;
+  const renderRatio = render.height / image.height;
   const values: Record<ParamField, number> = {
+    frameWidth: grid.width,
+    frameHeight: grid.height,
+    sourceX: source.x,
+    sourceY: source.y,
     sourceWidth: source.width,
     sourceHeight: source.height,
+    imageX: image.x,
+    imageY: image.y,
     displayX: display.x,
     displayY: display.y,
     displayWidth: display.width,

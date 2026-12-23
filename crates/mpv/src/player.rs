@@ -248,7 +248,7 @@ impl Player {
         let _ = self.messages.send(Message::Enhance(settings));
     }
 
-    /// Split position across the picture, original on the left. Needs the
+    /// Split position across the visible part of the picture, original on the left. Needs the
     /// custom engine. RTX filters run earlier and therefore affect both sides.
     pub fn set_compare(&self, split: Option<f64>) {
         let _ = self
@@ -456,7 +456,7 @@ impl Worker {
     fn apply(&self, mpv: &Mpv, next: &EnhancePlan) -> Result<()> {
         for option in &next.options {
             if !self.applied.options.contains(option) {
-                mpv.set(option.0, option.1)?;
+                mpv.set(option.0, option.1.as_str())?;
             }
         }
         if next.filters != self.applied.filters {
@@ -518,9 +518,11 @@ fn source_info(parameters: &Value) -> Option<SourceInfo> {
         .get("gamma")
         .and_then(Value::as_str)
         .unwrap_or_default();
+    let (width, height) = (size("w")?, size("h")?);
     Some(SourceInfo {
-        width: size("w")?,
-        height: size("h")?,
+        width,
+        height,
+        display: size("dw").zip(size("dh")).unwrap_or((width, height)),
         hdr: matches!(transfer, "pq" | "hlg"),
     })
 }
@@ -592,9 +594,12 @@ mod tests {
             Some(SourceInfo {
                 width: 3840,
                 height: 1608,
+                display: (3840, 1608),
                 hdr: true
             })
         );
+        let dvd = source_info(&json!({"w": 720, "h": 576, "dw": 1024, "dh": 576})).unwrap();
+        assert_eq!((dvd.width, dvd.display), (720, (1024, 576)));
         assert_eq!(source_info(&Value::Null), None);
     }
 }

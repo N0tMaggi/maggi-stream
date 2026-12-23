@@ -8,7 +8,9 @@
   },
   "scripts": {
     "typecheck": "tsc -p .",
-    "test": "vitest run --passWithNoTests"
+    "test": "vitest run --passWithNoTests",
+    "demo:media": "node demo/make-media.ts",
+    "demo": "vite demo --port 5180 --strictPort"
   },
   "dependencies": {
     "@maggi-stream/core": "^0.1.0",

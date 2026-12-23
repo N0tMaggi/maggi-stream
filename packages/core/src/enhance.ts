@@ -107,12 +107,12 @@ export const ENHANCE_CONTROLS: readonly EnhanceControl[] = [
   },
   {
     type: "select", key: "upscaler", group: "scaling", label: "Upscaler", targets: BOTH,
-    description: "How missing pixels are filled in. AI is the heaviest.",
+    description: "How missing pixels are filled in. Edge directed is the sharpest and the heaviest.",
     options: [
       { value: "bilinear", label: "Bilinear" },
       { value: "lanczos", label: "Lanczos" },
       { value: "fsr", label: "Edge adaptive" },
-      { value: "ai", label: "AI" },
+      { value: "ai", label: "Edge directed" },
     ],
   },
   range("renderScale", "scaling", "Render scale", "Above 1 renders larger than the display and scales down (supersampling).", [0.5, 2, 0.25], "×"),

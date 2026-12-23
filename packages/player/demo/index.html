@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Player demo</title>
+  <link rel="icon" href="data:,">
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; height: 100vh; display: grid; grid-template-columns: 1fr 300px; font: 13px system-ui; background: #111; color: #ddd; }
+    #stage { position: relative; min-width: 0; }
+    aside { overflow-y: auto; padding: 12px; display: grid; gap: 8px; align-content: start; }
+    label { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; }
+    label input[type=range], label select { grid-column: 1 / -1; width: 100%; }
+    pre { margin: 0; white-space: pre-wrap; font: 12px ui-monospace, monospace; }
+  </style>
+</head>
+<body>
+  <main id="stage"></main>
+  <aside>
+    <label>Clip <select id="clips"></select></label>
+    <input id="file" type="file" accept="video/*" aria-label="Open a file">
+    <label>Preset <select id="presets"></select></label>
+    <div><button id="toggle">Play / pause</button> <button id="back">Restart</button></div>
+    <label>Compare <output id="split-value">off</output><input id="split" type="range" min="-1" max="100" value="-1"></label>
+    <pre id="stats"></pre>
+    <div id="controls" style="display:grid;gap:8px"></div>
+  </aside>
+  <script type="module" src="./main.ts"></script>
+</body>
+</html>

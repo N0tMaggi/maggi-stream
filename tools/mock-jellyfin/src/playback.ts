@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { toMediaSource } from "./dto.ts";
 import type { Item } from "./library.ts";
 import type { MediaStore } from "./media-store.ts";
+import type { ExternalSubtitles } from "./remote-subtitles.ts";
 
 interface CodecRule {
   Container?: string;
@@ -31,7 +32,9 @@ const DEFAULT_MAX_BITRATE = 8_000_000;
 const accepts = (list: string | undefined, value: string): boolean =>
   !list || value.split(",").some((entry) => list.toLowerCase().split(",").includes(entry.toLowerCase()));
 
-export function playbackInfo(item: Item, request: PlaybackInfoRequest, media: MediaStore, token: string, deviceId: string) {
+export function playbackInfo(
+  item: Item, request: PlaybackInfoRequest, media: MediaStore, external: ExternalSubtitles, token: string, deviceId: string,
+) {
   const versions = item.versions.filter(({ id }) => !request.MediaSourceId || id === request.MediaSourceId);
   if (versions.length === 0) return { MediaSources: [], ErrorCode: "NoCompatibleStream" };
   const playSessionId = randomUUID().replaceAll("-", "");
@@ -39,7 +42,7 @@ export function playbackInfo(item: Item, request: PlaybackInfoRequest, media: Me
   const limit = request.MaxStreamingBitrate ?? profile.MaxStreamingBitrate ?? DEFAULT_MAX_BITRATE;
 
   const sources = versions.map((version) => {
-    const source = toMediaSource(media, version);
+    const source = toMediaSource(media, external, version);
     // Without a source id Jellyfin ignores the requested tracks.
     const selection = request.MediaSourceId ? request : {};
     const audioIndex = selection.AudioStreamIndex ?? source.DefaultAudioStreamIndex;
@@ -48,9 +51,9 @@ export function playbackInfo(item: Item, request: PlaybackInfoRequest, media: Me
     const subtitles = source.MediaStreams.filter((stream) => stream.Type === "Subtitle");
     const subtitle = subtitles.find((stream) => stream.Index === selection.SubtitleStreamIndex);
 
-    const deliveryOf = (stream: { IsTextSubtitleStream: boolean; Codec: string }): string => {
+    const deliveryOf = (stream: { IsTextSubtitleStream: boolean; Codec: string; IsExternal?: boolean }): string => {
       const formats = profile.SubtitleProfiles ?? [];
-      const embedded = formats.some(({ Method, Format }) => Method === "Embed" && Format?.toLowerCase() === stream.Codec.toLowerCase());
+      const embedded = !stream.IsExternal && formats.some(({ Method, Format }) => Method === "Embed" && Format?.toLowerCase() === stream.Codec.toLowerCase());
       if (embedded) return "Embed";
       return stream.IsTextSubtitleStream && formats.some(({ Method }) => Method === "External") ? "External" : "Encode";
     };

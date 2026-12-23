@@ -50,6 +50,7 @@ pub fn user(dto: UserDto) -> User {
         id: dto.id,
         name: dto.name,
         avatar_tag: dto.primary_image_tag,
+        can_manage_subtitles: dto.policy.enable_subtitle_management,
     }
 }
 

@@ -1,8 +1,10 @@
 import type { IncomingHttpHeaders, IncomingMessage, OutgoingHttpHeaders, ServerResponse } from "node:http";
 import { pipeline } from "node:stream/promises";
+import { rateLimitKey } from "../client-ip.ts";
 import { HttpError, readBody } from "../http.ts";
 import { readText } from "../jellyfin.ts";
 import type { JellyfinClient } from "../jellyfin.ts";
+import type { RateLimiter } from "../rate-limit.ts";
 import { PROXY_CONTENT_SECURITY_POLICY } from "../security-headers.ts";
 import type { SessionStore } from "../session/session-store.ts";
 import type { AccessChecker } from "./access.ts";
@@ -13,6 +15,8 @@ import { cleanQuery, stripCredentials, stripCredentialsFromJson } from "./creden
 const MAX_BODY_BYTES = 256 * 1024;
 /** Starting a conversion can take Jellyfin a while. */
 const MEDIA_TIMEOUT_MS = 120_000;
+/** Jellyfin answers only after the subtitle provider has. */
+const PROVIDER_TIMEOUT_MS = 45_000;
 /** A paused player stops reading, which must not end the download right away. */
 const MEDIA_IDLE_TIMEOUT_MS = 15 * 60_000;
 
@@ -44,10 +48,12 @@ export interface ProxyDependencies {
   jellyfin: JellyfinClient;
   sessions: SessionStore;
   access: AccessChecker;
+  /** Searches and downloads use up the allowance of the operator's account at the subtitle provider. */
+  remoteSubtitles: RateLimiter;
 }
 
 export async function proxyToJellyfin(
-  { jellyfin, sessions, access }: ProxyDependencies,
+  { jellyfin, sessions, access, remoteSubtitles }: ProxyDependencies,
   request: IncomingMessage, response: ServerResponse, rawPath: string, search: string, clientIp: string,
 ): Promise<void> {
   const session = sessions.read(request);
@@ -60,6 +66,13 @@ export async function proxyToJellyfin(
 
   const { path, kind } = route;
   const query = cleanQuery(search);
+
+  if (kind === "remote-subtitles") {
+    const wait = remoteSubtitles.consume(rateLimitKey(clientIp));
+    if (wait > 0) {
+      throw new HttpError(429, "rate-limited", "Too many subtitle requests. Try again later.", { "Retry-After": String(wait) });
+    }
+  }
 
   if (ANONYMOUS_KINDS.has(kind)) {
     try {
@@ -88,6 +101,7 @@ export async function proxyToJellyfin(
       ...(body?.length && { "Content-Type": "application/json" }),
     },
     signal: abort.signal,
+    ...(kind === "remote-subtitles" && { timeoutMs: PROVIDER_TIMEOUT_MS, idleTimeoutMs: PROVIDER_TIMEOUT_MS }),
     ...(isMedia && { timeoutMs: MEDIA_TIMEOUT_MS, idleTimeoutMs: MEDIA_IDLE_TIMEOUT_MS }),
   });
 

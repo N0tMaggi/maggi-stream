@@ -30,7 +30,7 @@ and never stores enhanced files.
 | Route | Purpose |
 |---|---|
 | `GET /api/config` | `{ "productName": string, "serverName": string }` |
-| `GET /api/session` | `{ "user": { "id", "name", "avatarTag" } \| null }` |
+| `GET /api/session` | `{ "user": { "id", "name", "avatarTag", "canManageSubtitles" } \| null }` |
 | `POST /api/session` | `{ "username", "password" }` in, `{ "user" }` out |
 | `DELETE /api/session` | Signs out, also at Jellyfin |
 | `* /api/jf/<path>` | Allowlisted proxy, supports `Range` and streams bodies |
@@ -38,6 +38,13 @@ and never stores enhanced files.
 
 Errors are JSON: `{ "error": { "code": ApiError["code"], "message": string } }`.
 The UI shows its own text for the code, `message` is for logs.
+
+## Subtitles from providers
+
+Jellyfin searches and downloads through the providers installed in it, such as the
+OpenSubtitles plugin. maggi-stream never sees the account at the provider. Jellyfin
+answers a failed search with an empty list and a failed download with success, so
+only a new track in the playback info proves that a download worked.
 
 ## Picture settings
 

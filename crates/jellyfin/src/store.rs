@@ -123,6 +123,7 @@ mod tests {
                     id: "1".into(),
                     name: "Ä".into(),
                     avatar_tag: None,
+                    can_manage_subtitles: false,
                 },
             }),
         };

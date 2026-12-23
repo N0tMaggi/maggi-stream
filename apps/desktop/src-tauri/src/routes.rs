@@ -29,6 +29,16 @@ pub fn allowed(method: &str, path: &str) -> Option<RouteKind> {
             (&["POST"], Api)
         }
         ["items", id, "playbackinfo"] if is_id(id) => (&["POST"], Api),
+        ["items", id, "remotesearch", "subtitles", language]
+            if is_id(id) && is_language(language) =>
+        {
+            (&["GET"], Api)
+        }
+        ["items", id, "remotesearch", "subtitles", subtitle]
+            if is_id(id) && is_remote_subtitle_id(subtitle) =>
+        {
+            (&["POST"], Api)
+        }
         [
             "items",
             id,
@@ -57,6 +67,23 @@ fn is_source_id(text: &str) -> bool {
         && text
             .bytes()
             .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
+}
+
+fn is_language(text: &str) -> bool {
+    text.len() == 3 && text.bytes().all(|b| b.is_ascii_alphabetic())
+}
+
+/// Hash of the provider name and the id at the provider. None of these
+/// characters needs encoding.
+fn is_remote_subtitle_id(text: &str) -> bool {
+    text.split_once('_').is_some_and(|(provider, id)| {
+        provider.len() == 32
+            && provider.bytes().all(|b| b.is_ascii_hexdigit())
+            && (1..=512).contains(&id.len())
+            && id
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || b"._~-".contains(&b))
+    })
 }
 
 fn is_subtitle_file(rest: &[&str]) -> bool {
@@ -104,6 +131,33 @@ mod tests {
             check("GET", "/Videos/{id}/{id}/Subtitles/3/0/Stream.ass"),
             Some(RouteKind::Media)
         );
+    }
+
+    #[test]
+    fn subtitle_search_takes_a_language_and_download_an_id() {
+        let check = |method: &str, last: &str| {
+            allowed(
+                method,
+                &format!("/Items/{ID}/RemoteSearch/Subtitles/{last}"),
+            )
+        };
+        let subtitle = |id: &str| check("POST", &format!("{ID}_{id}"));
+        assert_eq!(check("GET", "ger"), Some(RouteKind::Api));
+        assert_eq!(subtitle("srt-ger-123-sdh"), Some(RouteKind::Api));
+        assert_eq!(subtitle(&"a".repeat(512)), Some(RouteKind::Api));
+
+        for language in ["", "de", "germ", "g-r", "..", "%67er"] {
+            assert_eq!(check("GET", language), None, "{language}");
+        }
+        for id in [
+            "", "a/b", "a%2fb", "a%252fb", "a b", "a?b", "a;b", "a\n", "\u{e4}",
+        ] {
+            assert_eq!(subtitle(id), None, "{id}");
+        }
+        assert_eq!(subtitle(&"a".repeat(513)), None);
+        assert_eq!(check("POST", "ger"), None);
+        assert_eq!(check("GET", &format!("{ID}_srt-ger-1")), None);
+        assert_eq!(check("DELETE", &format!("{ID}_srt-ger-1")), None);
     }
 
     #[test]

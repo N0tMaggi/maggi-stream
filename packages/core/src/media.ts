@@ -7,6 +7,8 @@ export interface User {
   id: string;
   name: string;
   hasAvatar: boolean;
+  /** May search and download subtitles for titles on the server. */
+  canManageSubtitles: boolean;
 }
 
 export interface Library {
@@ -101,6 +103,23 @@ export interface SubtitleTrack {
   isText: boolean;
 }
 
+/** A subtitle file that a provider installed in Jellyfin offers for download. */
+export interface RemoteSubtitle {
+  id: string;
+  /** Name of the release it was made for, or of the provider if it has none. */
+  name: string;
+  provider: string;
+  format: string | null;
+  downloads: number | null;
+  rating: number | null;
+  /** Made for exactly this file, so the timing fits. */
+  isHashMatch: boolean;
+  isHearingImpaired: boolean;
+  /** Only covers signs and passages in a foreign language. */
+  isForced: boolean;
+  isMachineTranslated: boolean;
+}
+
 export interface ItemQuery {
   libraryId?: string;
   kinds?: ItemKind[];
@@ -185,6 +204,14 @@ export interface MediaApi {
 
   setFavorite(id: string, favorite: boolean): Promise<void>;
   setPlayed(id: string, played: boolean): Promise<void>;
+
+  /** `language` has three letters (ISO 639-2). Best match first. */
+  searchSubtitles(itemId: string, language: string): Promise<RemoteSubtitle[]>;
+  /**
+   * Stores the subtitle on the server. Jellyfin reports success even if the
+   * provider refused. Only a new track in `playback` proves that it worked.
+   */
+  downloadSubtitle(itemId: string, subtitleId: string): Promise<void>;
 
   playback(request: PlaybackRequest): Promise<PlaybackSource>;
   reportStart(progress: PlaybackProgress): Promise<void>;

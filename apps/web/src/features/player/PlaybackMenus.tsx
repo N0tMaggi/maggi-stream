@@ -1,13 +1,16 @@
 import type { MediaVersion, PlaybackSource } from "@maggi-stream/core";
-import { Captions, Check, Settings } from "lucide-react";
+import { clsx } from "clsx";
+import { Captions, Check, Search, Settings } from "lucide-react";
 import { DropdownMenu } from "radix-ui";
-import type { ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useLocale } from "../../i18n/locale.ts";
 import { trackLabel } from "../../i18n/tracks.ts";
-import { IconButton } from "../../ui/Button.tsx";
+import { Button, IconButton } from "../../ui/Button.tsx";
 import { menuContentClass, menuIndicatorClass, menuItemClass, menuLabelClass } from "../../ui/menuStyles.ts";
+import { useUser } from "../auth/session.ts";
 import { qualityBitrate, qualityOptions, qualityValue } from "../settings/quality.ts";
 import { settingsStore } from "../settings/store.ts";
+import { FindSubtitles } from "../subtitles/FindSubtitles.tsx";
 import type { PlaybackController } from "./controller.ts";
 import { RATES } from "./rates.ts";
 import { preferredTracks } from "./startRequest.ts";
@@ -66,29 +69,45 @@ export function TracksMenu({ controller, source, onOpenChange }: Props) {
   const locale = useLocale();
   const { t } = locale;
   const { audio, subtitles } = source.version;
+  const { canManageSubtitles } = useUser();
+  const [finding, setFinding] = useState(false);
+  useEffect(() => onOpenChange(finding), [finding, onOpenChange]);
+  const isMissing = canManageSubtitles && subtitles.length === 0;
+
   return (
-    <PlayerMenu label={t.player.audioAndSubtitles} icon={<Captions />} onOpenChange={onOpenChange}>
-      <Choice
-        label={t.player.subtitles}
-        value={source.subtitleIndex === null ? NO_SUBTITLES : String(source.subtitleIndex)}
-        options={[
-          { value: NO_SUBTITLES, label: t.common.off },
-          ...subtitles.map((track) => ({
-            value: String(track.index),
-            label: track.isText ? trackLabel(track, locale) : t.player.convertedTrack(trackLabel(track, locale)),
-          })),
-        ]}
-        onChange={(value) => void controller.change({ subtitleIndex: value === NO_SUBTITLES ? null : Number(value) })}
-      />
-      {audio.length > 0 && (
-        <Choice
-          label={t.player.audio}
-          value={String(source.audioIndex ?? "")}
-          options={audio.map((track) => ({ value: String(track.index), label: trackLabel(track, locale) }))}
-          onChange={(value) => void controller.change({ audioIndex: Number(value) })}
-        />
+    <>
+      {isMissing && (
+        <Button onClick={() => setFinding(true)} className="mr-1 max-lg:hidden"><Search />{t.findSubtitles.find}</Button>
       )}
-    </PlayerMenu>
+      <PlayerMenu label={t.player.audioAndSubtitles} icon={<Captions />} onOpenChange={onOpenChange}>
+        <Choice
+          label={t.player.subtitles}
+          value={source.subtitleIndex === null ? NO_SUBTITLES : String(source.subtitleIndex)}
+          options={[
+            { value: NO_SUBTITLES, label: t.common.off },
+            ...subtitles.map((track) => ({
+              value: String(track.index),
+              label: track.isText ? trackLabel(track, locale) : t.player.convertedTrack(trackLabel(track, locale)),
+            })),
+          ]}
+          onChange={(value) => void controller.change({ subtitleIndex: value === NO_SUBTITLES ? null : Number(value) })}
+        />
+        {canManageSubtitles && (
+          <DropdownMenu.Item className={clsx(menuItemClass, isMissing && "font-medium text-accent")} onSelect={() => setFinding(true)}>
+            <Search aria-hidden className="absolute left-2" />{t.findSubtitles.find}
+          </DropdownMenu.Item>
+        )}
+        {audio.length > 0 && (
+          <Choice
+            label={t.player.audio}
+            value={String(source.audioIndex ?? "")}
+            options={audio.map((track) => ({ value: String(track.index), label: trackLabel(track, locale) }))}
+            onChange={(value) => void controller.change({ audioIndex: Number(value) })}
+          />
+        )}
+      </PlayerMenu>
+      {canManageSubtitles && <FindSubtitles controller={controller} source={source} open={finding} onOpenChange={setFinding} />}
+    </>
   );
 }
 

@@ -32,6 +32,7 @@ fn signs_in_browses_and_plays() {
     let session = client.sign_in("demo", "demo").unwrap();
     let client = client.with_session(Some(session));
     assert_eq!(client.current_user().unwrap().name, "demo");
+    assert!(client.current_user().unwrap().can_manage_subtitles);
 
     let libraries = client.libraries().unwrap();
     assert!(!libraries.is_empty());

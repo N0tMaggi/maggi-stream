@@ -11,6 +11,7 @@ export function createFormat(language: Language) {
   const oneDecimal = new Intl.NumberFormat(language, { maximumFractionDigits: 1 });
   const fixed = new Intl.NumberFormat(language, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
   const whole = new Intl.NumberFormat(language, { maximumFractionDigits: 0 });
+  const grouped = new Intl.NumberFormat(language);
   const percent = new Intl.NumberFormat(language, { style: "percent" });
   const unit = (name: string, maximumFractionDigits = 0) =>
     new Intl.NumberFormat(language, { style: "unit", unit: name, unitDisplay: "short", maximumFractionDigits });
@@ -24,6 +25,8 @@ export function createFormat(language: Language) {
   return {
     /** `1.25`, without separators for thousands, so that it can also be typed. */
     number: (value: number) => plain.format(value),
+    /** `48,210`. */
+    count: (value: number) => grouped.format(value),
     /** `7.0`. */
     rating: (value: number) => fixed.format(value),
     /** `34%`, from a share between 0 and 1. */

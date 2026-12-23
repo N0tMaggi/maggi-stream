@@ -1,0 +1,93 @@
+use maggi_jellyfin::SessionStore;
+use tauri::webview::{Color, NewWindowResponse, PageLoadEvent};
+use tauri::{App, Manager, Url, WebviewWindowBuilder, WindowEvent};
+
+use crate::commands::{jellyfin, player, window};
+use crate::media_protocol;
+use crate::player::PlayerHost;
+use crate::session::SessionState;
+
+const TRANSPARENT: Color = Color(0, 0, 0, 0);
+
+pub fn run() -> tauri::Result<()> {
+    let app = tauri::Builder::default()
+        .manage(SessionState::load(SessionStore::new(
+            "maggi-stream/desktop",
+        )))
+        .manage(PlayerHost::new())
+        .register_asynchronous_uri_scheme_protocol(media_protocol::SCHEME, media_protocol::handle)
+        .invoke_handler(tauri::generate_handler![
+            jellyfin::server_address,
+            jellyfin::connect_server,
+            jellyfin::server_name,
+            jellyfin::session,
+            jellyfin::sign_in,
+            jellyfin::sign_out,
+            jellyfin::jellyfin_request,
+            player::player_open,
+            player::player_close,
+            player::player_load,
+            player::player_control,
+            player::player_enhance,
+            player::player_compare,
+            player::player_place,
+            player::player_capabilities,
+            player::player_stats,
+            window::set_fullscreen,
+            window::window_action,
+            window::window_maximized,
+        ])
+        .setup(|app| Ok(open_window(app)?))
+        .on_window_event(|window, event| {
+            let recheck_display = match event {
+                // The window of mpv belongs to another process. If it is still inside
+                // when the main window is destroyed, the app does not end.
+                WindowEvent::CloseRequested { .. } => {
+                    let _ = window.hide();
+                    return window.state::<PlayerHost>().shut_down();
+                }
+                WindowEvent::Resized(_) | WindowEvent::Moved(_) => false,
+                // HDR may have been switched in the Windows settings meanwhile.
+                WindowEvent::ScaleFactorChanged { .. } | WindowEvent::Focused(true) => true,
+                _ => return,
+            };
+            window
+                .state::<PlayerHost>()
+                .window_changed(window, recheck_display);
+        })
+        .build(tauri::generate_context!())?;
+    app.run(|_, _| ());
+    Ok(())
+}
+
+fn open_window(app: &App) -> tauri::Result<()> {
+    let Some(config) = app.config().app.windows.first() else {
+        return Err(tauri::Error::WindowNotFound);
+    };
+    let dev_url = app
+        .config()
+        .build
+        .dev_url
+        .clone()
+        .filter(|_| tauri::is_dev());
+    let window = WebviewWindowBuilder::from_config(app, config)?
+        // The page is the only document that may ever be shown.
+        .on_navigation(move |url| is_own_page(url, dev_url.as_ref()))
+        .on_new_window(|_, _| NewWindowResponse::Deny)
+        .on_page_load(|window, payload| match payload.event() {
+            // After a reload nobody knows the old player any more.
+            PageLoadEvent::Started => window.state::<PlayerHost>().shut_down(),
+            // Shown once there is something to see.
+            PageLoadEvent::Finished => {
+                let _ = window.show();
+            }
+        })
+        .build()?;
+    // Only the webview, the window behind it stays dark.
+    window.as_ref().set_background_color(Some(TRANSPARENT))
+}
+
+fn is_own_page(url: &Url, dev_url: Option<&Url>) -> bool {
+    let is_bundled = url.scheme() == "http" && url.host_str() == Some("tauri.localhost");
+    is_bundled || dev_url.is_some_and(|dev| dev.origin() == url.origin())
+}

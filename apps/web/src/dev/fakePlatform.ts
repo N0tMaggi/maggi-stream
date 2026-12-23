@@ -7,6 +7,7 @@ export function createFakePlatform(): Platform {
     kind: "web",
     api: createFakeApi({ delayMs: 250 }),
     serverAddress: null,
+    windowControls: null,
     config: async () => ({ productName: "maggi-stream", serverName: "Demo server" }),
     createPlayer: () => new FakePlayer(),
   };

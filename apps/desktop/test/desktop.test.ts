@@ -1,0 +1,106 @@
+import type { PlaybackSource } from "@maggi-stream/core";
+import { clearMocks, mockIPC } from "@tauri-apps/api/mocks";
+import { afterEach, expect, test, vi } from "vitest";
+import { installFullscreen } from "../src/fullscreen.ts";
+import { LatestSender } from "../src/latest.ts";
+import { MpvPlayer } from "../src/mpvPlayer.ts";
+import { toMpvSource } from "../src/source.ts";
+import { TauriTransport } from "../src/transport.ts";
+import { createWindowControls } from "../src/windowControls.ts";
+
+afterEach(clearMocks);
+
+vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
+
+const track = (index: number, isExternal = false) => ({
+  index, isExternal, label: "", language: null, codec: "", channels: null, isDefault: false, isForced: false, isText: true,
+});
+
+const source = (change: Partial<PlaybackSource> = {}): PlaybackSource => ({
+  itemId: "i", versionId: "v", playSessionId: "p", method: "direct", protocol: "file", url: "http://media.localhost/Videos/i/stream",
+  startSeconds: 5, durationSeconds: 60, audioIndex: 2, subtitleIndex: null, subtitleUrl: null,
+  version: {
+    id: "v", name: "", container: "mkv", sizeBytes: null, bitrate: null, video: null,
+    audio: [track(1), track(2)], subtitles: [track(3, true), track(4), track(5)],
+  },
+  ...change,
+});
+
+test("tracks are counted per type and without separate files", () => {
+  expect(toMpvSource(source())).toMatchObject({ audio: 1, subtitles: { type: "off" } });
+  expect(toMpvSource(source({ subtitleIndex: 5 })).subtitles).toEqual({ type: "embedded", position: 1 });
+  expect(toMpvSource(source({ subtitleIndex: 3, subtitleUrl: "u" })).subtitles).toEqual({ type: "external", url: "u" });
+  expect(toMpvSource(source({ method: "transcode" })).audio).toBeNull();
+});
+
+test("the transport passes requests to Rust and restores error codes", async () => {
+  const calls: unknown[] = [];
+  mockIPC((command, args) => {
+    calls.push([command, args]);
+    if (command === "sign_out") throw { code: "unreachable", message: "Offline" };
+    return null;
+  });
+  const transport = new TauriTransport();
+  await expect(transport.request("GET", "/Items", { query: { Limit: 3, Genres: undefined } })).resolves.toBeUndefined();
+  expect(calls).toEqual([["jellyfin_request", { method: "GET", path: "/Items", query: { Limit: "3" }, body: undefined }]]);
+  await expect(transport.logout()).rejects.toMatchObject({ name: "ApiError", code: "unreachable", message: "Offline" });
+  expect(transport.url("/Items/1/Images/Primary", { Tag: "a b" })).toBe("http://media.localhost/Items/1/Images/Primary?Tag=a+b");
+});
+
+test("only the newest value is sent while another one is on its way", async () => {
+  const sent: number[] = [];
+  const sender = new LatestSender<number>(async (value) => {
+    sent.push(value);
+    await Promise.resolve();
+  });
+  [1, 2, 3, 4].forEach((value) => sender.push(value));
+  await vi.waitFor(() => expect(sent).toEqual([1, 4]));
+});
+
+test("a player closed while starting does not stay behind", async () => {
+  const commands: string[] = [];
+  mockIPC((command) => {
+    commands.push(command);
+    return command === "player_open" ? 7 : null;
+  });
+  const player = new MpvPlayer();
+  const mounted = player.mount(document.createElement("div"));
+  await player.destroy();
+  await mounted;
+  expect(commands.filter((command) => command.startsWith("player_open") || command === "player_close"))
+    .toEqual(["player_open", "player_close"]);
+});
+
+test("full screen maps to the window", async () => {
+  const states: unknown[] = [];
+  mockIPC((command, args) => void states.push((args as { fullscreen: boolean }).fullscreen));
+  installFullscreen();
+  const changed = vi.fn();
+  document.addEventListener("fullscreenchange", changed);
+  await document.documentElement.requestFullscreen();
+  expect(document.fullscreenElement).toBe(document.documentElement);
+  window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+  await vi.waitFor(() => expect(document.fullscreenElement).toBeNull());
+  expect(states).toEqual([true, false]);
+  expect(changed).toHaveBeenCalledTimes(2);
+});
+
+test("window buttons follow the state of the window", async () => {
+  let maximized = false;
+  const actions: unknown[] = [];
+  mockIPC((command, args) => {
+    if (command === "window_maximized") return maximized;
+    actions.push((args as { action: string }).action);
+    return null;
+  });
+  const controls = createWindowControls();
+  const changed = vi.fn();
+  controls.subscribe(changed);
+  controls.startDrag();
+  controls.toggleMaximize();
+  maximized = true;
+  window.dispatchEvent(new Event("resize"));
+  await vi.waitFor(() => expect(changed).toHaveBeenCalledOnce());
+  expect(controls.isMaximized()).toBe(true);
+  expect(actions).toEqual(["drag", "toggleMaximize"]);
+});

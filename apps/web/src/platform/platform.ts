@@ -13,6 +13,18 @@ export interface ServerAddress {
   set(address: string): Promise<void>;
 }
 
+/** Only for platforms whose window has no title bar of its own. */
+export interface WindowControls {
+  isMaximized(): boolean;
+  /** Calls back when `isMaximized()` has changed. Returns the function to stop. */
+  subscribe(listener: () => void): () => void;
+  minimize(): void;
+  toggleMaximize(): void;
+  close(): void;
+  /** Moves the window with the pointer. To be called while the main button is held down. */
+  startDrag(): void;
+}
+
 export interface PlayerOptions {
   /** To be called when `capabilities()` would answer differently, for example after loading an HDR file. */
   onCapabilitiesChange(): void;
@@ -24,6 +36,8 @@ export interface Platform {
   readonly api: MediaApi;
   /** `null` when the operator has fixed the server, as on the website. */
   readonly serverAddress: ServerAddress | null;
+  /** `null` when something else, such as the browser, draws the window frame. */
+  readonly windowControls: WindowControls | null;
   config(): Promise<AppConfig>;
   /** A new surface per call. May be async so that the player code loads on demand. */
   createPlayer(options: PlayerOptions): PlayerBackend | Promise<PlayerBackend>;

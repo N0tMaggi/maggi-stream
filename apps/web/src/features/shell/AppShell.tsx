@@ -1,9 +1,11 @@
 import { PanelLeft } from "lucide-react";
 import { Suspense } from "react";
-import { Outlet, ScrollRestoration } from "react-router";
+import { Outlet } from "react-router";
 import { settingsStore, useSettings } from "../settings/store.ts";
 import { IconButton } from "../../ui/Button.tsx";
+import { WindowControlsSpace } from "../window/WindowControls.tsx";
 import { MobileNav } from "./MobileNav.tsx";
+import { PageScroll } from "./PageScroll.tsx";
 import { SearchBox } from "./SearchBox.tsx";
 import { Sidebar } from "./Sidebar.tsx";
 
@@ -31,14 +33,16 @@ export function AppShell() {
             <PanelLeft />
           </IconButton>
           <SearchBox />
+          <WindowControlsSpace className="-mr-4 ml-auto md:-mr-5" />
         </header>
-        <main id="content" tabIndex={-1} className="mx-auto w-full max-w-[1600px] flex-1 px-4 py-6 outline-none md:px-12 md:py-8">
-          <Suspense>
-            <Outlet />
-          </Suspense>
-        </main>
+        <PageScroll>
+          <main id="content" tabIndex={-1} className="mx-auto w-full max-w-[1600px] flex-1 px-4 py-6 outline-none md:px-12 md:py-8">
+            <Suspense>
+              <Outlet />
+            </Suspense>
+          </main>
+        </PageScroll>
       </div>
-      <ScrollRestoration />
     </div>
   );
 }

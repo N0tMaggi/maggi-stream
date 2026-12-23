@@ -82,6 +82,8 @@ export interface AudioTrack {
   codec: string;
   channels: number | null;
   isDefault: boolean;
+  /** True for a separate file next to the video, which the video itself does not contain. */
+  isExternal: boolean;
 }
 
 export interface SubtitleTrack {
@@ -91,6 +93,8 @@ export interface SubtitleTrack {
   codec: string;
   isDefault: boolean;
   isForced: boolean;
+  /** True for a separate file next to the video, which the video itself does not contain. */
+  isExternal: boolean;
   /** Text tracks render in the client, image tracks need the server to burn them in. */
   isText: boolean;
 }
@@ -130,14 +134,13 @@ export interface PlaybackSource {
   playSessionId: string;
   method: "direct" | "remux" | "transcode";
   protocol: "file" | "hls";
+  /** Never contains credentials. The desktop shell authenticates mpv itself. */
   url: string;
-  /** Only the desktop client needs these; never put credentials in `url`. */
-  headers: Record<string, string>;
   startSeconds: number;
   durationSeconds: number | null;
   audioIndex: number | null;
   subtitleIndex: number | null;
-  /** WebVTT for the selected text track. */
+  /** File for the selected text track, if it is not part of the stream. WebVTT on the web, the original format for mpv. */
   subtitleUrl: string | null;
   version: MediaVersion;
 }

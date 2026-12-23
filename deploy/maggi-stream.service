@@ -1,0 +1,41 @@
+# /etc/systemd/system/maggi-stream.service
+
+[Unit]
+Description=maggi-stream
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+WorkingDirectory=/opt/maggi-stream/apps/server
+EnvironmentFile=/etc/maggi-stream.env
+Environment=NODE_ENV=production
+ExecStart=/usr/bin/node src/main.ts
+Restart=on-failure
+RestartSec=3
+TimeoutStopSec=20
+
+DynamicUser=yes
+CapabilityBoundingSet=
+NoNewPrivileges=yes
+PrivateDevices=yes
+PrivateTmp=yes
+ProtectClock=yes
+ProtectControlGroups=yes
+ProtectHome=yes
+ProtectHostname=yes
+ProtectKernelLogs=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+ProtectProc=invisible
+ProtectSystem=strict
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+MemoryMax=256M
+
+[Install]
+WantedBy=multi-user.target

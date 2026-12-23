@@ -3,5 +3,12 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "scripts": { "dev": "node --watch src/main.ts", "start": "node src/main.ts", "build": "tsc -p .", "typecheck": "tsc -p .", "test": "vitest run --passWithNoTests" }
+  "scripts": {
+    "dev": "node --env-file-if-exists=../../.env --watch src/main.ts",
+    "dev:mock": "node --env-file=dev.env --watch src/main.ts",
+    "start": "node src/main.ts",
+    "build": "tsc -p .",
+    "typecheck": "tsc -p .",
+    "test": "vitest run"
+  }
 }

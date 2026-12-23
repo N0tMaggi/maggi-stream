@@ -47,8 +47,9 @@ On the web, RTX Video is applied by the browser and the driver to a plain
 `<video>` element. A site can neither enable nor detect it, and it cannot be
 combined with the custom pipeline. On the desktop, mpv can run both in sequence.
 
-## Memory on the desktop
+## Two desktop editions
 
-- `apps/desktop`: the webview is put into its low memory state while a film plays.
-- `apps/lite`: no webview at all.
-- mpv caches are capped in both.
+- `apps/desktop`, the standard edition: full UI and features come first, normal memory use.
+- `apps/lite`, the low memory edition: no webview, small mpv caches, built around minimal memory use.
+
+Both are published as separate downloads in the GitHub releases.

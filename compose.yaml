@@ -1,0 +1,21 @@
+services:
+  maggi-stream:
+    build: .
+    image: maggi-stream:latest
+    init: true
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      # Inside the container. The host port below stays on the loopback interface.
+      HOST: 0.0.0.0
+      PORT: "3080"
+    ports:
+      - "127.0.0.1:3080:3080"
+    extra_hosts:
+      # Lets JELLYFIN_URL point to a Jellyfin server that runs on the host itself.
+      - "host.docker.internal:host-gateway"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 256m
+    pids_limit: 100

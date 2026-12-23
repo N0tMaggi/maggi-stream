@@ -1,0 +1,213 @@
+import { randomBytes } from "node:crypto";
+import { createServer } from "node:http";
+import type { IncomingMessage, Server, ServerResponse } from "node:http";
+import { backdrop, portrait, poster } from "./artwork.ts";
+import { IMAGE_TAG, toItem, toItemDetails } from "./dto.ts";
+import { idOf } from "./ids.ts";
+import { childrenOf, findItem, ITEMS, LIBRARIES } from "./library.ts";
+import type { Item } from "./library.ts";
+import type { MediaStore } from "./media-store.ts";
+import { Parameters } from "./parameters.ts";
+import { playbackInfo } from "./playback.ts";
+import type { PlaybackInfoRequest } from "./playback.ts";
+import { page, queryItems } from "./query.ts";
+import { mainPlaylist, masterPlaylist, segmentPath, sendFile } from "./streaming.ts";
+import { webVtt } from "./subtitles.ts";
+import { UserDataStore } from "./user-data.ts";
+
+const USERNAME = "demo";
+const PASSWORD = "demo";
+const USER = { Id: idOf("user:demo"), Name: USERNAME, ServerId: "mock", HasPassword: true, PrimaryImageTag: IMAGE_TAG };
+const PLAYLIST_TYPE = "application/x-mpegURL";
+const MAX_REPORTS = 200;
+
+interface Context {
+  request: IncomingMessage;
+  response: ServerResponse;
+  /** Path parameters. */
+  path: string[];
+  search: string;
+  parameters: Parameters;
+  token: string;
+  deviceId: string;
+}
+
+interface PlaybackReport {
+  ItemId?: string;
+  PositionTicks?: number;
+}
+
+type Handler = (context: Context) => void | Promise<void>;
+
+interface Route {
+  method: string;
+  pattern: RegExp;
+  handler: Handler;
+  isPublic: boolean;
+}
+
+function json(response: ServerResponse, body: unknown): void {
+  response.writeHead(200, { "Content-Type": "application/json; charset=utf-8" }).end(JSON.stringify(body));
+}
+
+function text(response: ServerResponse, type: string, body: string): void {
+  response.writeHead(200, { "Content-Type": type, "Content-Length": Buffer.byteLength(body) }).end(body);
+}
+
+const empty = (response: ServerResponse, status = 204): void => void response.writeHead(status).end();
+
+async function readJson<T>(request: IncomingMessage): Promise<T> {
+  let body = "";
+  for await (const chunk of request.setEncoding("utf8")) body += String(chunk);
+  return JSON.parse(body || "{}") as T;
+}
+
+/** Reads the `MediaBrowser Client="...", Token="..."` scheme. */
+function parseAuthorization(header = ""): Parameters {
+  const fields = [...header.replace(/^MediaBrowser /i, "").matchAll(/(\w+)="?([^",]*)"?/g)];
+  return new Parameters(fields.map(([, name, value]) => `${name}=${value}`).join("&"));
+}
+
+export function createMockServer(media: MediaStore): Server {
+  const users = new UserDataStore();
+  const tokens = new Set<string>();
+  const reports: { event: string; at: string; body: PlaybackReport }[] = [];
+  const routes: Route[] = [];
+  const route = (method: string, pattern: string, handler: Handler, isPublic = false): void => {
+    const source = pattern.replaceAll("{id}", "([0-9a-f-]{32,36})").replaceAll("{index}", "(-?\\d+)");
+    routes.push({ method, pattern: new RegExp(`^${source}$`, "i"), handler, isPublic });
+  };
+  const open = (method: string, pattern: string, handler: Handler): void => route(method, pattern, handler, true);
+
+  const list = ({ response, parameters }: Context, items: readonly Item[]): void => {
+    json(response, { Items: page(items, parameters).map((item) => toItem(item, users)), TotalRecordCount: items.length, StartIndex: 0 });
+  };
+  const withItem = (handler: (item: Item, context: Context) => void | Promise<void>): Handler => (context) => {
+    const item = findItem(context.path[0]);
+    return item ? handler(item, context) : empty(context.response, 404);
+  };
+  const clipOf = (item: Item, parameters: Parameters) =>
+    (item.versions.find(({ id }) => id === parameters.get("MediaSourceId")) ?? item.versions[0])?.clip;
+
+  open("GET", "/System/Info/Public", ({ response }) =>
+    json(response, { ServerName: "Mock Jellyfin", Version: "10.11.0", ProductName: "Jellyfin Server", Id: "mock", StartupWizardCompleted: true }));
+  open("POST", "/Users/AuthenticateByName", async ({ request, response, deviceId }) => {
+    const { Username, Pw } = await readJson<{ Username?: string; Pw?: string }>(request);
+    if (!deviceId) return empty(response, 400);
+    if (Username?.toLowerCase() !== USERNAME || Pw !== PASSWORD) return empty(response, 401);
+    const token = randomBytes(16).toString("hex");
+    tokens.add(token);
+    json(response, { User: USER, AccessToken: token, ServerId: "mock" });
+  });
+  route("GET", "/Users/Me", ({ response }) => json(response, USER));
+  route("POST", "/Sessions/Logout", ({ response, token }) => {
+    tokens.delete(token);
+    empty(response);
+  });
+
+  route("GET", "/UserViews", ({ response }) => json(response, {
+    Items: LIBRARIES.map(({ id, name, collectionType }) => ({ Id: id, Name: name, Type: "CollectionFolder", CollectionType: collectionType, IsFolder: true })),
+    TotalRecordCount: LIBRARIES.length, StartIndex: 0,
+  }));
+  route("GET", "/Items", (context) => list(context, queryItems(context.parameters, users)));
+  route("GET", "/Items/Latest", ({ response, parameters }) => {
+    const parentId = parameters.get("ParentId");
+    const items = ITEMS.filter((item) => (item.type === "Movie" || item.type === "Series") && (!parentId || item.libraryId === parentId))
+      .sort((a, b) => b.addedAt - a.addedAt);
+    json(response, page(items, parameters).map((item) => toItem(item, users)));
+  });
+  route("GET", "/Items/{id}", withItem((item, { response }) => json(response, toItemDetails(item, users, media))));
+  route("GET", "/Items/{id}/Similar", withItem((item, context) =>
+    list(context, ITEMS.filter((other) => other.id !== item.id && other.type === item.type && other.genres.some((genre) => item.genres.includes(genre))))));
+  route("GET", "/Genres", ({ response, parameters }) => {
+    const parentId = parameters.get("ParentId");
+    const names = new Set(ITEMS.filter((item) => !parentId || item.libraryId === parentId).flatMap((item) => item.genres));
+    json(response, { Items: [...names].sort().map((name) => ({ Id: idOf(`genre:${name}`), Name: name, Type: "Genre" })), TotalRecordCount: names.size });
+  });
+  route("GET", "/UserItems/Resume", (context) => list(context, users.resumable()));
+  route("GET", "/Shows/NextUp", (context) => list(context, users.nextUp(context.parameters.flag("EnableResumable") ?? true)));
+  route("GET", "/Shows/{id}/Seasons", withItem((item, context) => list(context, childrenOf(item.id, "Season"))));
+  route("GET", "/Shows/{id}/Episodes", withItem((item, context) =>
+    list(context, childrenOf(context.parameters.get("SeasonId")?.replaceAll("-", "") ?? item.id, "Episode"))));
+
+  for (const [method, value] of [["POST", true], ["DELETE", false]] as const) {
+    route(method, "/UserFavoriteItems/{id}", withItem((item, { response }) => {
+      users.setFavorite(item, value);
+      json(response, toItem(item, users).UserData);
+    }));
+    route(method, "/UserPlayedItems/{id}", withItem((item, { response }) => {
+      users.setPlayed(item, value);
+      json(response, toItem(item, users).UserData);
+    }));
+  }
+
+  for (const [suffix, event] of [["", "start"], ["/Progress", "progress"], ["/Stopped", "stop"]] as const) {
+    route("POST", `/Sessions/Playing${suffix}`, async ({ request, response }) => {
+      const body = await readJson<PlaybackReport>(request);
+      reports.push({ event, at: new Date().toISOString(), body });
+      reports.splice(0, reports.length - MAX_REPORTS);
+      if (event === "stop") users.stop(body.ItemId ?? "", (body.PositionTicks ?? 0) / 10_000_000);
+      empty(response);
+    });
+  }
+  // Not part of Jellyfin: shows what the player has reported.
+  open("GET", "/mock/reports", ({ response }) => json(response, reports));
+
+  route("POST", "/Items/{id}/PlaybackInfo", withItem(async (item, { request, response, token, deviceId }) =>
+    json(response, playbackInfo(item, await readJson<PlaybackInfoRequest>(request), media, token, deviceId))));
+  // Like Jellyfin, images and media are readable without a token.
+  open("GET", "/Videos/{id}/stream", withItem(async (item, { request, response, parameters }) => {
+    const clip = clipOf(item, parameters);
+    if (!clip) return empty(response, 404);
+    await sendFile(request, response, media.path(clip), clip.container === "mkv" ? "video/x-matroska" : "video/mp4");
+  }));
+  route("GET", "/Videos/{id}/master.m3u8", withItem((item, { response, search, parameters }) => {
+    const clip = clipOf(item, parameters);
+    return clip ? text(response, PLAYLIST_TYPE, masterPlaylist(clip, search, parameters)) : empty(response, 404);
+  }));
+  route("GET", "/Videos/{id}/main.m3u8", withItem((item, { response, search, parameters }) => {
+    const clip = clipOf(item, parameters);
+    return clip ? text(response, PLAYLIST_TYPE, mainPlaylist(clip, search)) : empty(response, 404);
+  }));
+  open("GET", "/Videos/{id}/hls1/main/{index}\\.mp4", withItem(async (item, { request, response, path, parameters }) => {
+    const clip = clipOf(item, parameters);
+    const file = clip && await segmentPath(media, clip, path[1] ?? "", parameters);
+    return file ? sendFile(request, response, file, "video/mp4") : empty(response, 404);
+  }));
+  route("GET", "/Videos/{id}/{id}/Subtitles/{index}(?:/\\d+)?/Stream\\.vtt", withItem((item, { response, path }) => {
+    const clip = item.versions.find(({ id }) => id === path[1])?.clip;
+    const subtitle = clip?.subtitles[Number(path[2]) - 1 - clip.audio.length];
+    if (!clip || subtitle?.codec !== "subrip") return empty(response, 404);
+    text(response, "text/vtt; charset=utf-8", webVtt(subtitle.language, clip.seconds));
+  }));
+
+  open("GET", "/Items/{id}/Images/(Primary|Backdrop|Thumb)", ({ response, path: [id = "", type = ""] }) => {
+    const item = findItem(id);
+    const person = item ? undefined : ITEMS.flatMap(({ people }) => people).find((candidate) => candidate.id === id);
+    if (person) return text(response, "image/svg+xml", portrait(person.name));
+    if (!item) return empty(response, 404);
+    const isWide = type.toLowerCase() !== "primary" || item.type === "Episode";
+    const title = item.type === "Season" ? `${findItem(item.seriesId)?.name ?? ""} ${item.name}` : item.name;
+    text(response, "image/svg+xml", isWide ? backdrop(title) : poster(title, `${item.year}  ${item.genres.join(", ")}`));
+  });
+  open("GET", "/UserImage", ({ response }) => text(response, "image/svg+xml", portrait(USERNAME.toUpperCase())));
+
+  return createServer((request, response) => {
+    const url = new URL(request.url ?? "/", "http://mock");
+    const parameters = new Parameters(url.search);
+    const authorization = parseAuthorization(request.headers.authorization);
+    const token = authorization.get("Token") ?? parameters.get("ApiKey") ?? parameters.get("api_key") ?? "";
+    const method = request.method === "HEAD" ? "GET" : request.method;
+    const match = routes.find((candidate) => candidate.method === method && candidate.pattern.test(url.pathname));
+    if (!match) return empty(response, 404);
+    if (!match.isPublic && !tokens.has(token)) return empty(response, 401);
+    const path = match.pattern.exec(url.pathname)?.slice(1).map((value) => value ?? "") ?? [];
+    Promise.resolve(match.handler({
+      request, response, path, search: url.search, parameters, token, deviceId: authorization.get("DeviceId") ?? "",
+    })).catch((error: unknown) => {
+      console.error(error);
+      if (response.headersSent) response.destroy();
+      else empty(response, 500);
+    });
+  });
+}

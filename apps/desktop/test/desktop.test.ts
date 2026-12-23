@@ -4,6 +4,7 @@ import { afterEach, expect, test, vi } from "vitest";
 import { installFullscreen } from "../src/fullscreen.ts";
 import { LatestSender } from "../src/latest.ts";
 import { MpvPlayer } from "../src/mpvPlayer.ts";
+import { createDesktopPlatform } from "../src/platform.ts";
 import { toMpvSource } from "../src/source.ts";
 import { TauriTransport } from "../src/transport.ts";
 import { createWindowControls } from "../src/windowControls.ts";
@@ -103,4 +104,15 @@ test("window buttons follow the state of the window", async () => {
   await vi.waitFor(() => expect(changed).toHaveBeenCalledOnce());
   expect(controls.isMaximized()).toBe(true);
   expect(actions).toEqual(["drag", "toggleMaximize"]);
+});
+
+test("a refused address keeps its code and the address it is about", async () => {
+  mockIPC((command) => {
+    if (command === "connect_server") throw { code: "address-redirected", message: "x", detail: "https://jellyfin.example.com" };
+    return null;
+  });
+  const { serverAddress } = await createDesktopPlatform();
+  await expect(serverAddress?.set("jellyfin.example.com")).rejects.toMatchObject({
+    name: "AddressError", problem: "redirected", address: "https://jellyfin.example.com",
+  });
 });

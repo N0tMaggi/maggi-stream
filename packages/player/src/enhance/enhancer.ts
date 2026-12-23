@@ -1,4 +1,4 @@
-import { DEFAULT_ENHANCE, type EnhanceSettings } from "@maggi-stream/core";
+import { DEFAULT_ENHANCE, type EnhanceSettings, type PipelineProblem, type RendererInfo } from "@maggi-stream/core";
 import { RetryBudget } from "../retry-budget.ts";
 import type { Surface } from "../surface.ts";
 import { readFrameInfo, type FrameInfo } from "./frame-info.ts";
@@ -18,10 +18,6 @@ const ERROR_WINDOW_MS = 10_000;
 const TIME_SMOOTHING = 0.1;
 const DEFAULT_FRAME_MS = 1000 / 24;
 
-const UPSCALER_NAMES: Record<EnhanceSettings["upscaler"], string> = {
-  bilinear: "bilinear", lanczos: "Lanczos", fsr: "edge adaptive", ai: "edge directed",
-};
-
 interface Gpu {
   device: GPUDevice;
   renderer: Renderer;
@@ -29,13 +25,11 @@ interface Gpu {
 }
 
 export interface EnhancerStats {
-  renderer: string;
+  renderer: RendererInfo;
   frameTimeMs: number | null;
   avSyncMs: number | null;
   skippedFrames: number;
 }
-
-const describe = (error: unknown): string => (error instanceof Error ? error.message : String(error));
 
 /**
  * Decides whether the plain video or the canvas is on screen and feeds video
@@ -55,9 +49,9 @@ export class Enhancer {
   #active = false;
   #destroyed = false;
   /** Holds for this player, for example a missing GPU. */
-  #unavailable: string | null = null;
+  #unavailable: PipelineProblem | null = null;
   /** Holds until the next source, for example HDR. */
-  #sourceProblem: string | null = null;
+  #sourceProblem: PipelineProblem | null = null;
   #frameInfo: FrameInfo | null = null;
   #frameInfoFor = "";
   #videoCallback: number | null = null;
@@ -78,7 +72,7 @@ export class Enhancer {
   }
 
   /** Why the custom pipeline cannot run right now, `null` when it can. */
-  async availability(): Promise<string | null> {
+  async availability(): Promise<PipelineProblem | null> {
     const support = await this.#probe();
     return support.supported ? this.#unavailable ?? this.#sourceProblem : support.reason;
   }
@@ -127,22 +121,20 @@ export class Enhancer {
   }
 
   stats(): EnhancerStats {
-    const reason = this.#unavailable ?? this.#sourceProblem;
     if (!this.#active) {
-      const fallback = this.#settings.engine === "custom" && reason !== null;
+      const problem = this.#settings.engine === "custom" ? this.#unavailable ?? this.#sourceProblem : null;
       return {
-        renderer: fallback ? `Browser (${reason})` : "Browser",
+        renderer: { kind: "browser", problem },
         frameTimeMs: null, avSyncMs: null, skippedFrames: 0,
       };
     }
-    const render = this.#gpu?.renderer.layout?.render;
-    const parts = ["WebGPU", UPSCALER_NAMES[this.#settings.upscaler]];
-    if (render) parts.push(`${render.width}×${render.height} internal`);
-    if (this.#governor.scale < 1) {
-      parts.push(`reduced to ${Math.round(this.#governor.scale * 100)}% to keep up`);
-    }
     return {
-      renderer: parts.join(", "),
+      renderer: {
+        kind: "webgpu",
+        upscaler: this.#settings.upscaler,
+        size: this.#gpu?.renderer.layout?.render ?? null,
+        scale: this.#governor.scale,
+      },
       frameTimeMs: this.#frameTimeMs,
       avSyncMs: this.#avSyncMs,
       skippedFrames: this.#skipped,
@@ -177,7 +169,7 @@ export class Enhancer {
       }
       this.#useDevice(device);
     } catch (error) {
-      this.#fail(`WebGPU could not start: ${describe(error)}`);
+      this.#fail("graphics-failed", error);
     } finally {
       this.#starting = false;
     }
@@ -195,7 +187,7 @@ export class Enhancer {
     device.addEventListener("uncapturederror", ({ error }) => {
       if (this.#gpu?.device !== device) return;
       const fatal = error instanceof GPUOutOfMemoryError || this.#errors.take() === null;
-      if (fatal) this.#fail(`WebGPU error: ${error.message}`);
+      if (fatal) this.#fail("graphics-failed", error.message);
     });
     void device.lost.then(({ message }) => {
       if (this.#gpu?.device === device) this.#recover(message);
@@ -207,19 +199,22 @@ export class Enhancer {
     this.#gpu = null;
     // An adapter can only create one device, so the next start needs a new one.
     this.#support = null;
-    if (this.#recoveries.take() === null) this.#fail(`The graphics device keeps failing: ${message}`);
+    if (this.#recoveries.take() === null) this.#fail("graphics-failed", message);
     else this.update();
   }
 
-  #fail(reason: string): void {
+  /** `cause` only goes to the console, for bug reports. */
+  #fail(reason: PipelineProblem, cause?: unknown): void {
     if (this.#unavailable !== null || this.#destroyed) return;
+    if (cause !== undefined) console.warn("The picture enhancement has stopped.", cause);
     this.#unavailable = reason;
     this.#stop();
     this.#dropGpu();
     this.#onAvailabilityChange();
   }
 
-  #blockSource(reason: string): void {
+  #blockSource(reason: PipelineProblem, cause?: unknown): void {
+    if (cause !== undefined) console.warn("This video cannot be enhanced.", cause);
     this.#sourceProblem = reason;
     this.#stop();
     this.#onAvailabilityChange();
@@ -299,16 +294,16 @@ export class Enhancer {
       if (compiling) {
         compiling.then(
           () => this.#requestRedraw(),
-          (error: unknown) => { if (this.#gpu === gpu) this.#fail(describe(error)); },
+          (error: unknown) => { if (this.#gpu === gpu) this.#fail("graphics-failed", error); },
         );
         if (!gpu.renderer.layout) return;
       }
       gpu.renderer.render(video, this.#settings, { frame: this.#frameIndex, split: this.#split });
     } catch (error) {
       const foreign = error instanceof DOMException && error.name === "SecurityError";
-      if (foreign) this.#blockSource("The video comes from another site.");
+      if (foreign) this.#blockSource("foreign-video");
       // Right after a seek the browser may not have the frame on the GPU yet.
-      else if (this.#errors.take() === null) this.#blockSource(`Frame failed: ${describe(error)}`);
+      else if (this.#errors.take() === null) this.#blockSource("graphics-failed", error);
       else this.#requestRedraw();
       return;
     }
@@ -329,11 +324,11 @@ export class Enhancer {
     const info = this.#frameInfo;
     if (!info || size.width === 0 || size.height === 0) return null;
     if (info.hdr) {
-      this.#blockSource("HDR video is shown by the browser.");
+      this.#blockSource("hdr-video");
       return null;
     }
     if (Math.max(info.pixels.width, info.pixels.height) > limits.maxDimension) {
-      this.#blockSource("The video is too large for this graphics card.");
+      this.#blockSource("video-too-large");
       return null;
     }
     const display = this.#surface.pictureRect();

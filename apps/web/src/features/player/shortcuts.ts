@@ -10,27 +10,26 @@ interface Shortcut {
   keys: readonly string[];
   /** How the keys are written in the overview. */
   display: readonly string[];
-  label: string;
 }
 
 export const SHORTCUTS: readonly Shortcut[] = [
-  { action: "play", keys: [" ", "k"], display: ["Space", "K"], label: "Play or pause" },
-  { action: "back", keys: ["ArrowLeft"], display: ["←"], label: "Back 5 seconds" },
-  { action: "forward", keys: ["ArrowRight"], display: ["→"], label: "Forward 5 seconds" },
-  { action: "backLong", keys: ["j"], display: ["J"], label: "Back 10 seconds" },
-  { action: "forwardLong", keys: ["l"], display: ["L"], label: "Forward 10 seconds" },
-  { action: "volumeUp", keys: ["ArrowUp"], display: ["↑"], label: "Volume up" },
-  { action: "volumeDown", keys: ["ArrowDown"], display: ["↓"], label: "Volume down" },
-  { action: "mute", keys: ["m"], display: ["M"], label: "Mute" },
-  { action: "fullscreen", keys: ["f"], display: ["F"], label: "Full screen" },
-  { action: "subtitles", keys: ["c"], display: ["C"], label: "Subtitles on or off" },
-  { action: "next", keys: ["n"], display: ["N"], label: "Next episode" },
-  { action: "slower", keys: ["<"], display: ["<"], label: "Slower" },
-  { action: "faster", keys: [">"], display: [">"], label: "Faster" },
-  { action: "picture", keys: ["p"], display: ["P"], label: "Picture settings" },
-  { action: "compare", keys: ["v"], display: ["V"], label: "Compare with the original" },
-  { action: "stats", keys: ["i"], display: ["I"], label: "Statistics" },
-  { action: "help", keys: ["?"], display: ["?"], label: "This overview" },
+  { action: "play", keys: [" ", "k"], display: [" ", "K"] },
+  { action: "back", keys: ["ArrowLeft"], display: ["←"] },
+  { action: "forward", keys: ["ArrowRight"], display: ["→"] },
+  { action: "backLong", keys: ["j"], display: ["J"] },
+  { action: "forwardLong", keys: ["l"], display: ["L"] },
+  { action: "volumeUp", keys: ["ArrowUp"], display: ["↑"] },
+  { action: "volumeDown", keys: ["ArrowDown"], display: ["↓"] },
+  { action: "mute", keys: ["m"], display: ["M"] },
+  { action: "fullscreen", keys: ["f"], display: ["F"] },
+  { action: "subtitles", keys: ["c"], display: ["C"] },
+  { action: "next", keys: ["n"], display: ["N"] },
+  { action: "slower", keys: ["<"], display: ["<"] },
+  { action: "faster", keys: [">"], display: [">"] },
+  { action: "picture", keys: ["p"], display: ["P"] },
+  { action: "compare", keys: ["v"], display: ["V"] },
+  { action: "stats", keys: ["i"], display: ["I"] },
+  { action: "help", keys: ["?"], display: ["?"] },
 ];
 
 /** Elements that need their keys themselves. */

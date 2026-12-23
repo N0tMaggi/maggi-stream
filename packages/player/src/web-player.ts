@@ -1,5 +1,5 @@
 import type {
-  EnhanceSettings, PlaybackSource, PlayerBackend, PlayerCapabilities, PlayerState, PlayerStats,
+  EnhanceSettings, PlaybackProblem, PlaybackSource, PlayerBackend, PlayerCapabilities, PlayerState, PlayerStats,
 } from "@maggi-stream/core";
 import { Enhancer } from "./enhance/enhancer.ts";
 import type { AttachContext } from "./playback/attachment.ts";
@@ -91,13 +91,13 @@ export class WebPlayer implements PlayerBackend {
         this.#video.playbackRate = this.#rate;
         if (!this.#facts.paused) void this.#startPlayback(session);
       },
-      onFatal: (message) => this.#fail(session, message),
+      onFatal: (problem) => this.#fail(session, problem),
     };
     try {
       if (source.protocol === "hls") await attachHls(context);
       else attachFile(context);
     } catch {
-      this.#fail(session, "The player could not be loaded.");
+      this.#fail(session, "player-missing");
     }
     if (this.#session !== session || this.#facts.error !== null) return;
     this.#video.playbackRate = this.#rate;
@@ -255,11 +255,11 @@ export class WebPlayer implements PlayerBackend {
     }
   }
 
-  #fail(session: Session, message: string): void {
+  #fail(session: Session, problem: PlaybackProblem): void {
     if (this.#session !== session) return;
     session.abort.abort();
     this.#video.pause();
-    this.#dispatch({ type: "fail", message });
+    this.#dispatch({ type: "fail", problem });
   }
 
   #dispatch(event: PlaybackEvent): void {

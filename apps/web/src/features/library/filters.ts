@@ -3,26 +3,27 @@ import { useSearchParams } from "react-router";
 
 type Sort = "name" | "added" | "released" | "rating";
 
+export type SortValue = "name" | "name-desc" | "added" | "released" | "released-asc" | "rating";
+
 interface SortOption {
-  value: string;
-  label: string;
+  value: SortValue;
   sort: Sort;
   descending: boolean;
 }
 
-const NAME_SORT: SortOption = { value: "name", label: "Name", sort: "name", descending: false };
+const NAME_SORT: SortOption = { value: "name", sort: "name", descending: false };
 
 export const SORT_OPTIONS: readonly SortOption[] = [
   NAME_SORT,
-  { value: "name-desc", label: "Name, Z to A", sort: "name", descending: true },
-  { value: "added", label: "Recently added", sort: "added", descending: true },
-  { value: "released", label: "Newest release", sort: "released", descending: true },
-  { value: "released-asc", label: "Oldest release", sort: "released", descending: false },
-  { value: "rating", label: "Best rated", sort: "rating", descending: true },
+  { value: "name-desc", sort: "name", descending: true },
+  { value: "added", sort: "added", descending: true },
+  { value: "released", sort: "released", descending: true },
+  { value: "released-asc", sort: "released", descending: false },
+  { value: "rating", sort: "rating", descending: true },
 ];
 
 export interface Filters {
-  sort: string;
+  sort: SortValue;
   genre: string;
   unplayed: boolean;
   favorite: boolean;

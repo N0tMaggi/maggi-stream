@@ -1,10 +1,13 @@
-import type { MediaApi, MediaVersion, PlaybackRequest, PlaybackSource, PlayerBackend, PlayerState } from "@maggi-stream/core";
-import { errorMessage } from "../../lib/errors.ts";
+import {
+  ApiError, type MediaApi, type MediaVersion, type PlaybackProblem, type PlaybackRequest, type PlaybackSource,
+  type PlayerBackend, type PlayerState,
+} from "@maggi-stream/core";
 import { PlaybackReporter } from "./reporter.ts";
 
 export interface PlaybackSnapshot {
   phase: "loading" | "ready" | "failed";
-  error: string | null;
+  /** From the server or from the player. */
+  error: ApiError | PlaybackProblem | null;
   source: PlaybackSource | null;
   /** True after the original failed and the server converts instead. */
   fallback: boolean;
@@ -112,7 +115,7 @@ export class PlaybackController {
     try {
       source = await this.#api.playback(fallbackBitrate === null ? request : { ...request, maxBitrate: fallbackBitrate });
     } catch (error) {
-      if (attempt === this.#attempt) this.#update({ phase: "failed", error: errorMessage(error) });
+      if (attempt === this.#attempt) this.#update({ phase: "failed", error: error instanceof ApiError ? error : new ApiError("unknown", String(error)) });
       return;
     }
     if (attempt !== this.#attempt) return;
@@ -121,7 +124,7 @@ export class PlaybackController {
     try {
       await this.backend.load(source);
     } catch (error) {
-      if (attempt === this.#attempt) this.#onFailure(error instanceof Error ? error.message : null);
+      if (attempt === this.#attempt) this.#onFailure(error instanceof ApiError && error.code !== "unknown" ? error : null);
     }
   }
 
@@ -137,7 +140,7 @@ export class PlaybackController {
     this.#reporter.observe(player);
   }
 
-  #onFailure(reason: string | null): void {
+  #onFailure(reason: PlaybackSnapshot["error"]): void {
     const { source, fallback, phase } = this.#snapshot;
     if (phase !== "ready" || !source || !this.#request) return;
     if (!fallback && source.method !== "transcode") {
@@ -148,7 +151,7 @@ export class PlaybackController {
       return;
     }
     this.#reporter.stop();
-    this.#update({ phase: "failed", error: reason ?? "The video could not be played." });
+    this.#update({ phase: "failed", error: reason ?? "unknown" });
   }
 
   #update(change: Partial<PlaybackSnapshot>): void {

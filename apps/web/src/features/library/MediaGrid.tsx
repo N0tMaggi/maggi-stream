@@ -1,6 +1,7 @@
 import type { ItemQuery } from "@maggi-stream/core";
 import { useQueries, useQuery } from "@tanstack/react-query";
 import type { ReactNode } from "react";
+import { useLocale } from "../../i18n/locale.ts";
 import { errorMessage } from "../../lib/errors.ts";
 import { ErrorState, Skeleton } from "../../ui/States.tsx";
 import { PosterCard } from "../media/PosterCard.tsx";
@@ -21,6 +22,7 @@ export function useItemCount(query: ItemQuery): number | undefined {
  * and only the pages they belong to are requested.
  */
 export function MediaGrid({ query, empty }: { query: ItemQuery; empty: ReactNode }) {
+  const { t } = useLocale();
   const queries = useMediaQueries();
   const { container, columns, rowHeight, gapX, gapY, firstRow, lastRow } = useGridWindow();
   const first = useQuery(queries.items(pageOf(query, 0)));
@@ -38,8 +40,8 @@ export function MediaGrid({ query, empty }: { query: ItemQuery; empty: ReactNode
   if (failed) {
     return (
       <ErrorState
-        title="Titles could not be loaded"
-        message={errorMessage(failed.error)}
+        title={t.library.titlesFailed}
+        message={errorMessage(failed.error, t)}
         onRetry={() => Promise.all([first.refetch(), ...pages.filter((page) => page.isError).map((page) => page.refetch())])}
       />
     );

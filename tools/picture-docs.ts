@@ -1,61 +1,114 @@
 /**
- * Writes docs/PICTURE_SETTINGS.md from the texts the apps show.
- *   node tools/picture-docs.ts          writes the page
- *   node tools/picture-docs.ts --check  fails if the page is out of date
+ * Writes docs/PICTURE_SETTINGS.md and its German version from the texts the apps show.
+ *   node tools/picture-docs.ts          writes the pages
+ *   node tools/picture-docs.ts --check  fails if a page is out of date
  */
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import {
   BUILT_IN_PRESETS, DEFAULT_ENHANCE, ENHANCE_CONTROLS, ENHANCE_GROUPS, type EnhanceControl,
 } from "../packages/core/src/enhance.ts";
-import { ENHANCE_HELP, GROUP_HELP, optionHelp } from "../packages/core/src/enhance-help.ts";
+import { pictureTexts, type Language } from "../packages/core/src/enhance-text.ts";
 
-const PAGE = join(import.meta.dirname, "../docs/PICTURE_SETTINGS.md");
-
-function facts(control: EnhanceControl): string {
-  const initial = DEFAULT_ENHANCE[control.key];
-  switch (control.type) {
-    case "range":
-      return `Range ${control.min} to ${control.max}${control.unit ? ` ${control.unit}` : ""}, default ${initial}.`;
-    case "toggle":
-      return `On or off, default ${initial ? "on" : "off"}.`;
-    case "select":
-      return `Default ${control.options.find(({ value }) => value === initial)?.label}.`;
-  }
+interface PageText {
+  file: string;
+  otherLanguage: string;
+  title: string;
+  intro: string[];
+  presets: string;
+  desktopOnly: string;
+  range(min: string, max: string, initial: string): string;
+  toggle(initial: boolean): string;
+  select(initial: string): string;
 }
 
-function section(control: EnhanceControl): string {
-  const isDesktopOnly = !control.targets.includes("webgpu");
-  const choices = control.type === "select"
-    ? control.options.map(({ value, label }) => `- **${label}**: ${optionHelp(control.key, value)}`)
-    : [];
-  return [
-    `### ${control.label}${isDesktopOnly ? " (desktop app only)" : ""}`,
-    `${control.description} ${facts(control)}`,
-    ENHANCE_HELP[control.key],
-    ...(choices.length > 0 ? [choices.join("\n")] : []),
-  ].join("\n\n");
+const PAGES: Record<Language, PageText> = {
+  en: {
+    file: "PICTURE_SETTINGS.md",
+    otherLanguage: "[Deutsch](PICTURE_SETTINGS.de.md)",
+    title: "Picture settings",
+    intro: [
+      "Right-click the picture while a film plays, or open the picture panel in the player. Every setting there has an info button with the same explanation as on this page.",
+      "Not sure where to start? Pick a preset and turn on **Compare split view**: the left side shows the original, the right side the result.",
+    ],
+    presets: "Presets",
+    desktopOnly: "desktop app only",
+    range: (min, max, initial) => `Range ${min} to ${max}, default ${initial}.`,
+    toggle: (initial) => `On or off, default ${initial ? "on" : "off"}.`,
+    select: (initial) => `Default ${initial}.`,
+  },
+  de: {
+    file: "PICTURE_SETTINGS.de.md",
+    otherLanguage: "[English](PICTURE_SETTINGS.md)",
+    title: "Bildeinstellungen",
+    intro: [
+      "Klick mit der rechten Maustaste auf das Bild, während ein Film läuft, oder öffne im Player die Bildeinstellungen. Dort hat jede Einstellung einen Info-Knopf mit derselben Erklärung wie auf dieser Seite.",
+      "Du weißt nicht, wo du anfangen sollst? Wähle ein Preset und schalte **Geteilter Vergleich** ein: Links siehst du das Original, rechts das Ergebnis.",
+    ],
+    presets: "Presets",
+    desktopOnly: "nur in der Desktop-App",
+    range: (min, max, initial) => `Bereich ${min} bis ${max}, Standard ${initial}.`,
+    toggle: (initial) => `An oder aus, Standard ${initial ? "an" : "aus"}.`,
+    select: (initial) => `Standard „${initial}“.`,
+  },
+};
+
+function render(language: Language): string {
+  const page = PAGES[language];
+  const texts = pictureTexts(language);
+  const number = (value: unknown) => Number(value).toLocaleString(language, { useGrouping: false });
+
+  const facts = (control: EnhanceControl): string => {
+    const initial = DEFAULT_ENHANCE[control.key];
+    switch (control.type) {
+      case "range":
+        return page.range(number(control.min), `${number(control.max)}${control.unit ? ` ${control.unit}` : ""}`, number(initial));
+      case "toggle":
+        return page.toggle(Boolean(initial));
+      case "select":
+        return page.select(texts.option(control.key, String(initial))?.label ?? String(initial));
+    }
+  };
+
+  const section = (control: EnhanceControl): string => {
+    const { label, description, help } = texts.control(control.key);
+    const choices = control.type === "select"
+      ? control.options.map(({ value }) => {
+        const option = texts.option(control.key, value);
+        return `- **${option?.label}**: ${option?.help}`;
+      })
+      : [];
+    return [
+      `### ${label}${control.targets.includes("webgpu") ? "" : ` (${page.desktopOnly})`}`,
+      `${description} ${facts(control)}`,
+      help,
+      ...(choices.length > 0 ? [choices.join("\n")] : []),
+    ].join("\n\n");
+  };
+
+  return `${[
+    "<!-- Generated by tools/picture-docs.ts. Change the texts in packages/core/src instead. -->",
+    `# ${page.title}`,
+    page.otherLanguage,
+    ...page.intro,
+    `## ${page.presets}`,
+    BUILT_IN_PRESETS.map(texts.preset).map(({ name, description }) => `- **${name}**: ${description}`).join("\n"),
+    ...ENHANCE_GROUPS.flatMap(({ id }) => [
+      `## ${texts.group(id).label}`,
+      texts.group(id).help,
+      ...ENHANCE_CONTROLS.filter(({ group }) => group === id).map(section),
+    ]),
+  ].join("\n\n")}\n`;
 }
 
-const page = `${[
-  "<!-- Generated by tools/picture-docs.ts. Change the texts in packages/core/src instead. -->",
-  "# Picture settings",
-  "Right-click the picture while a film plays, or open the picture panel in the player. Every setting there has an info button with the same explanation as on this page.",
-  "Not sure where to start? Pick a preset and turn on **Compare split view**: the left side shows the original, the right side the result.",
-  "## Presets",
-  BUILT_IN_PRESETS.map(({ name, description }) => `- **${name}**: ${description}`).join("\n"),
-  ...ENHANCE_GROUPS.flatMap(({ id, label }) => [
-    `## ${label}`,
-    GROUP_HELP[id],
-    ...ENHANCE_CONTROLS.filter(({ group }) => group === id).map(section),
-  ]),
-].join("\n\n")}\n`;
-
-if (process.argv.includes("--check")) {
-  if (readFileSync(PAGE, "utf8").replaceAll("\r\n", "\n") !== page) {
-    console.error("docs/PICTURE_SETTINGS.md is out of date. Run: node tools/picture-docs.ts");
+for (const language of ["en", "de"] as const) {
+  const { file } = PAGES[language];
+  const path = join(import.meta.dirname, "../docs", file);
+  const page = render(language);
+  if (!process.argv.includes("--check")) {
+    writeFileSync(path, page);
+  } else if (readFileSync(path, "utf8").replaceAll("\r\n", "\n") !== page) {
+    console.error(`docs/${file} is out of date. Run: node tools/picture-docs.ts`);
     process.exitCode = 1;
   }
-} else {
-  writeFileSync(PAGE, page);
 }

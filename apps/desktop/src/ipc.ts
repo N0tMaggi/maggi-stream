@@ -9,7 +9,7 @@ export function toApiError(error: unknown): ApiError {
   const { code, message } = (typeof error === "object" && error !== null ? error : {}) as { code?: unknown; message?: unknown };
   return new ApiError(
     typeof code === "string" && CODES.has(code) ? (code as ApiError["code"]) : "unknown",
-    typeof message === "string" ? message : "Something went wrong in the app.",
+    typeof message === "string" ? message : "The app gave no reason.",
   );
 }
 

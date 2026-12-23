@@ -1,6 +1,7 @@
-import { ENHANCE_HELP, optionHelp, type EnhanceControl, type RangeControl } from "@maggi-stream/core";
+import type { EnhanceControl, RangeControl } from "@maggi-stream/core";
 import { Info, RotateCcw } from "lucide-react";
 import { useId, useState } from "react";
+import { useLocale } from "../../i18n/locale.ts";
 import { IconButton } from "../../ui/Button.tsx";
 import { Select } from "../../ui/Select.tsx";
 import { Slider } from "../../ui/Slider.tsx";
@@ -19,16 +20,19 @@ interface Props {
 }
 
 export function ControlRow({ control, value, resetValue, disabled, reason, onChange }: Props) {
+  const locale = useLocale();
+  const { t, pictureText } = locale;
+  const { label, description } = pictureText.control(control.key);
   const reset = () => onChange(resetValue);
   const [explained, setExplained] = useState(false);
   const helpId = useId();
   return (
     <div className="grid gap-1 py-2.5">
       <div className="flex min-h-7 items-center gap-2">
-        <span className={disabled ? "text-sm text-muted" : "text-sm"}>{control.label}</span>
+        <span className={disabled ? "text-sm text-muted" : "text-sm"}>{label}</span>
         <button
           type="button"
-          aria-label={`About ${control.label}`}
+          aria-label={t.picture.about(label)}
           aria-expanded={explained}
           aria-controls={explained ? helpId : undefined}
           onClick={() => setExplained(!explained)}
@@ -37,7 +41,7 @@ export function ControlRow({ control, value, resetValue, disabled, reason, onCha
           <Info aria-hidden className="size-3.5" />
         </button>
         {value !== resetValue && !disabled && (
-          <IconButton label={`Reset ${control.label} to ${formatValue(control, resetValue)}`} onClick={reset} className="size-7! text-muted [&_svg]:size-3.5!">
+          <IconButton label={t.picture.resetTo(label, formatValue(control, resetValue, locale))} onClick={reset} className="size-7! text-muted [&_svg]:size-3.5!">
             <RotateCcw />
           </IconButton>
         )}
@@ -45,13 +49,13 @@ export function ControlRow({ control, value, resetValue, disabled, reason, onCha
           <NumberInput key={Number(value)} control={control} value={Number(value)} disabled={disabled} onChange={onChange} />
         )}
         {control.type === "toggle" && (
-          <Switch label={control.label} checked={value === true} disabled={disabled} onChange={onChange} />
+          <Switch label={label} checked={value === true} disabled={disabled} onChange={onChange} />
         )}
         {control.type === "select" && (
           <Select
-            label={control.label}
+            label={label}
             value={String(value)}
-            options={control.options}
+            options={control.options.map(({ value }) => ({ value, label: pictureText.option(control.key, value)?.label ?? value }))}
             disabled={disabled}
             onChange={(next) => onChange(next as EnhanceValue)}
           />
@@ -59,7 +63,7 @@ export function ControlRow({ control, value, resetValue, disabled, reason, onCha
       </div>
       {control.type === "range" && (
         <Slider
-          label={control.label}
+          label={label}
           value={Number(value)}
           min={control.min}
           max={control.max}
@@ -70,24 +74,28 @@ export function ControlRow({ control, value, resetValue, disabled, reason, onCha
           className="w-full"
         />
       )}
-      <p className="text-xs text-muted">{reason ?? optionHelp(control.key, String(value)) ?? control.description}</p>
+      <p className="text-xs text-muted">{reason ?? pictureText.option(control.key, String(value))?.help ?? description}</p>
       {explained && <Explanation id={helpId} control={control} />}
     </div>
   );
 }
 
 function Explanation({ id, control }: { id: string; control: EnhanceControl }) {
+  const { pictureText } = useLocale();
   return (
     <div id={id} className="mt-1 grid gap-2 rounded-lg bg-raised p-3 text-xs leading-relaxed">
-      <p>{ENHANCE_HELP[control.key]}</p>
+      <p>{pictureText.control(control.key).help}</p>
       {control.type === "select" && (
         <dl className="grid gap-2">
-          {control.options.map(({ value, label }) => (
-            <div key={value}>
-              <dt className="font-semibold">{label}</dt>
-              <dd className="text-muted">{optionHelp(control.key, value)}</dd>
-            </div>
-          ))}
+          {control.options.map(({ value }) => {
+            const option = pictureText.option(control.key, value);
+            return (
+              <div key={value}>
+                <dt className="font-semibold">{option?.label}</dt>
+                <dd className="text-muted">{option?.help}</dd>
+              </div>
+            );
+          })}
         </dl>
       )}
     </div>
@@ -103,12 +111,13 @@ interface NumberInputProps {
 
 /** Keeps what is being typed and applies it on Enter or when leaving the field. */
 function NumberInput({ control, value, disabled, onChange }: NumberInputProps) {
-  const [draft, setDraft] = useState(String(value));
+  const { t, format, pictureText } = useLocale();
+  const [draft, setDraft] = useState(() => format.number(value));
   const unitId = useId();
   const commit = () => {
     const parsed = draft.trim() === "" ? Number.NaN : Number(draft.replace(",", "."));
     const next = Number.isFinite(parsed) ? snap(control, parsed) : value;
-    setDraft(String(next));
+    setDraft(format.number(next));
     if (next !== value) onChange(next);
   };
   return (
@@ -116,7 +125,7 @@ function NumberInput({ control, value, disabled, onChange }: NumberInputProps) {
       <input
         type="text"
         inputMode="decimal"
-        aria-label={`${control.label} value`}
+        aria-label={t.picture.valueOf(pictureText.control(control.key).label)}
         aria-describedby={control.unit ? unitId : undefined}
         value={draft}
         disabled={disabled}

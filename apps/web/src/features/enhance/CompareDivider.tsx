@@ -1,5 +1,6 @@
 import { ChevronsLeftRight } from "lucide-react";
 import { useEffect, useState, type PointerEvent, type RefObject } from "react";
+import { useLocale } from "../../i18n/locale.ts";
 import { pictureRect, type PictureRect } from "./pictureRect.ts";
 
 interface Props {
@@ -15,6 +16,7 @@ const clamp = (value: number) => Math.min(1, Math.max(0, value));
 
 /** The movable line between the original on the left and the enhanced picture on the right. */
 export function CompareDivider({ surface, aspect, split, onChange }: Props) {
+  const { t } = useLocale();
   const [rect, setRect] = useState<PictureRect | null>(null);
 
   useEffect(() => {
@@ -41,7 +43,7 @@ export function CompareDivider({ surface, aspect, split, onChange }: Props) {
       <div
         role="slider"
         tabIndex={0}
-        aria-label="Split position"
+        aria-label={t.picture.splitPosition}
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={Math.round(split * 100)}
@@ -59,8 +61,8 @@ export function CompareDivider({ surface, aspect, split, onChange }: Props) {
         <span className="absolute top-1/2 left-1/2 grid size-9 -translate-1/2 place-items-center rounded-full border border-border bg-surface">
           <ChevronsLeftRight aria-hidden className="size-4" />
         </span>
-        <span aria-hidden className="absolute top-1/2 right-8 mt-7 rounded-md bg-bg/85 px-2 py-1 text-xs">Original</span>
-        <span aria-hidden className="absolute top-1/2 left-8 mt-7 rounded-md bg-bg/85 px-2 py-1 text-xs">Enhanced</span>
+        <span aria-hidden className="absolute top-1/2 right-8 mt-7 rounded-md bg-bg/85 px-2 py-1 text-xs">{t.picture.original}</span>
+        <span aria-hidden className="absolute top-1/2 left-8 mt-7 rounded-md bg-bg/85 px-2 py-1 text-xs">{t.picture.enhanced}</span>
       </div>
     </div>
   );

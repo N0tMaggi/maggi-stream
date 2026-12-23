@@ -1,9 +1,20 @@
 import type { EnhanceSettings, EnhanceTarget } from "./enhance.ts";
 import type { PlaybackSource } from "./media.ts";
 
+/** Why a video cannot be played. The UI has a text for every code. */
+export type PlaybackProblem =
+  | "connection-lost" | "not-decodable" | "unsupported-file" | "unsupported-stream" | "invalid-stream" | "not-allowed"
+  | "stream-gone" | "player-missing" | "player-stopped" | "not-loaded" | "unknown-format" | "nothing-to-play"
+  | "no-audio-output" | "no-video-output" | "unknown";
+
+/** Why the custom pipeline cannot run. The UI has a text for every code. */
+export type PipelineProblem =
+  | "needs-https" | "no-webgpu" | "no-video-textures" | "no-frame-callback" | "no-graphics-card" | "software-rendering"
+  | "foreign-video" | "hdr-video" | "video-too-large" | "graphics-failed";
+
 export interface PlayerState {
   status: "idle" | "loading" | "playing" | "paused" | "buffering" | "ended" | "error";
-  error: string | null;
+  error: PlaybackProblem | null;
   positionSeconds: number;
   durationSeconds: number;
   bufferedSeconds: number;
@@ -18,12 +29,26 @@ export interface PlayerCapabilities {
   target: EnhanceTarget;
   /** False when the custom pipeline cannot run (for example no WebGPU). */
   customPipeline: boolean;
-  customPipelineReason: string | null;
+  customPipelineReason: PipelineProblem | null;
   rtxSuperResolution: boolean;
   rtxHdr: boolean;
   /** Before/after split view. */
   compare: boolean;
 }
+
+/** What draws the picture at the moment. */
+export type RendererInfo =
+  | { kind: "browser"; problem: PipelineProblem | null }
+  | {
+    kind: "webgpu";
+    upscaler: EnhanceSettings["upscaler"];
+    /** Size the picture is calculated in. */
+    size: { width: number; height: number } | null;
+    /** Below 1 when the graphics card cannot keep up. */
+    scale: number;
+  }
+  /** `decoder` is `null` when the processor decodes. */
+  | { kind: "mpv"; output: string; decoder: string | null };
 
 export interface PlayerStats {
   sourceWidth: number;
@@ -36,7 +61,7 @@ export interface PlayerStats {
   frameTimeMs: number | null;
   /** Audio/video offset in milliseconds, if known. */
   avSyncMs: number | null;
-  renderer: string;
+  renderer: RendererInfo;
 }
 
 /**

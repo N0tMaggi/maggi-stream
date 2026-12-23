@@ -1,8 +1,10 @@
-import type { MediaItemDetails } from "@maggi-stream/core";
+import { ApiError, type MediaItemDetails } from "@maggi-stream/core";
 import { clsx } from "clsx";
 import { ArrowLeft, LoaderCircle } from "lucide-react";
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { useLocation, useNavigate } from "react-router";
+import { useLocale } from "../../i18n/locale.ts";
+import { errorMessage } from "../../lib/errors.ts";
 import { episodeCode } from "../../lib/format.ts";
 import { Button, IconButton } from "../../ui/Button.tsx";
 import { useToast } from "../../ui/Toast.tsx";
@@ -39,6 +41,7 @@ export function PlayerView({ item, player: { controller, capabilities }, surface
   const navigate = useNavigate();
   const { key: historyKey } = useLocation();
   const toast = useToast();
+  const { t, format, pictureText } = useLocale();
   const { backend } = controller;
 
   const status = usePlayback(controller, ({ player }) => player.status);
@@ -65,8 +68,8 @@ export function PlayerView({ item, player: { controller, capabilities }, surface
   useEffect(() => backend.setEnhance(settings), [backend, settings]);
   useEffect(() => backend.setCompare(comparing ? split : null), [backend, comparing, split]);
   useEffect(() => {
-    if (fallback) toast("The original could not be played. The server converts it now.");
-  }, [fallback, toast]);
+    if (fallback) toast(t.player.convertsNow);
+  }, [fallback, toast, t]);
 
   // Without earlier pages in this tab, "back" would leave the app.
   const leave = () => void (historyKey === "default" ? navigate(itemPath(item), { replace: true }) : navigate(-1));
@@ -74,9 +77,9 @@ export function PlayerView({ item, player: { controller, capabilities }, surface
     if (next) void navigate(playPath(next.id), { replace: true });
   };
   const copy = () => {
-    copySettings(picture.preset?.name ?? "Custom", settings).then(
-      () => toast("Settings copied"),
-      () => toast("The browser did not allow copying. Export a preset instead."),
+    copySettings(picture.preset ? pictureText.preset(picture.preset).name : t.presets.custom, settings).then(
+      () => toast(t.picture.copied),
+      () => toast(t.picture.copyRefused),
     );
   };
   const reset = () => {
@@ -84,7 +87,7 @@ export function PlayerView({ item, player: { controller, capabilities }, surface
   };
   const toggleCompare = () => {
     const problem = compareReason(settings, capabilities);
-    if (problem) toast(problem);
+    if (problem) toast(t.picture.reasons[problem]);
     else setCompareWanted(!compareWanted);
   };
   const toggleSubtitles = () => {
@@ -92,12 +95,12 @@ export function PlayerView({ item, player: { controller, capabilities }, surface
     const [first] = source.version.subtitles;
     if (source.subtitleIndex !== null) void controller.change({ subtitleIndex: null });
     else if (first) void controller.change({ subtitleIndex: first.index });
-    else toast("This title has no subtitles");
+    else toast(t.player.noSubtitles);
   };
   const changeRate = (direction: 1 | -1) => {
     const rate = neighbourRate(backend.getState().rate, direction);
     backend.setRate(rate);
-    toast(`Speed ${rate}×`);
+    toast(t.player.speedChanged(`${format.number(rate)}×`));
   };
   const adjustVolume = (change: number) => {
     const { volume, muted } = backend.getState();
@@ -167,7 +170,7 @@ export function PlayerView({ item, player: { controller, capabilities }, surface
       )}
       {statsShown && <StatsOverlay controller={controller} picture={picture.label} />}
       {busy && (
-        <div role="status" aria-label="Loading video" className="pointer-events-none absolute inset-0 grid place-items-center">
+        <div role="status" aria-label={t.player.loadingVideo} className="pointer-events-none absolute inset-0 grid place-items-center">
           <LoaderCircle aria-hidden className="size-10 animate-spin" />
         </div>
       )}
@@ -175,9 +178,9 @@ export function PlayerView({ item, player: { controller, capabilities }, surface
       {ended && <EndScreen next={next} onNext={playNext} onReplay={() => controller.togglePlay()} onLeave={leave} />}
 
       <header className={clsx(barClass, "top-0 flex h-14 items-center gap-2 bg-bg/85 px-3 sm:px-5")}>
-        <IconButton label="Back" onClick={leave}><ArrowLeft /></IconButton>
+        <IconButton label={t.player.back} onClick={leave}><ArrowLeft /></IconButton>
         <h1 className="min-w-0 truncate text-sm font-medium">
-          {item.kind === "episode" ? `${item.seriesTitle ?? ""} ${episodeCode(item)} ${item.title}` : item.title}
+          {item.kind === "episode" ? `${item.seriesTitle ?? ""} ${episodeCode(item, t)} ${item.title}` : item.title}
         </h1>
         <WindowControlsSpace className={clsx("-mr-3 ml-auto sm:-mr-5", panelOpen && "sm:hidden")} />
       </header>
@@ -191,7 +194,7 @@ export function PlayerView({ item, player: { controller, capabilities }, surface
           onPicture={() => setPanelOpen(!panelOpen)}
           onPictureInPicture={
             pictureInPictureAvailable(surface.current)
-              ? () => void togglePictureInPicture(surface.current).catch(() => toast("Picture in picture is not possible right now"))
+              ? () => void togglePictureInPicture(surface.current).catch(() => toast(t.player.pictureInPictureFailed))
               : null
           }
           onMenuOpenChange={setMenuOpen}
@@ -213,19 +216,20 @@ export function PlayerView({ item, player: { controller, capabilities }, surface
 }
 
 function Failure({ controller, onLeave }: { controller: ReadyPlayer["controller"]; onLeave(): void }) {
+  const { t } = useLocale();
   const error = usePlayback(controller, (snapshot) => snapshot.error);
   const converted = usePlayback(controller, (snapshot) => snapshot.fallback);
   return (
     <div role="alert" className="absolute inset-0 z-10 grid place-items-center bg-bg p-6 text-center">
       <div className="grid max-w-md justify-items-center gap-3">
-        <h2 className="text-lg font-semibold tracking-tight">This title could not be played</h2>
-        <p className="text-sm text-muted">{error}</p>
+        <h2 className="text-lg font-semibold tracking-tight">{t.player.failed}</h2>
+        <p className="text-sm text-muted">{error instanceof ApiError ? errorMessage(error, t) : t.player.problems[error ?? "unknown"]}</p>
         {converted && (
-          <p className="text-sm text-muted">Playing the original and a converted copy both failed. Try another version or check the Jellyfin log.</p>
+          <p className="text-sm text-muted">{t.player.bothFailed}</p>
         )}
         <div className="mt-2 flex gap-2">
-          <Button variant="primary" onClick={() => void controller.retry()}>Try again</Button>
-          <Button onClick={onLeave}>Close player</Button>
+          <Button variant="primary" onClick={() => void controller.retry()}>{t.common.tryAgain}</Button>
+          <Button onClick={onLeave}>{t.player.closePlayer}</Button>
         </div>
       </div>
     </div>

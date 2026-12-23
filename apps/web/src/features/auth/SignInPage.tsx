@@ -1,6 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 import { Navigate, useSearchParams } from "react-router";
+import { LanguageSelect } from "../../i18n/LanguageSelect.tsx";
+import { useLocale } from "../../i18n/locale.ts";
 import { signInErrorMessage } from "../../lib/errors.ts";
 import { usePlatform } from "../../platform/platform.ts";
 import { Button } from "../../ui/Button.tsx";
@@ -9,6 +11,7 @@ import { ServerAddressField } from "./ServerAddressField.tsx";
 import { safeReturnPath, sessionKey, sessionQuery, useConfig } from "./session.ts";
 
 export function SignInPage() {
+  const { t } = useLocale();
   const { api, serverAddress } = usePlatform();
   const queryClient = useQueryClient();
   const [params] = useSearchParams();
@@ -36,14 +39,14 @@ export function SignInPage() {
   const serverName = config.data?.serverName;
   return (
     <main className="grid min-h-dvh place-items-center p-6">
-      <title>Sign in - maggi-stream</title>
+      <title>{`${t.signIn.title} - maggi-stream`}</title>
       <div className="w-full max-w-sm">
         <img src="/brand/maggi-logo-outline.webp" alt="" width={96} height={96} className="mx-auto size-24" />
         <h1 className="mt-5 text-center text-2xl font-semibold tracking-tight">
           {config.data?.productName ?? "maggi-stream"}
         </h1>
         <p className="mt-1.5 text-center text-sm text-muted">
-          {serverName ? `Sign in with your ${serverName} account` : "Sign in with your Jellyfin account"}
+          {serverName ? t.signIn.introFor(serverName) : t.signIn.intro}
         </p>
         <div className="mt-8 rounded-xl border border-line bg-surface p-6">
           {serverAddress && (
@@ -56,18 +59,19 @@ export function SignInPage() {
             />
           )}
           <form onSubmit={submit} className="grid gap-4">
-            <TextField label="Username" name="username" autoComplete="username" autoCapitalize="none" required autoFocus />
-            <TextField label="Password" name="password" type="password" autoComplete="current-password" />
+            <TextField label={t.signIn.username} name="username" autoComplete="username" autoCapitalize="none" required autoFocus />
+            <TextField label={t.signIn.password} name="password" type="password" autoComplete="current-password" />
             {signIn.isError && (
               <p role="alert" className="text-sm text-danger-text">
-                {signInErrorMessage(signIn.error)}
+                {signInErrorMessage(signIn.error, t)}
               </p>
             )}
             <Button type="submit" variant="primary" disabled={signIn.isPending || !connected} className="mt-1 h-10">
-              {signIn.isPending ? "Signing in" : "Sign in"}
+              {signIn.isPending ? t.signIn.submitting : t.signIn.submit}
             </Button>
           </form>
         </div>
+        <LanguageSelect className="mx-auto mt-6 flex! w-fit" />
       </div>
     </main>
   );

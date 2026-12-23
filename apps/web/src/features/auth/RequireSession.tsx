@@ -1,19 +1,21 @@
 import { useQuery } from "@tanstack/react-query";
 import { Navigate, Outlet, useLocation } from "react-router";
+import { useLocale } from "../../i18n/locale.ts";
 import { errorMessage } from "../../lib/errors.ts";
 import { useApi } from "../../platform/platform.ts";
 import { ErrorState } from "../../ui/States.tsx";
 import { sessionQuery } from "./session.ts";
 
 export function RequireSession() {
+  const { t } = useLocale();
   const session = useQuery(sessionQuery(useApi()));
   const location = useLocation();
 
-  if (session.isPending) return <div role="status" aria-label="Loading" className="min-h-dvh" />;
+  if (session.isPending) return <div role="status" aria-label={t.common.loading} className="min-h-dvh" />;
   if (session.isError) {
     return (
       <div className="grid min-h-dvh place-items-center p-6">
-        <ErrorState title="Could not check your session" message={errorMessage(session.error)} onRetry={session.refetch} />
+        <ErrorState title={t.signIn.sessionCheckFailed} message={errorMessage(session.error, t)} onRetry={session.refetch} />
       </div>
     );
   }

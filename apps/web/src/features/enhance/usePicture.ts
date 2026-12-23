@@ -2,6 +2,7 @@ import {
   sanitizeEnhance, type EnhanceKey, type EnhancePreset, type EnhanceSettings, type PlayerCapabilities,
 } from "@maggi-stream/core";
 import { useMemo } from "react";
+import { useLocale } from "../../i18n/locale.ts";
 import { useSettings } from "../settings/store.ts";
 import type { EnhanceValue } from "./controls.ts";
 import {
@@ -27,17 +28,20 @@ export interface PictureControls {
 
 /** Reads and changes the remembered picture of one title. */
 export function usePicture({ itemId, seriesId }: PictureTarget, capabilities: PlayerCapabilities): PictureControls {
+  const { t, pictureText } = useLocale();
   const target = useMemo(() => ({ itemId, seriesId }), [itemId, seriesId]);
   const picture = useSettings((settings) => resolvePicture(settings, target));
   const scope = useSettings((settings) => resolveScope(settings, target));
   const preset = findPreset(useOwnPresets(), picture.presetId);
   const changed = preset !== undefined && !samePicture(preset.settings, picture.settings);
 
+  const name = preset && pictureText.preset(preset).name;
+
   return {
     settings: picture.settings,
     preset,
     changed,
-    label: preset ? (changed ? `${preset.name}, changed` : preset.name) : "Custom",
+    label: name ? (changed ? t.presets.changedName(name) : name) : t.presets.custom,
     scope,
     hasSeries: seriesId !== null,
     capabilities,

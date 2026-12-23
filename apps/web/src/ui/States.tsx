@@ -1,5 +1,6 @@
 import { clsx } from "clsx";
 import type { ReactNode } from "react";
+import { useLocale } from "../i18n/locale.ts";
 import { Button } from "./Button.tsx";
 
 export function Skeleton({ className }: { className?: string }) {
@@ -17,9 +18,10 @@ export function EmptyState({ title, message, action }: { title: string; message:
 }
 
 export function ErrorState({ title, message, onRetry }: { title: string; message: string; onRetry?: () => unknown }) {
+  const { t } = useLocale();
   return (
     <div role="alert">
-      <EmptyState title={title} message={message} action={onRetry && <Button onClick={() => onRetry()}>Try again</Button>} />
+      <EmptyState title={title} message={message} action={onRetry && <Button onClick={() => onRetry()}>{t.common.tryAgain}</Button>} />
     </div>
   );
 }

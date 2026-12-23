@@ -77,6 +77,7 @@ export interface VideoTrack {
 export interface AudioTrack {
   /** Jellyfin stream index. */
   index: number;
+  /** Empty when neither the server nor the file has a name for the track. */
   label: string;
   language: string | null;
   codec: string;
@@ -88,6 +89,7 @@ export interface AudioTrack {
 
 export interface SubtitleTrack {
   index: number;
+  /** Empty when neither the server nor the file has a name for the track. */
   label: string;
   language: string | null;
   codec: string;

@@ -1,12 +1,14 @@
 import { Search } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router";
+import { useLocale } from "../../i18n/locale.ts";
 import { fieldClass } from "../../ui/TextField.tsx";
 
 const DELAY_MS = 300;
 
 /** Searches while typing. The search page reads the term from the URL. */
 export function SearchBox() {
+  const { t } = useLocale();
   const navigate = useNavigate();
   const onSearchPage = useLocation().pathname === "/search";
   const [params] = useSearchParams();
@@ -43,8 +45,8 @@ export function SearchBox() {
       <Search aria-hidden className="absolute top-2.5 left-3 size-4 text-muted" />
       <input
         type="search"
-        aria-label="Search titles"
-        placeholder="Search titles"
+        aria-label={t.shell.searchTitles}
+        placeholder={t.shell.searchTitles}
         value={value}
         onChange={(event) => {
           const text = event.target.value;

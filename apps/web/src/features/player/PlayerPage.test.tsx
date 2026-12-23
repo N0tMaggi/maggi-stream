@@ -67,7 +67,7 @@ it("explains why the custom engine cannot run", async () => {
   settingsStore.update(({ picture }) => ({ picture: { ...picture, settings: { ...picture.settings, engine: "custom" } } }));
   await openPlayer({
     capabilities: {
-      target: "webgpu", customPipeline: false, customPipelineReason: "This browser has no WebGPU.",
+      target: "webgpu", customPipeline: false, customPipelineReason: "no-webgpu",
       rtxSuperResolution: false, rtxHdr: false, compare: false,
     },
   });
@@ -79,7 +79,7 @@ it("explains why the custom engine cannot run", async () => {
 it("shows a useful error after both attempts failed", async () => {
   renderApp("/play/movie-1", { failures: 2 });
   expect(await screen.findByText("This title could not be played", undefined, { timeout: 5000 })).toBeTruthy();
-  expect(screen.getByText("This format cannot be decoded.")).toBeTruthy();
+  expect(screen.getByText("The video could not be decoded.")).toBeTruthy();
 });
 
 it("removes the player when leaving", async () => {

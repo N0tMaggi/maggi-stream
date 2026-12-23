@@ -1,6 +1,7 @@
 import { clsx } from "clsx";
 import { Copy, Minus, Square, X } from "lucide-react";
 import { useEffect, useSyncExternalStore, type ComponentProps } from "react";
+import { useLocale } from "../../i18n/locale.ts";
 import { usePlatform, type WindowControls as Controls } from "../../platform/platform.ts";
 import { useFullscreen } from "../player/fullscreen.ts";
 import { isTitleBarArea } from "./titleBar.ts";
@@ -27,6 +28,7 @@ export function WindowControlsSpace({ className }: { className?: string }) {
 }
 
 function Buttons({ controls }: { controls: Controls }) {
+  const { t } = useLocale();
   const maximized = useSyncExternalStore(controls.subscribe, controls.isMaximized);
 
   useEffect(() => {
@@ -42,12 +44,12 @@ function Buttons({ controls }: { controls: Controls }) {
   }, [controls]);
 
   return (
-    <div role="group" aria-label="Window" className={clsx("window-controls pointer-events-auto fixed top-0 right-0 z-[45] flex h-14 transition-opacity", WIDTH)}>
-      <WindowButton aria-label="Minimize" onClick={controls.minimize}><Minus /></WindowButton>
-      <WindowButton aria-label={maximized ? "Restore" : "Maximize"} onClick={controls.toggleMaximize}>
+    <div role="group" aria-label={t.window.group} className={clsx("window-controls pointer-events-auto fixed top-0 right-0 z-[45] flex h-14 transition-opacity", WIDTH)}>
+      <WindowButton aria-label={t.window.minimize} onClick={controls.minimize}><Minus /></WindowButton>
+      <WindowButton aria-label={maximized ? t.window.restore : t.window.maximize} onClick={controls.toggleMaximize}>
         {maximized ? <Copy className="size-3.5 -scale-x-100" /> : <Square className="size-3.5" />}
       </WindowButton>
-      <WindowButton aria-label="Close" onClick={controls.close} className="hover:bg-danger hover:text-text"><X /></WindowButton>
+      <WindowButton aria-label={t.common.close} onClick={controls.close} className="hover:bg-danger hover:text-text"><X /></WindowButton>
     </div>
   );
 }

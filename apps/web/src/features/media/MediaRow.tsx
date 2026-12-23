@@ -1,6 +1,7 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Children, useId, useRef, type ReactNode } from "react";
 import { Link } from "react-router";
+import { useLocale } from "../../i18n/locale.ts";
 import { IconButton } from "../../ui/Button.tsx";
 import { Skeleton } from "../../ui/States.tsx";
 
@@ -17,6 +18,7 @@ interface Props {
 }
 
 export function MediaRow({ title, to, shape, loading = false, children }: Props) {
+  const { t } = useLocale();
   const headingId = useId();
   const list = useRef<HTMLUListElement>(null);
   const scroll = (direction: 1 | -1) =>
@@ -29,8 +31,8 @@ export function MediaRow({ title, to, shape, loading = false, children }: Props)
           {to ? <Link to={to} className="rounded hover:underline">{title}</Link> : title}
         </h2>
         <div className="flex max-sm:hidden">
-          <IconButton label={`Scroll ${title} back`} onClick={() => scroll(-1)}><ChevronLeft /></IconButton>
-          <IconButton label={`Scroll ${title} forward`} onClick={() => scroll(1)}><ChevronRight /></IconButton>
+          <IconButton label={t.media.scrollBack(title)} onClick={() => scroll(-1)}><ChevronLeft /></IconButton>
+          <IconButton label={t.media.scrollForward(title)} onClick={() => scroll(1)}><ChevronRight /></IconButton>
         </div>
       </div>
       <ul ref={list} className="-m-1 flex gap-4 overflow-x-auto scroll-smooth p-1 [scrollbar-width:none]">

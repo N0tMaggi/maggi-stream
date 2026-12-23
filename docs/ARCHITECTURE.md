@@ -37,15 +37,30 @@ and never stores enhanced files.
 | `GET /healthz` | Liveness |
 
 Errors are JSON: `{ "error": { "code": ApiError["code"], "message": string } }`.
+The UI shows its own text for the code, `message` is for logs.
 
 ## Picture settings
 
 `ENHANCE_CONTROLS` in `packages/core/src/enhance.ts` describes every setting once.
 UI, validation, WebGPU and mpv follow that table. Adding a setting starts there.
+`pictureTexts(language)` in `enhance-text.ts` returns every name and explanation.
+`node tools/picture-docs.ts` writes `PICTURE_SETTINGS.md` and `PICTURE_SETTINGS.de.md` from it.
 
 On the web, RTX Video is applied by the browser and the driver to a plain
 `<video>` element. A site can neither enable nor detect it, and it cannot be
 combined with the custom pipeline. On the desktop, mpv can run both in sequence.
+
+## Languages
+
+The UI speaks English and German. `apps/web/src/i18n/en.ts` decides which texts exist,
+`de.ts` has to match it, so a missing or extra text is a type error.
+To add a text, put it into both files and read it with `const { t } = useLocale()`.
+Texts with values are functions, never joined parts of a sentence.
+`format` from the same hook writes numbers, sizes, durations and language names.
+`hardcoded.test.ts` fails when a component contains visible text of its own.
+
+Servers, players and Rust know no languages. They report stable codes such as
+`PlaybackProblem`, `PipelineProblem` or `address-no-answer`, and the UI has a text for each.
 
 ## Two desktop editions
 

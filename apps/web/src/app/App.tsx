@@ -1,9 +1,10 @@
 import { QueryClientProvider } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { DataRouter } from "react-router";
 import { RouterProvider } from "react-router/dom";
 import { sessionKey } from "../features/auth/session.ts";
 import { WindowControls } from "../features/window/WindowControls.tsx";
+import { followLanguage } from "../i18n/locale.ts";
 import { PlatformContext, type Platform } from "../platform/platform.ts";
 import { ToastProvider } from "../ui/Toast.tsx";
 import { createQueryClient } from "./queryClient.ts";
@@ -23,6 +24,8 @@ export function App({ platform, router }: { platform: Platform; router: DataRout
     };
     return { queryClient, watched };
   });
+
+  useEffect(followLanguage, []);
 
   return (
     <PlatformContext value={watched}>

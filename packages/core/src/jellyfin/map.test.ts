@@ -50,7 +50,7 @@ it("splits media streams into tracks", () => {
   expect(people).toEqual([{ id: "1", name: "Ilva Marsk", role: null, imageTag: null }]);
   expect(versions[0]).toMatchObject({
     video: { codec: "hevc", range: "HDR", frameRate: 24 },
-    audio: [{ index: 1, label: "English 5.1", channels: 6 }], subtitles: [{ index: 2, label: "ger", isText: false }],
+    audio: [{ index: 1, label: "English 5.1", channels: 6 }], subtitles: [{ index: 2, label: "", language: "ger", isText: false }],
   });
 });
 

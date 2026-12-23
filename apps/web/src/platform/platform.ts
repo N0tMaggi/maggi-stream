@@ -6,10 +6,28 @@ export interface AppConfig {
   serverName: string;
 }
 
+export type AddressProblem =
+  | "empty" | "scheme" | "credentials" | "invalid" | "exposed" | "redirected" | "no-answer" | "no-answer-https"
+  | "not-jellyfin" | "not-saved" | "unknown";
+
+/** Why an address was not accepted. The UI has a text for every problem. */
+export class AddressError extends Error {
+  readonly problem: AddressProblem;
+  /** The address the problem is about: the one that was tried, or the target of a redirect. */
+  readonly address: string;
+
+  constructor(problem: AddressProblem, address: string) {
+    super(problem);
+    this.name = "AddressError";
+    this.problem = problem;
+    this.address = address;
+  }
+}
+
 /** Only for platforms where the person picks the Jellyfin server. */
 export interface ServerAddress {
   get(): string | null;
-  /** Checks and stores the address. Rejects with a readable message. */
+  /** Checks and stores the address. Rejects with an `AddressError`. */
   set(address: string): Promise<void>;
 }
 

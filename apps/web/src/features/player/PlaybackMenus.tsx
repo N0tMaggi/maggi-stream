@@ -2,9 +2,11 @@ import type { MediaVersion, PlaybackSource } from "@maggi-stream/core";
 import { Captions, Check, Settings } from "lucide-react";
 import { DropdownMenu } from "radix-ui";
 import type { ReactNode } from "react";
+import { useLocale } from "../../i18n/locale.ts";
+import { trackLabel } from "../../i18n/tracks.ts";
 import { IconButton } from "../../ui/Button.tsx";
 import { menuContentClass, menuIndicatorClass, menuItemClass, menuLabelClass } from "../../ui/menuStyles.ts";
-import { QUALITY_OPTIONS, qualityBitrate, qualityValue } from "../settings/quality.ts";
+import { qualityBitrate, qualityOptions, qualityValue } from "../settings/quality.ts";
 import { settingsStore } from "../settings/store.ts";
 import type { PlaybackController } from "./controller.ts";
 import { RATES } from "./rates.ts";
@@ -61,25 +63,28 @@ interface Props {
 }
 
 export function TracksMenu({ controller, source, onOpenChange }: Props) {
+  const locale = useLocale();
+  const { t } = locale;
   const { audio, subtitles } = source.version;
   return (
-    <PlayerMenu label="Audio and subtitles" icon={<Captions />} onOpenChange={onOpenChange}>
+    <PlayerMenu label={t.player.audioAndSubtitles} icon={<Captions />} onOpenChange={onOpenChange}>
       <Choice
-        label="Subtitles"
+        label={t.player.subtitles}
         value={source.subtitleIndex === null ? NO_SUBTITLES : String(source.subtitleIndex)}
         options={[
-          { value: NO_SUBTITLES, label: "Off" },
-          ...subtitles.map(({ index, label, isText }) => ({
-            value: String(index), label: isText ? label : `${label} (server converts video)`,
+          { value: NO_SUBTITLES, label: t.common.off },
+          ...subtitles.map((track) => ({
+            value: String(track.index),
+            label: track.isText ? trackLabel(track, locale) : t.player.convertedTrack(trackLabel(track, locale)),
           })),
         ]}
         onChange={(value) => void controller.change({ subtitleIndex: value === NO_SUBTITLES ? null : Number(value) })}
       />
       {audio.length > 0 && (
         <Choice
-          label="Audio"
+          label={t.player.audio}
           value={String(source.audioIndex ?? "")}
-          options={audio.map(({ index, label }) => ({ value: String(index), label }))}
+          options={audio.map((track) => ({ value: String(track.index), label: trackLabel(track, locale) }))}
           onChange={(value) => void controller.change({ audioIndex: Number(value) })}
         />
       )}
@@ -88,6 +93,8 @@ export function TracksMenu({ controller, source, onOpenChange }: Props) {
 }
 
 export function PlaybackMenu({ controller, source, versions, onOpenChange }: Props & { versions: readonly MediaVersion[] }) {
+  const locale = useLocale();
+  const { t, format } = locale;
   const rate = usePlayback(controller, ({ player }) => player.rate);
 
   const changeVersion = (id: string) => {
@@ -99,25 +106,25 @@ export function PlaybackMenu({ controller, source, versions, onOpenChange }: Pro
   };
 
   return (
-    <PlayerMenu label="Quality and speed" icon={<Settings />} onOpenChange={onOpenChange}>
+    <PlayerMenu label={t.player.qualityAndSpeed} icon={<Settings />} onOpenChange={onOpenChange}>
       {versions.length > 1 && (
         <Choice
-          label="Version"
+          label={t.player.version}
           value={source.versionId}
           options={versions.map(({ id, name }) => ({ value: id, label: name }))}
           onChange={changeVersion}
         />
       )}
       <Choice
-        label="Quality"
+        label={t.player.quality}
         value={qualityValue(controller.maxBitrate)}
-        options={QUALITY_OPTIONS}
+        options={qualityOptions(locale)}
         onChange={(value) => void controller.change({ maxBitrate: qualityBitrate(value) ?? undefined })}
       />
       <Choice
-        label="Speed"
+        label={t.player.speed}
         value={String(rate)}
-        options={RATES.map((value) => ({ value: String(value), label: value === 1 ? "Normal" : `${value}×` }))}
+        options={RATES.map((value) => ({ value: String(value), label: value === 1 ? t.player.normalSpeed : `${format.number(value)}×` }))}
         onChange={(value) => controller.backend.setRate(Number(value))}
       />
     </PlayerMenu>

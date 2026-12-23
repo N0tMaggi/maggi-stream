@@ -1,4 +1,4 @@
-import type { PlaybackSource } from "@maggi-stream/core";
+import type { PlaybackProblem, PlaybackSource } from "@maggi-stream/core";
 
 /** What an attached source may tell its session. */
 export interface AttachContext {
@@ -10,5 +10,5 @@ export interface AttachContext {
   resumeAt: () => number;
   /** The element was reloaded and needs `play()` again. */
   onReattached: () => void;
-  onFatal: (message: string) => void;
+  onFatal: (problem: PlaybackProblem) => void;
 }

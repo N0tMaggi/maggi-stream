@@ -3,11 +3,16 @@ use serde::Serialize;
 
 pub type Result<T> = std::result::Result<T, CommandError>;
 
-/// Reaches the page as `{ code, message }` with the codes of `ApiError`.
+/// Reaches the page as `{ code, message, detail }`, with the codes of `ApiError`
+/// or, from `connect_server`, one that starts with `address-`. The page has the
+/// texts for the codes; `message` is only for logs.
 #[derive(Debug, Clone, Serialize)]
 pub struct CommandError {
     pub code: &'static str,
     pub message: String,
+    /// The server address an `address-` code is about.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub detail: Option<String>,
 }
 
 impl CommandError {
@@ -15,7 +20,13 @@ impl CommandError {
         Self {
             code,
             message: message.into(),
+            detail: None,
         }
+    }
+
+    pub fn with_detail(mut self, detail: impl Into<String>) -> Self {
+        self.detail = Some(detail.into());
+        self
     }
 }
 
@@ -33,7 +44,13 @@ impl From<maggi_mpv::Error> for CommandError {
 
 impl From<AddressError> for CommandError {
     fn from(error: AddressError) -> Self {
-        Self::new("unknown", error.to_string())
+        let code = match error {
+            AddressError::Empty => "address-empty",
+            AddressError::Scheme => "address-scheme",
+            AddressError::Credentials => "address-credentials",
+            AddressError::Invalid => "address-invalid",
+        };
+        Self::new(code, error.to_string())
     }
 }
 

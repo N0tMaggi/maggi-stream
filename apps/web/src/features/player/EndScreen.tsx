@@ -1,6 +1,7 @@
 import type { MediaItem } from "@maggi-stream/core";
 import { Play, RotateCcw } from "lucide-react";
 import { useEffect, useState } from "react";
+import { useLocale } from "../../i18n/locale.ts";
 import { episodeCode } from "../../lib/format.ts";
 import { Button } from "../../ui/Button.tsx";
 import { MediaImage } from "../media/MediaImage.tsx";
@@ -16,6 +17,7 @@ interface Props {
 }
 
 export function EndScreen({ next, onNext, onReplay, onLeave }: Props) {
+  const { t } = useLocale();
   const autoplay = useSettings((settings) => settings.playback.autoplayNext);
   const [cancelled, setCancelled] = useState(false);
   const counting = next !== null && autoplay && !cancelled;
@@ -28,7 +30,7 @@ export function EndScreen({ next, onNext, onReplay, onLeave }: Props) {
             <MediaImage item={next} kinds={["thumb", "backdrop"]} width={480} className="aspect-video w-full rounded-lg border border-border" />
             <div>
               <h2 className="text-lg font-semibold tracking-tight">{next.title}</h2>
-              <p className="text-sm text-muted">{`${next.seriesTitle ?? ""} ${episodeCode(next)}`}</p>
+              <p className="text-sm text-muted">{`${next.seriesTitle ?? ""} ${episodeCode(next, t)}`}</p>
             </div>
           </>
         )}
@@ -36,12 +38,12 @@ export function EndScreen({ next, onNext, onReplay, onLeave }: Props) {
           {next && (
             <Button variant="primary" onClick={onNext} autoFocus>
               <Play className="fill-current" />
-              <span>{counting ? <>Next episode in <Countdown onDone={onNext} /></> : "Next episode"}</span>
+              {counting ? <Countdown onDone={onNext} /> : t.player.nextEpisode}
             </Button>
           )}
-          {counting && <Button onClick={() => setCancelled(true)}>Cancel</Button>}
-          {!counting && <Button onClick={onReplay}><RotateCcw />Watch again</Button>}
-          {!counting && <Button onClick={onLeave}>Close player</Button>}
+          {counting && <Button onClick={() => setCancelled(true)}>{t.common.cancel}</Button>}
+          {!counting && <Button onClick={onReplay}><RotateCcw />{t.player.watchAgain}</Button>}
+          {!counting && <Button onClick={onLeave}>{t.player.closePlayer}</Button>}
         </div>
       </div>
     </div>
@@ -49,6 +51,7 @@ export function EndScreen({ next, onNext, onReplay, onLeave }: Props) {
 }
 
 function Countdown({ onDone }: { onDone(): void }) {
+  const { t } = useLocale();
   const [seconds, setSeconds] = useState(COUNTDOWN_SECONDS);
   useEffect(() => {
     if (seconds === 0) {
@@ -59,5 +62,5 @@ function Countdown({ onDone }: { onDone(): void }) {
     return () => clearTimeout(timer);
     // `onDone` changes with every render of the player and must not restart the second.
   }, [seconds]);
-  return <span className="tabular-nums">{seconds}</span>;
+  return <span className="tabular-nums">{t.player.nextEpisodeIn(seconds)}</span>;
 }

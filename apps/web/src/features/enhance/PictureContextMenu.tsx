@@ -2,6 +2,7 @@ import { BUILT_IN_PRESETS, type EnhanceControl, type EnhancePreset } from "@magg
 import { Check, ChevronRight } from "lucide-react";
 import { ContextMenu } from "radix-ui";
 import { useRef, type ReactNode } from "react";
+import { useLocale } from "../../i18n/locale.ts";
 import { menuContentClass, menuIndicatorClass, menuItemClass, menuLabelClass, menuSeparatorClass } from "../../ui/menuStyles.ts";
 import {
   compareReason, disabledReason, formatValue, rangeStops, sharedReason, visibleGroups, type EnhanceValue,
@@ -26,6 +27,7 @@ interface Props {
 export function PictureContextMenu({
   picture, comparing, onCompare, statsShown, onStats, onOpenPanel, onCopy, onReset, onOpenChange, children,
 }: Props) {
+  const { t, pictureText } = useLocale();
   const own = useOwnPresets();
   const { settings, capabilities } = picture;
   const compareProblem = compareReason(settings, capabilities);
@@ -43,7 +45,7 @@ export function PictureContextMenu({
         <ContextMenu.Content
           className={`menu-sheet ${menuContentClass}`}
           collisionPadding={8}
-          aria-label="Picture"
+          aria-label={t.picture.title}
           onPointerDownCapture={() => {
             pressed.current = true;
           }}
@@ -52,18 +54,18 @@ export function PictureContextMenu({
             if (event.isTrusted && !pressed.current) event.stopPropagation();
           }}
         >
-          <PresetRadios label="Preset" presets={BUILT_IN_PRESETS} picture={picture} />
+          <PresetRadios label={t.picture.preset} presets={BUILT_IN_PRESETS} picture={picture} />
           {own.length > 0 && (
-            <Submenu label="Own presets" value={picture.preset && !picture.preset.builtIn ? picture.preset.name : ""}>
-              <PresetRadios label="Own presets" presets={own} picture={picture} />
+            <Submenu label={t.picture.ownPresets} value={picture.preset && !picture.preset.builtIn ? picture.preset.name : ""}>
+              <PresetRadios label={t.picture.ownPresets} presets={own} picture={picture} />
             </Submenu>
           )}
           <ContextMenu.Separator className={menuSeparatorClass} />
           {visibleGroups(capabilities).map((group) => {
             const reason = sharedReason(group.controls, settings, capabilities);
             return (
-              <Submenu key={group.id} label={group.label}>
-                {reason && <ContextMenu.Label className={menuLabelClass}>{reason}</ContextMenu.Label>}
+              <Submenu key={group.id} label={pictureText.group(group.id).label}>
+                {reason && <ContextMenu.Label className={menuLabelClass}>{t.picture.reasons[reason]}</ContextMenu.Label>}
                 {group.controls.map((control) => (
                   <ControlSubmenu key={control.key} control={control} picture={picture} />
                 ))}
@@ -71,12 +73,12 @@ export function PictureContextMenu({
             );
           })}
           <ContextMenu.Separator className={menuSeparatorClass} />
-          <CheckItem label="Compare split view" checked={comparing} onChange={onCompare} problem={compareProblem} />
-          <CheckItem label="Statistics" checked={statsShown} onChange={onStats} problem={null} />
-          <ContextMenu.Item className={menuItemClass} onSelect={onOpenPanel}>All picture settings</ContextMenu.Item>
+          <CheckItem label={t.picture.compare} checked={comparing} onChange={onCompare} problem={compareProblem && t.picture.reasons[compareProblem]} />
+          <CheckItem label={t.picture.statistics} checked={statsShown} onChange={onStats} problem={null} />
+          <ContextMenu.Item className={menuItemClass} onSelect={onOpenPanel}>{t.picture.allSettings}</ContextMenu.Item>
           <ContextMenu.Separator className={menuSeparatorClass} />
-          <ContextMenu.Item className={menuItemClass} onSelect={onCopy}>Copy settings</ContextMenu.Item>
-          <ContextMenu.Item className={menuItemClass} onSelect={onReset}>Reset picture</ContextMenu.Item>
+          <ContextMenu.Item className={menuItemClass} onSelect={onCopy}>{t.picture.copySettings}</ContextMenu.Item>
+          <ContextMenu.Item className={menuItemClass} onSelect={onReset}>{t.picture.reset}</ContextMenu.Item>
         </ContextMenu.Content>
       </ContextMenu.Portal>
     </ContextMenu.Root>
@@ -111,6 +113,7 @@ function RadioItem({ value, disabled, children }: { value: string; disabled?: bo
 }
 
 function PresetRadios({ label, presets, picture }: { label: string; presets: readonly EnhancePreset[]; picture: PictureControls }) {
+  const { t, pictureText } = useLocale();
   return (
     <ContextMenu.RadioGroup
       value={picture.preset?.id ?? ""}
@@ -122,8 +125,8 @@ function PresetRadios({ label, presets, picture }: { label: string; presets: rea
       <ContextMenu.Label className={menuLabelClass}>{label}</ContextMenu.Label>
       {presets.map((preset) => (
         <RadioItem key={preset.id} value={preset.id}>
-          <span className="flex-1">{preset.name}</span>
-          {picture.changed && picture.preset?.id === preset.id && <span className="text-muted">Changed</span>}
+          <span className="flex-1">{pictureText.preset(preset).name}</span>
+          {picture.changed && picture.preset?.id === preset.id && <span className="text-muted">{t.presets.changed}</span>}
         </RadioItem>
       ))}
     </ContextMenu.RadioGroup>
@@ -142,13 +145,14 @@ function optionsFor(control: EnhanceControl, current: EnhanceValue): EnhanceValu
 }
 
 function ControlSubmenu({ control, picture }: { control: EnhanceControl; picture: PictureControls }) {
+  const locale = useLocale();
   const { settings, capabilities, setValue } = picture;
   const current = settings[control.key];
   const values = optionsFor(control, current);
   return (
     <Submenu
-      label={control.label}
-      value={formatValue(control, current)}
+      label={locale.pictureText.control(control.key).label}
+      value={formatValue(control, current, locale)}
       disabled={disabledReason(control.key, settings, capabilities) !== null}
     >
       <ContextMenu.RadioGroup
@@ -159,7 +163,7 @@ function ControlSubmenu({ control, picture }: { control: EnhanceControl; picture
         }}
       >
         {values.map((value) => (
-          <RadioItem key={String(value)} value={String(value)}>{formatValue(control, value)}</RadioItem>
+          <RadioItem key={String(value)} value={String(value)}>{formatValue(control, value, locale)}</RadioItem>
         ))}
       </ContextMenu.RadioGroup>
     </Submenu>

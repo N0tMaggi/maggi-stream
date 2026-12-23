@@ -1,7 +1,8 @@
 import {
   BUILT_IN_PRESETS, ENHANCE_CONTROLS, ENHANCE_GROUPS,
-  type EnhanceControl, type EnhanceKey, type EnhanceSettings, type PlayerCapabilities, type RangeControl,
+  type EnhanceControl, type EnhanceKey, type EnhanceSettings, type PipelineProblem, type PlayerCapabilities, type RangeControl,
 } from "@maggi-stream/core";
+import type { Locale } from "../../i18n/locale.ts";
 
 export type EnhanceValue = EnhanceSettings[EnhanceKey];
 
@@ -13,35 +14,37 @@ export function visibleGroups({ target }: PlayerCapabilities) {
   })).filter((group) => group.controls.length > 0);
 }
 
-const NEEDS_CUSTOM = "Works with the Custom engine.";
+/** Why something has no effect right now. The UI has a text for every reason. */
+export type DisabledReason =
+  | PipelineProblem | "needs-custom" | "no-custom" | "needs-sharpen" | "needs-grain" | "no-rtx" | "no-hdr" | "no-compare";
 
 /** Why the custom pipeline cannot run, or `null` if it can. */
-export function customEngineProblem(capabilities: PlayerCapabilities): string | null {
+export function customEngineProblem(capabilities: PlayerCapabilities): DisabledReason | null {
   if (capabilities.customPipeline) return null;
-  return capabilities.customPipelineReason ?? "The Custom engine cannot run on this device.";
+  return capabilities.customPipelineReason ?? "no-custom";
 }
 
 /** Why a control has no effect right now, or `null` if it has one. */
 export function disabledReason(
   key: EnhanceKey, settings: EnhanceSettings, capabilities: PlayerCapabilities,
-): string | null {
+): DisabledReason | null {
   switch (key) {
     case "engine":
       return customEngineProblem(capabilities);
     case "rtxSuperResolution":
-      return capabilities.rtxSuperResolution ? null : "RTX Super Resolution is not available on this device.";
+      return capabilities.rtxSuperResolution ? null : "no-rtx";
     case "rtxHdr":
-      return capabilities.rtxHdr ? null : "RTX HDR is not available on this device or display.";
+      return capabilities.rtxHdr ? null : "no-hdr";
   }
-  const problem = customEngineProblem(capabilities) ?? (settings.engine === "native" ? NEEDS_CUSTOM : null);
+  const problem = customEngineProblem(capabilities) ?? (settings.engine === "native" ? "needs-custom" : null);
   if (problem) return problem;
   switch (key) {
     case "sharpenRadius":
-      return settings.sharpen === 0 ? "Has an effect once Sharpen is above 0." : null;
+      return settings.sharpen === 0 ? "needs-sharpen" : null;
     case "grainSize":
     case "grainColor":
     case "grainShadows":
-      return settings.grain === 0 ? "Has an effect once Amount is above 0." : null;
+      return settings.grain === 0 ? "needs-grain" : null;
     default:
       return null;
   }
@@ -50,15 +53,15 @@ export function disabledReason(
 /** A reason that applies to a whole group, so that it has to be shown only once. */
 export function sharedReason(
   controls: readonly EnhanceControl[], settings: EnhanceSettings, capabilities: PlayerCapabilities,
-): string | null {
+): DisabledReason | null {
   const reasons = new Set(controls.map(({ key }) => disabledReason(key, settings, capabilities)));
   const [only] = reasons;
   return reasons.size === 1 && only ? only : null;
 }
 
-export function compareReason(settings: EnhanceSettings, capabilities: PlayerCapabilities): string | null {
-  if (settings.engine === "native") return customEngineProblem(capabilities) ?? NEEDS_CUSTOM;
-  return capabilities.compare ? null : "Compare is not available on this device.";
+export function compareReason(settings: EnhanceSettings, capabilities: PlayerCapabilities): DisabledReason | null {
+  if (settings.engine === "native") return customEngineProblem(capabilities) ?? "needs-custom";
+  return capabilities.compare ? null : "no-compare";
 }
 
 const decimals = (step: number) => String(step).split(".")[1]?.length ?? 0;
@@ -78,10 +81,11 @@ export function rangeStops(control: RangeControl, current: number): number[] {
   return [...new Set([...stops, current])].sort((a, b) => a - b);
 }
 
-export function formatValue(control: EnhanceControl, value: EnhanceValue): string {
-  if (control.type === "select") return control.options.find((option) => option.value === value)?.label ?? String(value);
-  if (control.type === "toggle") return value ? "On" : "Off";
-  return control.unit ? `${value} ${control.unit}` : String(value);
+export function formatValue(control: EnhanceControl, value: EnhanceValue, { t, format, pictureText }: Locale): string {
+  if (control.type === "select") return pictureText.option(control.key, String(value))?.label ?? String(value);
+  if (control.type === "toggle") return value ? t.common.on : t.common.off;
+  const number = format.number(Number(value));
+  return control.unit ? `${number} ${control.unit}` : number;
 }
 
 export const ORIGINAL_PRESET_ID = "original";

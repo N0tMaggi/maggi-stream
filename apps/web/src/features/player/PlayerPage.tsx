@@ -2,6 +2,7 @@ import type { MediaItemDetails } from "@maggi-stream/core";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, type CSSProperties, type ReactNode } from "react";
 import { useParams, useSearchParams } from "react-router";
+import { useLocale } from "../../i18n/locale.ts";
 import { errorMessage } from "../../lib/errors.ts";
 import { usePlatform } from "../../platform/platform.ts";
 import { ButtonLink } from "../../ui/Button.tsx";
@@ -15,6 +16,7 @@ import { startRequest } from "./startRequest.ts";
 import { usePlayer } from "./usePlayer.ts";
 
 export function Component() {
+  const { t } = useLocale();
   const { id = "" } = useParams();
   const { kind } = usePlatform();
   const details = useQuery(useMediaQueries().item(id));
@@ -42,7 +44,7 @@ export function Component() {
 
   return (
     <main className={kind === "desktop" ? "group fixed inset-0 overflow-hidden" : "group fixed inset-0 overflow-hidden bg-bg"}>
-      <title>{`${details.data?.title ?? "Player"} - maggi-stream`}</title>
+      <title>{`${details.data?.title ?? t.player.title} - maggi-stream`}</title>
       {/* On phones the picture moves above the settings, so that changes stay visible. */}
       <div
         ref={surface}
@@ -50,12 +52,12 @@ export function Component() {
         style={{ "--subtitle-scale": subtitleScale } as CSSProperties}
       />
       {details.isError && (
-        <Centered><ErrorState title="This title could not be opened" message={errorMessage(details.error)} onRetry={details.refetch} /></Centered>
+        <Centered><ErrorState title={t.detail.failed} message={errorMessage(details.error, t)} onRetry={details.refetch} /></Centered>
       )}
       {failed && (
         <Centered>
-          <ErrorState title="The player could not start" message="Reload the page. If that does not help, update your browser." onRetry={() => location.reload()} />
-          <ButtonLink to="/">Go to home</ButtonLink>
+          <ErrorState title={t.player.startFailed} message={t.player.startFailedHint} onRetry={() => location.reload()} />
+          <ButtonLink to="/">{t.common.goHome}</ButtonLink>
         </Centered>
       )}
       {details.data && player && (

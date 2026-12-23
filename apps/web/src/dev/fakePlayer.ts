@@ -52,7 +52,7 @@ export class FakePlayer implements PlayerBackend {
     this.loaded.push(source);
     if (this.failures > 0) {
       this.failures -= 1;
-      this.set({ status: "error", error: "This format cannot be decoded." });
+      this.set({ status: "error", error: "not-decodable" });
       return;
     }
     this.set({
@@ -83,7 +83,7 @@ export class FakePlayer implements PlayerBackend {
   stats = async () => ({
     sourceWidth: 1920, sourceHeight: 1080, outputWidth: 2560, outputHeight: 1440, droppedFrames: 2,
     totalFrames: Math.round(this.state.positionSeconds * 24),
-    frameTimeMs: this.enhance.engine === "custom" ? 4.2 : null, avSyncMs: 3, renderer: "Test picture",
+    frameTimeMs: this.enhance.engine === "custom" ? 4.2 : null, avSyncMs: 3, renderer: { kind: "browser" as const, problem: null },
   });
   destroy = async () => {
     clearInterval(this.timer);

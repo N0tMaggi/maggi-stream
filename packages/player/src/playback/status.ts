@@ -1,4 +1,4 @@
-import type { PlayerState } from "@maggi-stream/core";
+import type { PlaybackProblem, PlayerState } from "@maggi-stream/core";
 
 /** What is known about the current source, independent of the DOM. */
 export interface PlaybackFacts {
@@ -9,12 +9,12 @@ export interface PlaybackFacts {
   /** Playback waits for data or a seek. */
   readonly stalled: boolean;
   readonly ended: boolean;
-  readonly error: string | null;
+  readonly error: PlaybackProblem | null;
 }
 
 export type PlaybackEvent =
   | { type: "load" | "unload" | "ready" | "play" | "pause" | "stall" | "flow" | "seek" | "end" }
-  | { type: "fail"; message: string };
+  | { type: "fail"; problem: PlaybackProblem };
 
 export const IDLE: PlaybackFacts = {
   loaded: false, ready: false, paused: true, stalled: false, ended: false, error: null,
@@ -33,7 +33,7 @@ export function nextFacts(facts: PlaybackFacts, event: PlaybackEvent): PlaybackF
     case "flow": return { ...facts, ready: true, stalled: false };
     case "seek": return { ...facts, stalled: true, ended: false };
     case "end": return { ...facts, ended: true, stalled: false };
-    case "fail": return { ...facts, error: event.message };
+    case "fail": return { ...facts, error: event.problem };
   }
 }
 

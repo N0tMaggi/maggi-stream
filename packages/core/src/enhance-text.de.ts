@@ -157,7 +157,7 @@ export const PICTURE_TEXT_DE: PictureText = {
     balanced: { name: "Ausgewogen", description: "Leichtes Bereinigen und Schärfen für die meisten Filme." },
     sharp: { name: "Scharf", description: "Mit Supersampling und deutlich schärfer." },
     extreme: { name: "Extrem", description: "Maximale Schärfe mit etwas Filmkorn." },
-    rescue: { name: "Rettung für schlechte Dateien", description: "Für stark komprimierte Filme mit Vierecken." },
+    rescue: { name: "Rettung", description: "Für stark komprimierte Filme mit Vierecken." },
     film: { name: "Film", description: "Sanft bereinigt, mit sichtbarem Korn." },
     anime: { name: "Anime", description: "Klare Linien und ruhige Flächen ohne Streifen." },
   },

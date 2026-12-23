@@ -1,5 +1,7 @@
 import type { MediaVersion } from "@maggi-stream/core";
-import { formatBitrate, formatContainer, formatSize } from "../../lib/format.ts";
+import { useLocale } from "../../i18n/locale.ts";
+import { trackLabel } from "../../i18n/tracks.ts";
+import { formatContainer } from "../../lib/format.ts";
 import { Select } from "../../ui/Select.tsx";
 
 interface Props {
@@ -9,26 +11,28 @@ interface Props {
 }
 
 export function VersionInfo({ versions, selected, onSelect }: Props) {
+  const locale = useLocale();
+  const { t, format } = locale;
   const { video, audio, subtitles } = selected;
   const rows: [string, string | null][] = [
-    ["Resolution", video && `${video.width} × ${video.height}`],
-    ["Video codec", video && video.codec.toUpperCase()],
-    ["Dynamic range", video && video.range],
-    ["Frame rate", video?.frameRate ? `${Number(video.frameRate.toFixed(3))} fps` : null],
-    ["Bitrate", selected.bitrate ? formatBitrate(selected.bitrate) : null],
-    ["Container", selected.container && formatContainer(selected.container)],
-    ["Size", selected.sizeBytes ? formatSize(selected.sizeBytes) : null],
-    ["Audio", audio.map((track) => `${track.label} (${track.codec.toUpperCase()})`).join(", ") || null],
-    ["Subtitles", subtitles.map((track) => track.label).join(", ") || null],
+    [t.detail.resolution, video && `${video.width} × ${video.height}`],
+    [t.detail.videoCodec, video && video.codec.toUpperCase()],
+    [t.detail.dynamicRange, video && video.range],
+    [t.detail.frameRate, video?.frameRate ? t.detail.framesPerSecond(format.number(video.frameRate)) : null],
+    [t.detail.bitrate, selected.bitrate ? format.bitrate(selected.bitrate) : null],
+    [t.detail.container, selected.container && formatContainer(selected.container)],
+    [t.detail.size, selected.sizeBytes ? format.size(selected.sizeBytes) : null],
+    [t.detail.audio, audio.map((track) => `${trackLabel(track, locale)} (${track.codec.toUpperCase()})`).join(", ") || null],
+    [t.detail.subtitles, subtitles.map((track) => trackLabel(track, locale)).join(", ") || null],
   ];
 
   return (
     <section aria-labelledby="file-heading">
       <div className="mb-3 flex items-center justify-between gap-4">
-        <h2 id="file-heading" className="text-lg font-semibold tracking-tight">File</h2>
+        <h2 id="file-heading" className="text-lg font-semibold tracking-tight">{t.detail.file}</h2>
         {versions.length > 1 && (
           <Select
-            label="Version"
+            label={t.detail.version}
             value={selected.id}
             options={versions.map(({ id, name }) => ({ value: id, label: name }))}
             onChange={onSelect}

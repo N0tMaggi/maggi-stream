@@ -1,5 +1,5 @@
 import {
-  BUILT_IN_PRESETS, DEFAULT_ENHANCE, sanitizeEnhance, type EnhancePreset, type EnhanceSettings,
+  BUILT_IN_PRESETS, DEFAULT_ENHANCE, sanitizeEnhance, type EnhancePreset, type EnhanceSettings, type Language,
 } from "@maggi-stream/core";
 
 /** A picture as it is remembered: the values and the preset they started from. */
@@ -19,8 +19,12 @@ export interface PlaybackDefaults {
   maxBitrate: number | null;
 }
 
+/** `system` follows the browser or Windows. */
+export type LanguageSetting = Language | "system";
+
 export interface AppSettings {
   version: 1;
+  language: LanguageSetting;
   /** Used for everything without an override below. */
   picture: Picture;
   /** Overrides by item id and by series id. Newest entry last. */
@@ -41,6 +45,7 @@ export const MAX_PRESET_NAME = 40;
 
 export const DEFAULT_SETTINGS: Readonly<AppSettings> = Object.freeze({
   version: 1,
+  language: "system",
   picture: { presetId: "original", settings: { ...DEFAULT_ENHANCE } },
   titlePictures: {},
   seriesPictures: {},
@@ -58,7 +63,7 @@ export function asFields(input: unknown): Fields {
 }
 
 const bool = (value: unknown, fallback: boolean) => (typeof value === "boolean" ? value : fallback);
-const language = (value: unknown) => (typeof value === "string" && /^[a-z]{3}$/.test(value) ? value : null);
+const trackLanguage = (value: unknown) => (typeof value === "string" && /^[a-z]{3}$/.test(value) ? value : null);
 
 function parsePicture(input: unknown): Picture {
   const { presetId, settings } = asFields(input);
@@ -86,14 +91,14 @@ function parseOwnPresets(input: unknown): EnhancePreset[] {
 }
 
 export function ownPreset(id: string, name: string, settings: EnhanceSettings): EnhancePreset {
-  return { id, name, description: "Your own preset.", builtIn: false, settings };
+  return { id, name, description: "", builtIn: false, settings };
 }
 
 function parsePlayback(input: unknown): PlaybackDefaults {
   const { audioLanguage, subtitleLanguage, subtitleScale, autoplayNext, maxBitrate } = asFields(input);
   return {
-    audioLanguage: language(audioLanguage),
-    subtitleLanguage: subtitleLanguage === "off" ? "off" : language(subtitleLanguage),
+    audioLanguage: trackLanguage(audioLanguage),
+    subtitleLanguage: subtitleLanguage === "off" ? "off" : trackLanguage(subtitleLanguage),
     subtitleScale: SUBTITLE_SCALES.find((scale) => scale === subtitleScale) ?? 1,
     autoplayNext: bool(autoplayNext, true),
     maxBitrate: typeof maxBitrate === "number" && Number.isFinite(maxBitrate) && maxBitrate > 0 ? maxBitrate : null,
@@ -106,6 +111,7 @@ export function parseSettings(input: unknown): AppSettings {
   if (source.version !== 1) return { ...DEFAULT_SETTINGS };
   return {
     version: 1,
+    language: source.language === "en" || source.language === "de" ? source.language : "system",
     picture: source.picture === undefined ? DEFAULT_SETTINGS.picture : parsePicture(source.picture),
     titlePictures: parsePictures(source.titlePictures),
     seriesPictures: parsePictures(source.seriesPictures),

@@ -1,6 +1,7 @@
 import { PanelLeft } from "lucide-react";
 import { Suspense } from "react";
 import { Outlet } from "react-router";
+import { useLocale } from "../../i18n/locale.ts";
 import { settingsStore, useSettings } from "../settings/store.ts";
 import { IconButton } from "../../ui/Button.tsx";
 import { WindowControlsSpace } from "../window/WindowControls.tsx";
@@ -10,13 +11,14 @@ import { SearchBox } from "./SearchBox.tsx";
 import { Sidebar } from "./Sidebar.tsx";
 
 export function AppShell() {
+  const { t } = useLocale();
   const collapsed = useSettings((settings) => settings.sidebarCollapsed);
   const toggleSidebar = () => settingsStore.update((settings) => ({ sidebarCollapsed: !settings.sidebarCollapsed }));
 
   return (
     <div className="flex min-h-dvh">
       <a href="#content" className="fixed top-2 left-2 z-50 -translate-y-20 rounded-lg bg-accent px-4 py-2 text-sm font-medium text-on-accent focus:translate-y-0">
-        Skip to content
+        {t.shell.skipToContent}
       </a>
       <aside className={`sticky top-0 h-dvh shrink-0 border-r border-line bg-surface max-md:hidden ${collapsed ? "w-[60px]" : "w-64"}`}>
         <Sidebar collapsed={collapsed} />
@@ -25,7 +27,7 @@ export function AppShell() {
         <header className="sticky top-0 z-20 flex h-14 items-center gap-3 border-b border-line bg-bg px-4 md:px-5">
           <MobileNav />
           <IconButton
-            label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+            label={collapsed ? t.shell.expandSidebar : t.shell.collapseSidebar}
             aria-expanded={!collapsed}
             onClick={toggleSidebar}
             className="max-md:hidden"

@@ -2,6 +2,8 @@
 
 # Picture settings
 
+[Deutsch](PICTURE_SETTINGS.de.md)
+
 Right-click the picture while a film plays, or open the picture panel in the player. Every setting there has an info button with the same explanation as on this page.
 
 Not sure where to start? Pick a preset and turn on **Compare split view**: the left side shows the original, the right side the result.

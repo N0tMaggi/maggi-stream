@@ -1,16 +1,18 @@
+import { useLocale } from "../../i18n/locale.ts";
 import { Dialog } from "../../ui/Dialog.tsx";
 import { SHORTCUTS } from "./shortcuts.ts";
 
 export function ShortcutsDialog({ open, onOpenChange }: { open: boolean; onOpenChange(open: boolean): void }) {
+  const { t } = useLocale();
   return (
-    <Dialog open={open} onOpenChange={onOpenChange} title="Keyboard shortcuts">
+    <Dialog open={open} onOpenChange={onOpenChange} title={t.player.shortcutsTitle}>
       <dl className="grid gap-2 text-sm">
-        {SHORTCUTS.map(({ action, label, display }) => (
+        {SHORTCUTS.map(({ action, display }) => (
           <div key={action} className="flex items-center justify-between gap-4">
-            <dt>{label}</dt>
+            <dt>{t.player.shortcuts[action]}</dt>
             <dd className="flex gap-1.5">
               {display.map((key) => (
-                <kbd key={key} className="min-w-7 rounded-md border border-border bg-bg px-1.5 py-0.5 text-center font-mono text-xs">{key}</kbd>
+                <kbd key={key} className="min-w-7 rounded-md border border-border bg-bg px-1.5 py-0.5 text-center font-mono text-xs">{key === " " ? t.player.spaceKey : key}</kbd>
               ))}
             </dd>
           </div>

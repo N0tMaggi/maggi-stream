@@ -1,4 +1,5 @@
 import { useState, type CSSProperties, type PointerEvent } from "react";
+import { useLocale } from "../../i18n/locale.ts";
 import { formatTime } from "../../lib/format.ts";
 import type { PlaybackController } from "./controller.ts";
 import { usePlayback } from "./usePlayer.ts";
@@ -6,6 +7,7 @@ import { usePlayback } from "./usePlayer.ts";
 const KEY_STEP_SECONDS = 5;
 
 export function SeekBar({ controller }: { controller: PlaybackController }) {
+  const { t } = useLocale();
   const position = usePlayback(controller, ({ player }) => player.positionSeconds);
   const duration = usePlayback(controller, ({ player }) => player.durationSeconds);
   const buffered = usePlayback(controller, ({ player }) => player.bufferedSeconds);
@@ -42,8 +44,8 @@ export function SeekBar({ controller }: { controller: PlaybackController }) {
       )}
       <input
         type="range"
-        aria-label="Position"
-        aria-valuetext={`${formatTime(shown)} of ${formatTime(duration)}`}
+        aria-label={t.player.position}
+        aria-valuetext={t.common.of(formatTime(shown), formatTime(duration))}
         min={0}
         max={duration || 1}
         step={0.1}

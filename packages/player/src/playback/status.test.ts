@@ -3,7 +3,7 @@ import { IDLE, nextFacts, statusOf, type PlaybackEvent } from "./status.ts";
 
 function statusAfter(...events: (Exclude<PlaybackEvent["type"], "fail"> | "fail")[]): string {
   return statusOf(events.reduce((facts, type) =>
-    nextFacts(facts, type === "fail" ? { type, message: "broken" } : { type }), IDLE));
+    nextFacts(facts, type === "fail" ? { type, problem: "not-decodable" } : { type }), IDLE));
 }
 
 describe("playback status", () => {

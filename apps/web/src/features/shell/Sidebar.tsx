@@ -3,6 +3,7 @@ import { clsx } from "clsx";
 import { Clapperboard, Heart, House, Library as LibraryIcon, LogOut, Settings, Tv, UserRound, type LucideIcon } from "lucide-react";
 import { useState } from "react";
 import { NavLink } from "react-router";
+import { useLocale } from "../../i18n/locale.ts";
 import { useApi } from "../../platform/platform.ts";
 import { IconButton } from "../../ui/Button.tsx";
 import { useConfig, useSignOut, useUser } from "../auth/session.ts";
@@ -17,6 +18,7 @@ interface Props {
 }
 
 export function Sidebar({ collapsed = false, onNavigate }: Props) {
+  const { t } = useLocale();
   const libraries = useLibraries();
   const config = useConfig();
 
@@ -51,12 +53,12 @@ export function Sidebar({ collapsed = false, onNavigate }: Props) {
           <p className="truncate text-xs text-muted">{config.data?.serverName}</p>
         </div>
       </div>
-      <nav aria-label="Main" className="flex-1 overflow-y-auto px-2 py-2">
+      <nav aria-label={t.shell.navigation} className="flex-1 overflow-y-auto px-2 py-2">
         <ul className="grid gap-0.5">
-          {item("/", "Home", House)}
+          {item("/", t.shell.home, House)}
           {libraries.data?.map(({ id, name, kind }) => item(`/library/${encodeURIComponent(id)}`, name, LIBRARY_ICONS[kind]))}
-          {item("/favorites", "Favorites", Heart)}
-          {item("/settings", "Settings", Settings)}
+          {item("/favorites", t.shell.favorites, Heart)}
+          {item("/settings", t.shell.settings, Settings)}
         </ul>
       </nav>
       <Account collapsed={collapsed} />
@@ -65,13 +67,14 @@ export function Sidebar({ collapsed = false, onNavigate }: Props) {
 }
 
 function Account({ collapsed }: { collapsed: boolean }) {
+  const { t } = useLocale();
   const user = useUser();
   const signOut = useSignOut();
   return (
     <div className={clsx("flex shrink-0 items-center gap-2.5 border-t border-line p-3", collapsed && "flex-col")}>
       <Avatar />
       <span className={collapsed ? "sr-only" : "min-w-0 flex-1 truncate text-sm"}>{user.name}</span>
-      <IconButton label="Sign out" onClick={() => signOut.mutate()} disabled={signOut.isPending}>
+      <IconButton label={t.signIn.signOut} onClick={() => signOut.mutate()} disabled={signOut.isPending}>
         <LogOut />
       </IconButton>
     </div>

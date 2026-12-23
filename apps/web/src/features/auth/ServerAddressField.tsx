@@ -1,6 +1,8 @@
 import { useMutation } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
-import type { ServerAddress } from "../../platform/platform.ts";
+import type { Texts } from "../../i18n/en.ts";
+import { useLocale } from "../../i18n/locale.ts";
+import { AddressError, type ServerAddress } from "../../platform/platform.ts";
 import { Button } from "../../ui/Button.tsx";
 import { TextField } from "../../ui/TextField.tsx";
 
@@ -10,7 +12,12 @@ interface Props {
   onChange(ready: boolean): void;
 }
 
+function addressMessage(error: Error, { serverAddress: { problems } }: Texts): string {
+  return error instanceof AddressError ? problems[error.problem](error.address) : problems.unknown();
+}
+
 export function ServerAddressField({ address, onChange }: Props) {
+  const { t } = useLocale();
   const [value, setValue] = useState(() => address.get() ?? "");
   const connect = useMutation({
     mutationFn: (next: string) => address.set(next),
@@ -32,7 +39,7 @@ export function ServerAddressField({ address, onChange }: Props) {
       <div className="flex items-end gap-2">
         <TextField
           className="flex-1"
-          label="Jellyfin address"
+          label={t.serverAddress.label}
           inputMode="url"
           autoCapitalize="none"
           spellCheck={false}
@@ -45,12 +52,12 @@ export function ServerAddressField({ address, onChange }: Props) {
           }}
         />
         <Button type="submit" disabled={connect.isPending || saved} className="h-10">
-          {saved ? "Connected" : "Connect"}
+          {saved ? t.serverAddress.connected : t.serverAddress.connect}
         </Button>
       </div>
       {connect.isError && (
         <p role="alert" className="mt-2 text-sm text-danger-text">
-          {connect.error.message || "This address does not answer. Check it and try again."}
+          {addressMessage(connect.error, t)}
         </p>
       )}
     </form>

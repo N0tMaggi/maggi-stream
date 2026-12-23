@@ -80,7 +80,7 @@ it("shows the error when transcoding fails as well", async () => {
   player.failures = 2;
   await open();
   expect(player.loaded).toHaveLength(2);
-  expect(controller.getSnapshot()).toMatchObject({ phase: "failed", error: "This format cannot be decoded." });
+  expect(controller.getSnapshot()).toMatchObject({ phase: "failed", error: "not-decodable" });
   expect(kinds()).toEqual([]);
 });
 

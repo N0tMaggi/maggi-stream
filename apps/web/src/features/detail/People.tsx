@@ -1,12 +1,14 @@
 import type { Person } from "@maggi-stream/core";
 import { UserRound } from "lucide-react";
 import { useState } from "react";
+import { useLocale } from "../../i18n/locale.ts";
 import { useApi } from "../../platform/platform.ts";
 
 export function People({ people }: { people: Person[] }) {
+  const { t } = useLocale();
   return (
     <section aria-labelledby="people-heading">
-      <h2 id="people-heading" className="mb-3 text-lg font-semibold tracking-tight">Cast and crew</h2>
+      <h2 id="people-heading" className="mb-3 text-lg font-semibold tracking-tight">{t.detail.people}</h2>
       <ul className="grid grid-cols-[repeat(auto-fill,minmax(210px,1fr))] gap-x-6 gap-y-4">
         {people.slice(0, 18).map((person) => (
           <li key={`${person.id}-${person.role ?? ""}`} className="flex min-w-0 items-center gap-3">

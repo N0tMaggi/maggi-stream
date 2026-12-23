@@ -1,6 +1,7 @@
 import { X } from "lucide-react";
 import { Dialog as RadixDialog } from "radix-ui";
 import type { ReactNode } from "react";
+import { useLocale } from "../i18n/locale.ts";
 import { IconButton } from "./Button.tsx";
 
 interface Props {
@@ -12,6 +13,7 @@ interface Props {
 }
 
 export function Dialog({ open, onOpenChange, title, description, children }: Props) {
+  const { t } = useLocale();
   return (
     <RadixDialog.Root open={open} onOpenChange={onOpenChange}>
       <RadixDialog.Portal>
@@ -28,7 +30,7 @@ export function Dialog({ open, onOpenChange, title, description, children }: Pro
               )}
             </div>
             <RadixDialog.Close asChild>
-              <IconButton label="Close" className="-mt-1 -mr-1">
+              <IconButton label={t.common.close} className="-mt-1 -mr-1">
                 <X />
               </IconButton>
             </RadixDialog.Close>

@@ -16,16 +16,16 @@ describe("availability", () => {
   });
 
   it("explains controls without effect", () => {
-    expect(disabledReason("sharpen", DEFAULT_ENHANCE, WEB_CAPABILITIES)).toMatch(/Custom engine/);
+    expect(disabledReason("sharpen", DEFAULT_ENHANCE, WEB_CAPABILITIES)).toBe("needs-custom");
     expect(disabledReason("sharpen", CUSTOM, WEB_CAPABILITIES)).toBeNull();
-    expect(disabledReason("grainSize", CUSTOM, WEB_CAPABILITIES)).toMatch(/Amount/);
-    expect(compareReason(DEFAULT_ENHANCE, WEB_CAPABILITIES)).toMatch(/Custom engine/);
+    expect(disabledReason("grainSize", CUSTOM, WEB_CAPABILITIES)).toBe("needs-grain");
+    expect(compareReason(DEFAULT_ENHANCE, WEB_CAPABILITIES)).toBe("needs-custom");
   });
 
   it("passes on why the pipeline cannot run", () => {
-    const capabilities = { ...WEB_CAPABILITIES, customPipeline: false, customPipelineReason: "No WebGPU." };
-    expect(disabledReason("engine", DEFAULT_ENHANCE, capabilities)).toBe("No WebGPU.");
-    expect(disabledReason("sharpen", CUSTOM, capabilities)).toBe("No WebGPU.");
+    const capabilities = { ...WEB_CAPABILITIES, customPipeline: false, customPipelineReason: "no-webgpu" as const };
+    expect(disabledReason("engine", DEFAULT_ENHANCE, capabilities)).toBe("no-webgpu");
+    expect(disabledReason("sharpen", CUSTOM, capabilities)).toBe("no-webgpu");
   });
 });
 

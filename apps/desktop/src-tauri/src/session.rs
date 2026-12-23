@@ -68,8 +68,7 @@ impl SessionState {
             let mut inner = self.lock();
             if inner.warned.as_deref() != Some(address.as_str()) {
                 inner.warned = Some(address.to_string());
-                let message = format!("{warning} Press Connect again to use it anyway.");
-                return Err(CommandError::new("unknown", message));
+                return Err(CommandError::new("address-exposed", warning));
             }
         }
         let client = Client::new(&address, device(&self.lock().saved));
@@ -83,7 +82,9 @@ impl SessionState {
             // A token must not travel to another server.
             inner.saved.session = None;
             inner.client = Some(client);
-            self.store.save(&inner.saved)?;
+            self.store
+                .save(&inner.saved)
+                .map_err(|error| CommandError::new("address-not-saved", error.to_string()))?;
         }
         Ok(address.to_string())
     }
@@ -142,22 +143,18 @@ impl SessionState {
     }
 }
 
-/// Says what to do when there is no Jellyfin server at the address.
+/// Says why there is no Jellyfin server at the address.
 fn explain(error: &maggi_jellyfin::Error, address: &ServerAddress) -> CommandError {
     use maggi_jellyfin::Error;
-    let message = match error {
-        Error::Redirected(_) => error.to_string(),
-        Error::Unreachable(_) if address.as_str().starts_with("https://") => format!(
-            "No answer from {address}. Check the address and that Jellyfin is running. \
-             If your server has no HTTPS, put http:// in front."
-        ),
-        Error::Unreachable(_) => format!(
-            "No answer from {address}. Check the address, the port (usually 8096) and that \
-             Jellyfin is running."
-        ),
-        _ => format!("{address} answers, but it is not a Jellyfin server. Check the port."),
+    let (code, detail) = match error {
+        Error::Redirected(target) => ("address-redirected", target.to_string()),
+        Error::Unreachable(_) if address.as_str().starts_with("https://") => {
+            ("address-no-answer-https", address.to_string())
+        }
+        Error::Unreachable(_) => ("address-no-answer", address.to_string()),
+        _ => ("address-not-jellyfin", address.to_string()),
     };
-    CommandError::new(error.code(), message)
+    CommandError::new(code, error.to_string()).with_detail(detail)
 }
 
 fn device(saved: &Saved) -> Device {
@@ -166,5 +163,36 @@ fn device(saved: &Saved) -> Device {
         name: std::env::var("COMPUTERNAME").unwrap_or_else(|_| "Windows".into()),
         id: saved.device_id.clone().unwrap_or_default(),
         version: env!("CARGO_PKG_VERSION").into(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use maggi_jellyfin::Error;
+
+    #[test]
+    fn a_failed_connection_names_a_code_and_the_address() {
+        let explained = |error: Error, address: &str| {
+            let error = explain(&error, &ServerAddress::parse(address).unwrap());
+            (error.code, error.detail.unwrap())
+        };
+        let offline = || Error::Unreachable("timeout".into());
+        assert_eq!(
+            explained(offline(), "nas:8096"),
+            ("address-no-answer", "http://nas:8096".into())
+        );
+        assert_eq!(
+            explained(offline(), "example.com"),
+            ("address-no-answer-https", "https://example.com".into())
+        );
+        assert_eq!(
+            explained(Error::Redirected("https://b.example".into()), "a.example"),
+            ("address-redirected", "https://b.example".into())
+        );
+        assert_eq!(
+            explained(Error::NotFound, "nas:80").0,
+            "address-not-jellyfin"
+        );
     }
 }

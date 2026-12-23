@@ -18,15 +18,15 @@ it("clamps values, ignores unknown keys and shortens names", () => {
 });
 
 it.each([
-  ["no JSON", "{", /not valid JSON/],
-  ["another file", "{}", /does not contain maggi-stream presets/],
-  ["a newer version", file([], { version: 2 }), /newer version/],
-  ["entries without known settings", file([{ name: "A", settings: { foo: 1 } }, 7]), /usable presets/],
-  ["too many presets", file(Array.from({ length: 101 }, () => ({}))), /at most 100/],
+  ["no JSON", "{", "no-json"],
+  ["another file", "{}", "other-content"],
+  ["a newer version", file([], { version: 2 }), "newer-version"],
+  ["entries without known settings", file([{ name: "A", settings: { foo: 1 } }, 7]), "no-presets"],
+  ["too many presets", file(Array.from({ length: 101 }, () => ({}))), "too-many"],
 ])("rejects %s", (_name, text, message) => {
   expect(() => parsePresetFile(text)).toThrow(message);
 });
 
 it("rejects oversized files without reading them", async () => {
-  await expect(readPresetFile(new File(["x".repeat(600 * 1024)], "a.json"))).rejects.toThrow(/too large/);
+  await expect(readPresetFile(new File(["x".repeat(600 * 1024)], "a.json"))).rejects.toThrow("too-large");
 });

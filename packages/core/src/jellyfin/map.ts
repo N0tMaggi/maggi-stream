@@ -110,8 +110,7 @@ export function toMediaItemDetails(dto: ItemDto): MediaItemDetails {
   };
 }
 
-const label = (stream: MediaStreamDto): string =>
-  stream.DisplayTitle || stream.Title || stream.Language || `Track ${stream.Index}`;
+const label = (stream: MediaStreamDto): string => stream.DisplayTitle || stream.Title || "";
 
 function toVideoTrack(stream: MediaStreamDto): VideoTrack {
   return {

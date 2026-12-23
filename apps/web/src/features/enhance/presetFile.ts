@@ -4,6 +4,20 @@ import { asFields, MAX_OWN_PRESETS, ownPreset, parsePresetName } from "../settin
 const FORMAT = "maggi-stream-presets";
 const MAX_FILE_BYTES = 512 * 1024;
 
+export type PresetFileProblem =
+  | "unreadable" | "no-json" | "other-content" | "newer-version" | "too-many" | "no-presets" | "too-large";
+
+/** Why a file was not imported. The UI has a text for every problem. */
+export class PresetFileError extends Error {
+  readonly problem: PresetFileProblem;
+
+  constructor(problem: PresetFileProblem) {
+    super(problem);
+    this.name = "PresetFileError";
+    this.problem = problem;
+  }
+}
+
 type NamedSettings = Pick<EnhancePreset, "name" | "settings">;
 
 /** The format of exported files and of "Copy settings". */
@@ -17,18 +31,18 @@ export function serializePresets(presets: readonly NamedSettings[]): string {
 
 const hasKnownSetting = (settings: Record<string, unknown>) => ENHANCE_CONTROLS.some(({ key }) => key in settings);
 
-/** Throws an `Error` whose message can be shown as it is. */
+/** Throws a `PresetFileError`. */
 export function parsePresetFile(text: string): EnhancePreset[] {
   let input: unknown;
   try {
     input = JSON.parse(text);
   } catch {
-    throw new Error("This file is not valid JSON.");
+    throw new PresetFileError("no-json");
   }
   const { format, version, presets } = asFields(input);
-  if (format !== FORMAT || !Array.isArray(presets)) throw new Error("This file does not contain maggi-stream presets.");
-  if (version !== 1) throw new Error("This file comes from a newer version of maggi-stream.");
-  if (presets.length > MAX_OWN_PRESETS) throw new Error(`A file can hold at most ${MAX_OWN_PRESETS} presets.`);
+  if (format !== FORMAT || !Array.isArray(presets)) throw new PresetFileError("other-content");
+  if (version !== 1) throw new PresetFileError("newer-version");
+  if (presets.length > MAX_OWN_PRESETS) throw new PresetFileError("too-many");
 
   const valid = presets.flatMap((entry) => {
     const { name, settings } = asFields(entry);
@@ -38,12 +52,12 @@ export function parsePresetFile(text: string): EnhancePreset[] {
       ? [ownPreset(crypto.randomUUID(), validName, sanitizeEnhance(values))]
       : [];
   });
-  if (valid.length === 0) throw new Error("This file does not contain usable presets.");
+  if (valid.length === 0) throw new PresetFileError("no-presets");
   return valid;
 }
 
 export async function readPresetFile(file: File): Promise<EnhancePreset[]> {
-  if (file.size > MAX_FILE_BYTES) throw new Error("This file is too large for a preset file.");
+  if (file.size > MAX_FILE_BYTES) throw new PresetFileError("too-large");
   return parsePresetFile(await file.text());
 }
 

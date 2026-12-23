@@ -1,13 +1,16 @@
 import {
-  DEFAULT_ENHANCE, type EnhanceSettings, type PlaybackSource, type PlayerBackend, type PlayerCapabilities,
-  type PlayerState, type PlayerStats,
+  DEFAULT_ENHANCE, type EnhanceSettings, type PlaybackProblem, type PlaybackSource, type PlayerBackend, type PlayerCapabilities,
+  type PlayerState, type PlayerStats, type RendererInfo,
 } from "@maggi-stream/core";
 import { Channel } from "@tauri-apps/api/core";
 import { call } from "./ipc.ts";
 import { LatestSender } from "./latest.ts";
 import { toMpvSource } from "./source.ts";
 
-type PageEvent = { type: "state"; state: PlayerState } | { type: "capabilities" } | { type: "closed" };
+/** Same as `PlayerState`, with the words of mpv for errors. */
+type MpvState = Omit<PlayerState, "error"> & { error: string | null };
+
+type PageEvent = { type: "state"; state: MpvState } | { type: "capabilities" } | { type: "closed" };
 
 type Control =
   | { type: "play" } | { type: "pause" }
@@ -15,6 +18,21 @@ type Control =
   | { type: "volume"; volume: number }
   | { type: "muted"; muted: boolean }
   | { type: "rate"; rate: number };
+
+/** Fixed texts of `mpv_error_string` for files that failed. */
+const PROBLEMS: Readonly<Record<string, PlaybackProblem>> = {
+  "loading failed": "not-loaded",
+  "unrecognized file format": "unknown-format",
+  "no audio or video data played": "nothing-to-play",
+  "audio output initialization failed": "no-audio-output",
+  "video output initialization failed": "no-video-output",
+};
+
+/** `crates/mpv` names the output and the decoder, as in `mpv gpu-next, d3d11va`. */
+function toRenderer(text: string): RendererInfo {
+  const [output = "mpv", decoder = null] = text.split(", ");
+  return { kind: "mpv", output, decoder: decoder === "software decoding" ? null : decoder };
+}
 
 export interface MpvPlayerOptions {
   onCapabilitiesChange?(): void;
@@ -116,8 +134,9 @@ export class MpvPlayer implements PlayerBackend {
     return () => this.#listeners.delete(listener);
   }
 
-  stats(): Promise<PlayerStats> {
-    return this.#call("player_stats");
+  async stats(): Promise<PlayerStats> {
+    const stats = await this.#call<Omit<PlayerStats, "renderer"> & { renderer: string }>("player_stats");
+    return { ...stats, renderer: toRenderer(stats.renderer) };
   }
 
   async destroy(): Promise<void> {
@@ -161,14 +180,16 @@ export class MpvPlayer implements PlayerBackend {
     if (id !== this.#id) return;
     switch (event.type) {
       case "state":
-        this.#update(event.state);
+        this.#update({
+          ...event.state, error: event.state.error === null ? null : (PROBLEMS[event.state.error] ?? "unknown"),
+        });
         break;
       case "capabilities":
         this.#options.onCapabilitiesChange?.();
         break;
       case "closed":
         void this.#close().catch(() => undefined);
-        this.#update({ status: "error", error: "The player stopped unexpectedly." });
+        this.#update({ status: "error", error: "player-stopped" });
         break;
     }
   }

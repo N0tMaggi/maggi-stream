@@ -42,6 +42,12 @@ impl From<maggi_mpv::Error> for CommandError {
     }
 }
 
+impl From<maggi_updates::Error> for CommandError {
+    fn from(error: maggi_updates::Error) -> Self {
+        Self::new("unknown", error.to_string())
+    }
+}
+
 impl From<AddressError> for CommandError {
     fn from(error: AddressError) -> Self {
         let code = match error {

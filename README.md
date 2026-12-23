@@ -10,3 +10,6 @@ Every picture setting is explained in
 ([Deutsch](docs/PICTURE_SETTINGS.de.md)) and in the player itself.
 
 The interface is available in English and German.
+
+The PC apps ask GitHub at most once a day whether there is a newer release. They
+install nothing, and you can switch this off in the settings.

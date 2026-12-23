@@ -7,6 +7,7 @@ import { MpvPlayer } from "../src/mpvPlayer.ts";
 import { createDesktopPlatform } from "../src/platform.ts";
 import { toMpvSource } from "../src/source.ts";
 import { TauriTransport } from "../src/transport.ts";
+import { updates } from "../src/updates.ts";
 import { createWindowControls } from "../src/windowControls.ts";
 
 afterEach(clearMocks);
@@ -115,4 +116,16 @@ test("a refused address keeps its code and the address it is about", async () =>
   await expect(serverAddress?.set("jellyfin.example.com")).rejects.toMatchObject({
     name: "AddressError", problem: "redirected", address: "https://jellyfin.example.com",
   });
+});
+
+test("the check after the start keeps failures to itself, the one by hand does not", async () => {
+  const calls: unknown[] = [];
+  mockIPC((command, args) => {
+    calls.push([command, args]);
+    throw { code: "unknown", message: "Offline" };
+  });
+  await expect(updates.refresh()).resolves.toBeNull();
+  await expect(updates.check()).rejects.toMatchObject({ code: "unknown" });
+  expect(calls).toEqual([["check_for_update", { manual: false }], ["check_for_update", { manual: true }]]);
+  expect(updates.installed).toMatch(/^\d+\.\d+\.\d+$/);
 });

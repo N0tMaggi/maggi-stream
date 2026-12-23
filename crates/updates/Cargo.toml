@@ -1,0 +1,21 @@
+[package]
+name = "maggi-updates"
+description = "Asks GitHub for a newer release of maggi-stream, installs nothing"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+# Same choice as in crates/jellyfin: the system's TLS stack.
+ureq = { version = "3", default-features = false, features = ["gzip", "native-tls"] }
+
+[dependencies.windows-sys]
+workspace = true
+features = ["Win32_Foundation", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"]
+
+[lints]
+workspace = true

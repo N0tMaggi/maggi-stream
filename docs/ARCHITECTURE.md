@@ -16,6 +16,7 @@ and never stores enhanced files.
 | `apps/lite` | Native Rust app without a webview, for minimal memory use |
 | `crates/mpv` | Starts and controls mpv, maps picture settings to mpv filters and shaders |
 | `crates/jellyfin` | Jellyfin client and credential storage for the Rust apps |
+| `crates/updates` | Asks GitHub for a newer release, for both desktop editions |
 | `tools/mock-jellyfin` | Fake Jellyfin server for development and tests |
 
 ## Sign-in and tokens (web)
@@ -75,3 +76,11 @@ Servers, players and Rust know no languages. They report stable codes such as
 - `apps/lite`, the low memory edition: no webview, small mpv caches, built around minimal memory use.
 
 Both are published as separate downloads in the GitHub releases.
+
+## New versions
+
+`crates/updates` asks the GitHub API for the latest release a few seconds after
+the start, at most once a day. The request contains only the name and version of
+the app. Failures stay silent, except after a check by hand. The app opens the
+release page in the browser and installs nothing. The address of that page is
+built from the checked version, never taken from the answer.

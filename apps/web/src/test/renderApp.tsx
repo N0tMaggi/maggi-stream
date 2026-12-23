@@ -5,7 +5,7 @@ import { App } from "../app/App.tsx";
 import { routes } from "../app/routes.tsx";
 import { createFakeApi } from "../dev/fakeApi.ts";
 import { FakePlayer, WEB_CAPABILITIES } from "../dev/fakePlayer.ts";
-import type { Platform, WindowControls } from "../platform/platform.ts";
+import type { AppUpdates, Platform, WindowControls } from "../platform/platform.ts";
 
 interface Options {
   signedIn?: boolean;
@@ -13,10 +13,13 @@ interface Options {
   failures?: number;
   canManageSubtitles?: boolean;
   windowControls?: WindowControls | null;
+  updates?: AppUpdates | null;
 }
 
 /** Renders the real app and routes on top of the in-memory server and player. */
-export function renderApp(path: string, { signedIn = true, capabilities = WEB_CAPABILITIES, failures = 0, windowControls = null, canManageSubtitles = true }: Options = {}) {
+export function renderApp(path: string, {
+  signedIn = true, capabilities = WEB_CAPABILITIES, failures = 0, canManageSubtitles = true, windowControls = null, updates = null,
+}: Options = {}) {
   const api = createFakeApi({ signedIn, canManageSubtitles });
   const players: FakePlayer[] = [];
   const platform: Platform = {
@@ -24,6 +27,7 @@ export function renderApp(path: string, { signedIn = true, capabilities = WEB_CA
     api,
     serverAddress: null,
     windowControls,
+    updates,
     config: async () => ({ productName: "maggi-stream", serverName: "Test server" }),
     createPlayer: () => {
       const player = new FakePlayer(capabilities);

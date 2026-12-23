@@ -3,4 +3,5 @@
 
 pub mod jellyfin;
 pub mod player;
+pub mod updates;
 pub mod window;

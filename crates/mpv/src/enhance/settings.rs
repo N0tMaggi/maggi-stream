@@ -19,11 +19,66 @@ pub enum Upscaler {
     Ai,
 }
 
+/// What happens when film and surface have different shapes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Fit {
+    Fit,
+    Fill,
+    Stretch,
+}
+
+/// Shape of the picture, for films that carry a wrong one.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Aspect {
+    #[serde(rename = "file")]
+    File,
+    #[serde(rename = "4:3")]
+    Classic,
+    #[serde(rename = "5:4")]
+    Monitor,
+    #[serde(rename = "16:9")]
+    Wide,
+    #[serde(rename = "1.85:1")]
+    Cinema,
+    #[serde(rename = "2.39:1")]
+    Scope,
+}
+
+impl Aspect {
+    /// The value in the settings, which mpv understands too except for `file`.
+    pub const fn id(self) -> &'static str {
+        match self {
+            Self::File => "file",
+            Self::Classic => "4:3",
+            Self::Monitor => "5:4",
+            Self::Wide => "16:9",
+            Self::Cinema => "1.85:1",
+            Self::Scope => "2.39:1",
+        }
+    }
+
+    /// Width divided by height, `None` for the shape the file asks for.
+    pub const fn ratio(self) -> Option<f64> {
+        Some(match self {
+            Self::File => return None,
+            Self::Classic => 4.0 / 3.0,
+            Self::Monitor => 5.0 / 4.0,
+            Self::Wide => 16.0 / 9.0,
+            Self::Cinema => 1.85,
+            Self::Scope => 2.39,
+        })
+    }
+}
+
 /// Build instances from outside data with [`EnhanceSettings::sanitize`]. The
 /// plain `Deserialize` implementation does not enforce the limits.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct EnhanceSettings {
+    pub fit: Fit,
+    pub aspect: Aspect,
+    pub zoom: f64,
     pub engine: Engine,
     pub rtx_super_resolution: bool,
     pub rtx_hdr: bool,
@@ -51,6 +106,9 @@ pub struct EnhanceSettings {
 impl Default for EnhanceSettings {
     fn default() -> Self {
         Self {
+            fit: Fit::Fit,
+            aspect: Aspect::File,
+            zoom: 1.0,
             engine: Engine::Native,
             rtx_super_resolution: false,
             rtx_hdr: false,
@@ -78,6 +136,18 @@ impl Default for EnhanceSettings {
 }
 
 impl EnhanceSettings {
+    /// These settings with fit, aspect ratio and zoom of `other`. Framing belongs
+    /// to the film, so choosing a preset keeps it and comparing with one ignores it.
+    #[must_use]
+    pub fn with_framing_of(self, other: &Self) -> Self {
+        Self {
+            fit: other.fit,
+            aspect: other.aspect,
+            zoom: other.zoom,
+            ..self
+        }
+    }
+
     /// Turns untrusted input into valid settings: unknown keys are ignored,
     /// numbers are clamped, everything unusable falls back to the default.
     pub fn sanitize(input: &Value) -> Self {
@@ -117,7 +187,7 @@ mod tests {
         let settings = EnhanceSettings::sanitize(&json!({
             "engine": "custom", "upscaler": "magic", "renderScale": 9, "sharpen": -4,
             "grain": "50", "gamma": null, "rtxHdr": "yes", "rtxSuperResolution": true,
-            "brightness": -500, "unknown": 1,
+            "brightness": -500, "unknown": 1, "fit": "crop", "aspect": "2.39:1", "zoom": 0.2,
         }));
         assert_eq!(
             settings,
@@ -126,7 +196,41 @@ mod tests {
                 rtx_super_resolution: true,
                 render_scale: 2.0,
                 brightness: -50.0,
+                aspect: Aspect::Scope,
                 ..Default::default()
+            }
+        );
+    }
+
+    #[test]
+    fn every_aspect_is_offered_under_its_id() {
+        let control = controls().iter().find(|c| c.key == "aspect").unwrap();
+        let ControlKind::Select { options } = control.kind else {
+            panic!("not a selection");
+        };
+        for (id, _) in options {
+            let settings = EnhanceSettings::sanitize(&json!({ "aspect": id }));
+            assert_eq!(settings.aspect.id(), *id);
+        }
+    }
+
+    #[test]
+    fn presets_leave_the_framing_alone() {
+        let current = EnhanceSettings {
+            fit: Fit::Fill,
+            zoom: 1.3,
+            sharpen: 10.0,
+            ..Default::default()
+        };
+        let preset = EnhanceSettings {
+            sharpen: 60.0,
+            ..Default::default()
+        };
+        assert_eq!(
+            preset.with_framing_of(&current),
+            EnhanceSettings {
+                sharpen: 60.0,
+                ..current
             }
         );
     }

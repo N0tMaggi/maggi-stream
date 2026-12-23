@@ -5,6 +5,8 @@ pub struct Preset {
     pub id: &'static str,
     pub name: &'static str,
     pub description: &'static str,
+    /// Framing is not part of a preset and has its default here. Apply and compare
+    /// them with [`EnhanceSettings::with_framing_of`].
     pub settings: EnhanceSettings,
 }
 

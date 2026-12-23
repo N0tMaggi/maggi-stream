@@ -73,11 +73,22 @@ fn matches_the_typescript_contract() {
         );
     }
 
+    // The TypeScript presets leave framing out. Here it keeps its default.
+    let without_framing = |settings: EnhanceSettings| {
+        let default = EnhanceSettings::default();
+        assert_eq!(settings, settings.clone().with_framing_of(&default));
+        let mut settings = json!(settings);
+        settings
+            .as_object_mut()
+            .unwrap()
+            .retain(|key, _| !["fit", "aspect", "zoom"].contains(&key.as_str()));
+        settings
+    };
     let presets: Vec<Value> = built_in_presets()
         .into_iter()
         .map(|p| {
             json!({ "id": p.id, "name": p.name, "description": p.description,
-                    "builtIn": true, "settings": p.settings })
+                    "builtIn": true, "settings": without_framing(p.settings) })
         })
         .collect();
     assert_eq!(

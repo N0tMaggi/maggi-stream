@@ -1,6 +1,6 @@
 // Works on the pixel grid of the file, which may be coarser than the texture
 // when RTX Super Resolution has already enlarged it.
-vec3 pixel(ivec2 at) { return HOOKED_tex((vec2(at) + 0.5) / SOURCE_SIZE).rgb; }
+vec3 pixel(ivec2 at) { return HOOKED_tex((vec2(at) + 0.5 - SOURCE_START) / SOURCE_SIZE).rgb; }
 
 struct BlockStep {
     vec3 excess;      // colour difference across the line beyond the natural gradient
@@ -12,13 +12,14 @@ struct BlockStep {
 // only counts as an artifact when it is small, larger than the texture on both
 // sides and consistent along the line; otherwise it is picture content.
 BlockStep block_step(ivec2 axis, float strength) {
-    vec2 exact = HOOKED_pos * SOURCE_SIZE;
+    vec2 exact = SOURCE_START + HOOKED_pos * SOURCE_SIZE;
     ivec2 at = ivec2(floor(exact));
     int position = at.x * axis.x + at.y * axis.y;
-    int size = int(dot(SOURCE_SIZE, vec2(axis)));
+    int first = int(dot(SOURCE_START, vec2(axis)));
+    int end = first + int(dot(SOURCE_SIZE, vec2(axis)));
     int line = ((position + 4) / 8) * 8;
     float offset = dot(exact, vec2(axis)) - float(line);
-    if (line == 0 || line >= size) return BlockStep(vec3(0.0), 0.0, offset);
+    if (line <= first || line >= end) return BlockStep(vec3(0.0), 0.0, offset);
 
     ivec2 after = at + axis * (line - position);
     ivec2 along = axis.yx;

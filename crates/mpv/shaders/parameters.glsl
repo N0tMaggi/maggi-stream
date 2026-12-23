@@ -10,6 +10,18 @@
 //!MAXIMUM 16384
 1080
 
+//!PARAM ms_visible_w
+//!TYPE DYNAMIC float
+//!MINIMUM 0
+//!MAXIMUM 1
+1
+
+//!PARAM ms_visible_h
+//!TYPE DYNAMIC float
+//!MINIMUM 0
+//!MAXIMUM 1
+1
+
 //!PARAM ms_deblock
 //!TYPE DYNAMIC float
 //!MINIMUM 0

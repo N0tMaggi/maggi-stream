@@ -22,7 +22,7 @@ vec4 hook() {
 //!COMPONENTS 1
 //!DESC maggi clarity blur horizontal
 @COMMON@
-#define SIGMA (MS_REDUCED_size.y * 0.012)
+#define SIGMA (MS_REDUCED_size.y / ms_visible_h * 0.012)
 #define TEXEL (vec2(1.0, 0.0) / MS_REDUCED_size)
 #define BRIGHTNESS(at) MS_REDUCED_tex(at).r
 #define CENTER MS_REDUCED_pos
@@ -36,7 +36,7 @@ vec4 hook() {
 //!COMPONENTS 1
 //!DESC maggi clarity blur vertical
 @COMMON@
-#define SIGMA (MS_LOCAL_H_size.y * 0.012)
+#define SIGMA (MS_LOCAL_H_size.y / ms_visible_h * 0.012)
 #define TEXEL (vec2(0.0, 1.0) / MS_LOCAL_H_size)
 #define BRIGHTNESS(at) MS_LOCAL_H_tex(at).r
 #define CENTER MS_LOCAL_H_pos

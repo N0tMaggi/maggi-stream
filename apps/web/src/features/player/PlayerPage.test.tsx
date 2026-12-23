@@ -87,7 +87,7 @@ it("removes the player when leaving", async () => {
   const { player, router, api } = await openPlayer();
   await user.click(screen.getByRole("button", { name: "Back" }));
   await waitFor(() => expect(router.state.location.pathname).toBe("/item/movie-1"));
-  expect(player.destroyed).toBe(true);
+  await waitFor(() => expect(player.destroyed).toBe(true));
   await waitFor(() => expect(api.reports.at(-1)?.kind).toBe("stopped"));
 });
 

@@ -1,21 +1,64 @@
+import { DEFAULT_ENHANCE, framePicture, type FrameSettings, type Size } from "@maggi-stream/core";
 import { describe, expect, it } from "vitest";
-import { letterbox, renderSize } from "./geometry.ts";
+import { layoutFor, renderSize, type Layout } from "./geometry.ts";
 
-describe("letterbox", () => {
-  it("adds bars above and below a wide picture", () => {
-    expect(letterbox({ width: 1920, height: 1080 }, 2.4)).toEqual({ x: 0, y: 140, width: 1920, height: 800 });
+const LIMITS = { maxDimension: 16384, maxPixels: 1e9 };
+
+function layout(canvas: Size, frame: Size, change: Partial<FrameSettings> = {}, aspect = frame.width / frame.height): Layout {
+  return layoutFor(canvas, frame, framePicture(canvas, aspect, { ...DEFAULT_ENHANCE, ...change }), 1, LIMITS);
+}
+
+describe("layoutFor", () => {
+  const QHD = { width: 2560, height: 1440 };
+  const OLD = { width: 960, height: 720 };
+  const WIDE = { width: 1280, height: 536 };
+
+  it("processes the whole frame while nothing is cut off", () => {
+    for (const change of [{}, { fit: "stretch" }, { aspect: "16:9" }] as const) {
+      const { source, image, display } = layout(QHD, OLD, change);
+      expect(source).toEqual({ x: 0, y: 0, ...OLD });
+      expect(image).toEqual(display);
+    }
   });
 
-  it("adds bars beside a narrow picture", () => {
-    expect(letterbox({ width: 1920, height: 1080 }, 4 / 3)).toEqual({ x: 240, y: 0, width: 1440, height: 1080 });
+  it("skips the rows that Fill cuts off a narrow film", () => {
+    const { source, image, display, render } = layout(QHD, OLD, { fit: "fill" });
+    // 540 of 720 rows are visible, the rest is margin.
+    expect(source).toEqual({ x: 0, y: 72, width: 960, height: 576 });
+    expect(image).toEqual({ x: 0, y: -48, width: 2560, height: 1536 });
+    expect(display).toEqual({ x: 0, y: 0, ...QHD });
+    expect(render).toEqual({ width: 2560, height: 1536 });
   });
 
-  it("fills a surface of the same shape completely", () => {
-    expect(letterbox({ width: 2560, height: 1440 }, 1280 / 720)).toEqual({ x: 0, y: 0, width: 2560, height: 1440 });
+  it("skips the columns that Fill cuts off a wide film", () => {
+    const { source } = layout(QHD, WIDE, { fit: "fill" });
+    expect(source).toMatchObject({ y: 0, height: 536 });
+    expect(source.width).toBeLessThan(1010);
   });
 
-  it("never becomes empty or leaves the surface", () => {
-    expect(letterbox({ width: 3, height: 1 }, 100)).toEqual({ x: 0, y: 0, width: 3, height: 1 });
+  it("uses the stored pixels of a frame whose pixels are not square", () => {
+    const { source, image } = layout(QHD, { width: 720, height: 576 }, {}, 16 / 9);
+    expect(source).toEqual({ x: 0, y: 0, width: 720, height: 576 });
+    expect(image).toEqual({ x: 0, y: 0, ...QHD });
+  });
+
+  it("covers the screen, starts at compression blocks and stays in place at every zoom", () => {
+    for (const frame of [OLD, WIDE, { width: 533, height: 947 }]) {
+      for (const canvas of [QHD, { width: 811, height: 1377 }]) {
+        for (let zoom = 1; zoom <= 2; zoom += 0.07) {
+          const { picture } = framePicture(canvas, frame.width / frame.height, { fit: "fill", aspect: "file", zoom });
+          const { source, image } = layout(canvas, frame, { fit: "fill", zoom });
+          expect([source.x % 8, source.y % 8]).toEqual([0, 0]);
+          expect(image.x).toBeLessThanOrEqual(0);
+          expect(image.y).toBeLessThanOrEqual(0);
+          expect(image.x + image.width).toBeGreaterThanOrEqual(canvas.width);
+          expect(image.y + image.height).toBeGreaterThanOrEqual(canvas.height);
+          // The driver engine shows the same frame pixel at most half a screen pixel away.
+          const place = picture.x + (source.x * picture.width) / frame.width;
+          expect(Math.abs(place - image.x)).toBeLessThanOrEqual(0.5);
+        }
+      }
+    }
   });
 });
 

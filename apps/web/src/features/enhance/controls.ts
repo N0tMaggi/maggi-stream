@@ -1,5 +1,5 @@
 import {
-  BUILT_IN_PRESETS, ENHANCE_CONTROLS, ENHANCE_GROUPS,
+  ENHANCE_CONTROLS, ENHANCE_GROUPS, isFrameKey,
   type EnhanceControl, type EnhanceKey, type EnhanceSettings, type PlayerCapabilities, type RangeControl,
 } from "@maggi-stream/core";
 
@@ -25,6 +25,10 @@ export function customEngineProblem(capabilities: PlayerCapabilities): string | 
 export function disabledReason(
   key: EnhanceKey, settings: EnhanceSettings, capabilities: PlayerCapabilities,
 ): string | null {
+  // The framing is no enhancement, so it does not depend on an engine.
+  if (isFrameKey(key)) {
+    return key === "aspect" && settings.fit === "stretch" ? "Has no effect while Framing is set to Stretch." : null;
+  }
   switch (key) {
     case "engine":
       return customEngineProblem(capabilities);
@@ -83,6 +87,3 @@ export function formatValue(control: EnhanceControl, value: EnhanceValue): strin
   if (control.type === "toggle") return value ? "On" : "Off";
   return control.unit ? `${value} ${control.unit}` : String(value);
 }
-
-export const ORIGINAL_PRESET_ID = "original";
-export const originalPreset = BUILT_IN_PRESETS.find((preset) => preset.id === ORIGINAL_PRESET_ID) ?? BUILT_IN_PRESETS[0];

@@ -8,7 +8,16 @@
 /** Which renderer a control has an effect on. */
 export type EnhanceTarget = "webgpu" | "mpv";
 
-export interface EnhanceSettings {
+/** How the picture sits on the screen. Belongs to the film, not to a preset. */
+export interface FrameSettings {
+  fit: "fit" | "fill" | "stretch";
+  /** Shape of the whole picture as width:height, `file` for the one the file asks for. */
+  aspect: "file" | "4:3" | "5:4" | "16:9" | "1.85:1" | "2.39:1";
+  /** Enlarges around the centre, so that bars inside the file can be cut off. */
+  zoom: number;
+}
+
+export interface EnhanceSettings extends FrameSettings {
   /**
    * `native`: show the decoded picture untouched, so the GPU driver may apply
    * its own video enhancement (RTX VSR, Intel VSR).
@@ -42,7 +51,10 @@ export interface EnhanceSettings {
 }
 
 export type EnhanceKey = keyof EnhanceSettings;
-export type EnhanceGroup = "engine" | "scaling" | "cleanup" | "detail" | "grain" | "color";
+export type FrameKey = keyof FrameSettings;
+/** What a preset decides: everything except the framing. */
+export type PresetSettings = Omit<EnhanceSettings, FrameKey>;
+export type EnhanceGroup = "frame" | "engine" | "scaling" | "cleanup" | "detail" | "grain" | "color";
 
 interface ControlBase<K extends EnhanceKey> {
   key: K;
@@ -83,6 +95,7 @@ const range = (
 });
 
 export const ENHANCE_GROUPS: readonly { id: EnhanceGroup; label: string }[] = [
+  { id: "frame", label: "Picture format" },
   { id: "engine", label: "Engine" },
   { id: "scaling", label: "Upscaling" },
   { id: "cleanup", label: "Cleanup" },
@@ -92,6 +105,20 @@ export const ENHANCE_GROUPS: readonly { id: EnhanceGroup; label: string }[] = [
 ];
 
 export const ENHANCE_CONTROLS: readonly EnhanceControl[] = [
+  {
+    type: "select", key: "fit", group: "frame", label: "Framing", targets: BOTH,
+    description: "What happens when film and screen have different shapes.",
+    options: [{ value: "fit", label: "Fit" }, { value: "fill", label: "Fill" }, { value: "stretch", label: "Stretch" }],
+  },
+  {
+    type: "select", key: "aspect", group: "frame", label: "Aspect ratio", targets: BOTH,
+    description: "Corrects films that look squashed or stretched.",
+    options: [
+      { value: "file", label: "As in the file" },
+      ...["4:3", "5:4", "16:9", "1.85:1", "2.39:1"].map((ratio) => ({ value: ratio, label: ratio })),
+    ],
+  },
+  range("zoom", "frame", "Zoom", "Enlarges the picture to push black bars out of view.", [1, 2, 0.01], "×"),
   {
     type: "select", key: "engine", group: "engine", label: "Engine", targets: BOTH,
     description: "Who improves the picture.",
@@ -136,6 +163,9 @@ export const ENHANCE_CONTROLS: readonly EnhanceControl[] = [
 ];
 
 export const DEFAULT_ENHANCE: Readonly<EnhanceSettings> = Object.freeze({
+  fit: "fit",
+  aspect: "file",
+  zoom: 1,
   engine: "native",
   rtxSuperResolution: false,
   rtxHdr: false,
@@ -160,18 +190,34 @@ export const DEFAULT_ENHANCE: Readonly<EnhanceSettings> = Object.freeze({
   vignette: 0,
 });
 
+const DEFAULT_FRAME: Readonly<FrameSettings> = {
+  fit: DEFAULT_ENHANCE.fit, aspect: DEFAULT_ENHANCE.aspect, zoom: DEFAULT_ENHANCE.zoom,
+};
+
+export const isFrameKey = (key: string): key is FrameKey => Object.hasOwn(DEFAULT_FRAME, key);
+
+/** Leaves out the framing. */
+export function presetSettings(settings: PresetSettings): PresetSettings {
+  return Object.fromEntries(Object.entries(settings).filter(([key]) => !isFrameKey(key))) as unknown as PresetSettings;
+}
+
+/** The settings of a preset with the framing that is in use. */
+export function withFraming(preset: PresetSettings, { fit, aspect, zoom }: FrameSettings): EnhanceSettings {
+  return { ...preset, fit, aspect, zoom };
+}
+
 export interface EnhancePreset {
   id: string;
   name: string;
   description: string;
   builtIn: boolean;
-  settings: EnhanceSettings;
+  settings: PresetSettings;
 }
 
 const preset = (
-  id: string, name: string, description: string, settings: Partial<EnhanceSettings>,
+  id: string, name: string, description: string, settings: Partial<PresetSettings>,
 ): EnhancePreset => ({
-  id, name, description, builtIn: true, settings: { ...DEFAULT_ENHANCE, ...settings },
+  id, name, description, builtIn: true, settings: presetSettings({ ...DEFAULT_ENHANCE, ...settings }),
 });
 
 export const BUILT_IN_PRESETS: readonly EnhancePreset[] = [

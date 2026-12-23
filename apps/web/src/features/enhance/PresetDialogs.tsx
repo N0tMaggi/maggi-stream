@@ -1,4 +1,4 @@
-import type { EnhancePreset, EnhanceSettings } from "@maggi-stream/core";
+import type { EnhancePreset, PresetSettings } from "@maggi-stream/core";
 import { useState, type FormEvent } from "react";
 import { Button } from "../../ui/Button.tsx";
 import { Dialog } from "../../ui/Dialog.tsx";
@@ -8,7 +8,7 @@ import { MAX_PRESET_NAME } from "../settings/schema.ts";
 import { changePreset, createPreset, deletePreset } from "./pictureStore.ts";
 
 export type PresetTask =
-  | { kind: "create"; settings: EnhanceSettings; onCreated(preset: EnhancePreset): void }
+  | { kind: "create"; settings: PresetSettings; onCreated(preset: EnhancePreset): void }
   | { kind: "rename"; preset: EnhancePreset }
   | { kind: "delete"; preset: EnhancePreset };
 

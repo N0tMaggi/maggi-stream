@@ -142,6 +142,7 @@ export class WebPlayer implements PlayerBackend {
   }
 
   setEnhance(settings: EnhanceSettings): void {
+    this.#surface.setFrame(settings);
     this.#enhancer.setSettings(settings);
   }
 
@@ -163,7 +164,7 @@ export class WebPlayer implements PlayerBackend {
     const { videoWidth, videoHeight } = this.#video;
     const { droppedVideoFrames, totalVideoFrames } = this.#video.getVideoPlaybackQuality();
     const { renderer, frameTimeMs, avSyncMs, skippedFrames } = this.#enhancer.stats();
-    const output = this.#surface.pictureRect();
+    const output = this.#surface.framing().visible;
     return {
       sourceWidth: videoWidth,
       sourceHeight: videoHeight,

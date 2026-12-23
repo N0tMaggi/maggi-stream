@@ -28,6 +28,7 @@ export interface PlayerCapabilities {
 export interface PlayerStats {
   sourceWidth: number;
   sourceHeight: number;
+  /** The visible part of the picture in device pixels. */
   outputWidth: number;
   outputHeight: number;
   droppedFrames: number;

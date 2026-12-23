@@ -20,6 +20,7 @@ export interface PictureText {
 
 export const PICTURE_TEXT_DE: PictureText = {
   groups: {
+    frame: { label: "Bildformat", help: "Legt fest, wie der Film auf deinem Bildschirm sitzt. Wirkt mit beiden Engines. Presets lassen es, wie es ist." },
     engine: { label: "Engine", help: "Legt fest, wer das Bild bearbeitet: dein Grafiktreiber oder maggi-stream." },
     scaling: { label: "Hochskalieren", help: "Vergrößert den Film auf die Größe deines Bildschirms." },
     cleanup: { label: "Bereinigen", help: "Entfernt Schäden durch Komprimierung, bevor das Bild vergrößert wird." },
@@ -28,10 +29,25 @@ export const PICTURE_TEXT_DE: PictureText = {
     color: { label: "Farbe", help: "Passt Licht und Farbe an deinen Bildschirm und Geschmack an." },
   },
   controls: {
+    fit: {
+      label: "Einpassung",
+      description: "Was passiert, wenn Film und Bildschirm verschieden geformt sind.",
+      help: "Ein alter 4:3-Film hat nicht die Form eines breiten Bildschirms, und ein Kinofilm ist oft breiter als er. Hier wählst du zwischen Balken, abgeschnittenen Rändern und Verzerrung. Bleiben mit „Füllen“ schwarze Balken sichtbar, gehören sie zur Datei: Dann hilft „Zoom“.",
+    },
+    aspect: {
+      label: "Seitenverhältnis",
+      description: "Korrigiert Filme, die gestaucht oder gestreckt aussehen.",
+      help: "Nur nötig, wenn Gesichter oder Kreise zu breit oder zu schmal aussehen, weil in der Datei die falsche Form steht. Das ganze Bild wird in die gewählte Form gebracht. Mit „Strecken“ hat es keine Wirkung. Um Balken bei einem Film loszuwerden, der richtig aussieht, nimm stattdessen „Einpassung“.",
+    },
+    zoom: {
+      label: "Zoom",
+      description: "Vergrößert das Bild und schiebt so schwarze Balken hinaus.",
+      help: "Manche Dateien enthalten schwarze Balken als Teil des Bildes. Erhöhe den Zoom, bis sie weg sind. Das Bild wächst gleichmäßig aus der Mitte, und was den Bildschirm verlässt, wird abgeschnitten. Ein 2,39:1-Film in einer 16:9-Datei braucht auf einem ebenso breiten Bildschirm etwa 1,35. Untertitel, die der Player selbst zeichnet, bleiben immer ganz sichtbar.",
+    },
     engine: {
       label: "Engine",
       description: "Wer das Bild verbessert.",
-      help: "Das ist der Hauptschalter. Alle Einstellungen in den Gruppen darunter wirken nur mit „Eigene“. Alles läuft live auf deiner Grafikkarte, die Datei auf dem Server wird nie verändert.",
+      help: "Das ist der Hauptschalter. Alle Einstellungen in den Gruppen darunter wirken nur mit „Eigene“. „Bildformat“ wirkt mit beiden. Alles läuft live auf deiner Grafikkarte, die Datei auf dem Server wird nie verändert.",
     },
     rtxSuperResolution: {
       label: "RTX Super Resolution",
@@ -140,8 +156,21 @@ export const PICTURE_TEXT_DE: PictureText = {
     },
   },
   options: {
+    fit: {
+      fit: { label: "Einpassen", help: "Zeigt das ganze Bild. Schwarze Balken füllen den Rest des Bildschirms." },
+      fill: { label: "Füllen", help: "Füllt den Bildschirm ohne Verzerrung. Ränder, die nicht passen, werden abgeschnitten." },
+      stretch: { label: "Strecken", help: "Füllt den Bildschirm mit dem ganzen Bild. Gesichter wirken zu breit oder zu schmal." },
+    },
+    aspect: {
+      "file": { label: "Wie in der Datei", help: "Die Form, die in der Datei steht. Richtig für fast jeden Film." },
+      "4:3": { label: "4:3", help: "Altes Fernsehen und frühes Kino." },
+      "5:4": { label: "5:4", help: "Fast quadratisch, von alten Computerbildschirmen." },
+      "16:9": { label: "16:9", help: "Fernsehen und die meisten Serien von heute." },
+      "1.85:1": { label: "1,85:1", help: "Kinoformat, etwas breiter als 16:9." },
+      "2.39:1": { label: "2,39:1", help: "Sehr breites Kinoformat." },
+    },
     engine: {
-      native: { label: "Treiber", help: "Dein Grafiktreiber zeigt das Bild. maggi-stream verändert nichts, der Treiber kann selbst hochskalieren, etwa mit RTX Video. Braucht am wenigsten Leistung." },
+      native: { label: "Treiber", help: "Dein Grafiktreiber zeigt das Bild. maggi-stream wendet nur das Bildformat an, der Treiber kann selbst hochskalieren, etwa mit RTX Video. Braucht am wenigsten Leistung." },
       custom: { label: "Eigene", help: "maggi-stream verbessert jedes Bild live auf deiner Grafikkarte, mit allen Einstellungen darunter. Braucht mehr Leistung." },
     },
     upscaler: {

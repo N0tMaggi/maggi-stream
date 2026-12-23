@@ -43,6 +43,12 @@ Errors are JSON: `{ "error": { "code": ApiError["code"], "message": string } }`.
 `ENHANCE_CONTROLS` in `packages/core/src/enhance.ts` describes every setting once.
 UI, validation, WebGPU and mpv follow that table. Adding a setting starts there.
 
+The picture format (`fit`, `aspect`, `zoom`) belongs to the film. Presets do not
+contain it, and it works with both engines. `framePicture` in
+`packages/core/src/framing.ts` decides where the picture is. The `<video>`
+element gets that place through its position and size only, and the custom
+pipeline processes just the part that is on screen.
+
 On the web, RTX Video is applied by the browser and the driver to a plain
 `<video>` element. A site can neither enable nor detect it, and it cannot be
 combined with the custom pipeline. On the desktop, mpv can run both in sequence.

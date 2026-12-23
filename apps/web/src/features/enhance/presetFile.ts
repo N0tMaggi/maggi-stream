@@ -1,4 +1,6 @@
-import { ENHANCE_CONTROLS, sanitizeEnhance, type EnhancePreset, type EnhanceSettings } from "@maggi-stream/core";
+import {
+  ENHANCE_CONTROLS, isFrameKey, presetSettings, sanitizeEnhance, type EnhancePreset, type PresetSettings,
+} from "@maggi-stream/core";
 import { asFields, MAX_OWN_PRESETS, ownPreset, parsePresetName } from "../settings/schema.ts";
 
 const FORMAT = "maggi-stream-presets";
@@ -6,16 +8,17 @@ const MAX_FILE_BYTES = 512 * 1024;
 
 type NamedSettings = Pick<EnhancePreset, "name" | "settings">;
 
-/** The format of exported files and of "Copy settings". */
+/** The format of exported files and of "Copy settings". Holds no framing, like every preset. */
 export function serializePresets(presets: readonly NamedSettings[]): string {
   return JSON.stringify(
-    { format: FORMAT, version: 1, presets: presets.map(({ name, settings }) => ({ name, settings })) },
+    { format: FORMAT, version: 1, presets: presets.map(({ name, settings }) => ({ name, settings: presetSettings(settings) })) },
     null,
     2,
   );
 }
 
-const hasKnownSetting = (settings: Record<string, unknown>) => ENHANCE_CONTROLS.some(({ key }) => key in settings);
+const hasKnownSetting = (settings: Record<string, unknown>) =>
+  ENHANCE_CONTROLS.some(({ key }) => !isFrameKey(key) && key in settings);
 
 /** Throws an `Error` whose message can be shown as it is. */
 export function parsePresetFile(text: string): EnhancePreset[] {
@@ -58,5 +61,5 @@ export function downloadPresets(presets: readonly EnhancePreset[]): void {
 
 const fileName = (name: string) => name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "preset";
 
-export const copySettings = (name: string, settings: EnhanceSettings): Promise<void> =>
+export const copySettings = (name: string, settings: PresetSettings): Promise<void> =>
   navigator.clipboard.writeText(serializePresets([{ name, settings }]));

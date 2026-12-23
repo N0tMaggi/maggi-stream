@@ -76,7 +76,7 @@ export class SubtitleOverlay {
 
   #createBox(cue: VTTCue): HTMLElement {
     const box = document.createElement("div");
-    box.style.cssText = "font-size:calc(max(4.6cqh, 14px) * var(--subtitle-scale, 1));line-height:1.3;"
+    box.style.cssText = "font-size:calc(max(4.6cqmin, 14px) * var(--subtitle-scale, 1));line-height:1.3;"
       + "font-weight:500;color:#fff;white-space:pre-line;"
       + "text-shadow:0 0 .12em #000,0 0 .12em #000,0 .06em .2em #000;";
     box.style.textAlign = ALIGNMENT[cue.align];

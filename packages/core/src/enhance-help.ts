@@ -5,6 +5,7 @@ type ChoiceKey = { [K in EnhanceKey]: EnhanceSettings[K] extends string ? K : ne
 
 /** What each group is for, in one sentence. */
 export const GROUP_HELP: Readonly<Record<EnhanceGroup, string>> = {
+  frame: "Decides how the film sits on your screen. Works with both engines. Presets leave it as it is.",
   engine: "Decides who works on the picture: your graphics driver or maggi-stream.",
   scaling: "Enlarges the film to the size of your screen.",
   cleanup: "Removes damage from compression before the picture is enlarged.",
@@ -15,8 +16,14 @@ export const GROUP_HELP: Readonly<Record<EnhanceGroup, string>> = {
 
 /** Explains every setting to people who have never heard of it: effect, use and drawbacks. */
 export const ENHANCE_HELP: Readonly<Record<EnhanceKey, string>> = {
+  fit:
+    "An old 4:3 film does not have the shape of a wide screen, and a cinema film is often wider than it. Here you choose between bars, cut off edges and distortion. If black bars stay visible with Fill, they are part of the file: use Zoom then.",
+  aspect:
+    "Only needed when faces or circles look too wide or too narrow because the file stores the wrong shape. The whole picture is brought into the chosen shape. It has no effect with Stretch. To get rid of bars around a film that looks right, use Framing instead.",
+  zoom:
+    "Some files contain black bars as part of the picture. Raise the zoom until they are gone. The picture grows evenly from the center, and whatever leaves the screen is cut off. A 2.39:1 film inside a 16:9 file needs about 1.35 on an equally wide screen. Subtitles that the player draws itself always stay fully visible.",
   engine:
-    "This is the main switch. All settings in the groups below only work with Custom. Everything runs live on your own graphics card, the file on the server is never changed.",
+    "This is the main switch. All settings in the groups below only work with Custom. Picture format works with both. Everything runs live on your own graphics card, the file on the server is never changed.",
   rtxSuperResolution:
     "NVIDIA's own AI upscaling. It enlarges the picture and smooths compression damage. It works with both engines: with Custom it runs first and the settings below refine its result. It has no effect when the film already fills the screen in its own resolution.",
   rtxHdr:
@@ -63,8 +70,21 @@ export const ENHANCE_HELP: Readonly<Record<EnhanceKey, string>> = {
 
 /** Explains every choice of the settings that have some. */
 export const OPTION_HELP: { readonly [K in ChoiceKey]: Readonly<Record<EnhanceSettings[K], string>> } = {
+  fit: {
+    fit: "Shows the whole picture. Black bars fill the rest of the screen.",
+    fill: "Fills the screen without distortion. Edges that do not fit are cut off.",
+    stretch: "Fills the screen with the whole picture. Faces look too wide or too narrow.",
+  },
+  aspect: {
+    "file": "The shape the file asks for. Right for almost every film.",
+    "4:3": "Old television and early cinema.",
+    "5:4": "Almost square, from old computer screens.",
+    "16:9": "Television and most series today.",
+    "1.85:1": "Cinema format, slightly wider than 16:9.",
+    "2.39:1": "Very wide cinema format.",
+  },
   engine: {
-    native: "Your graphics driver shows the picture. maggi-stream changes nothing, and the driver can add its own upscaling, such as RTX Video. Needs the least power.",
+    native: "Your graphics driver shows the picture. maggi-stream only applies the picture format, and the driver can add its own upscaling, such as RTX Video. Needs the least power.",
     custom: "maggi-stream improves every frame live on your graphics card, with all the settings below. Needs more power.",
   },
   upscaler: {

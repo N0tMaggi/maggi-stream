@@ -56,3 +56,28 @@ export function usePlayer(host: RefObject<HTMLElement | null>): { player: ReadyP
 export function usePlayback<T>(controller: PlaybackController, select: (snapshot: PlaybackSnapshot) => T): T {
   return useSyncExternalStore(controller.subscribe, () => select(controller.getSnapshot()));
 }
+
+const DEFAULT_ASPECT = 16 / 9;
+
+/** Shape of the running video. The pixel count in the library is only a first guess, since pixels need not be square. */
+export function useAspect(controller: PlaybackController): number {
+  const source = usePlayback(controller, (snapshot) => snapshot.source);
+  const status = usePlayback(controller, ({ player }) => player.status);
+  const [measured, setMeasured] = useState<number | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    controller.backend.stats().then(
+      ({ sourceWidth, sourceHeight }) => {
+        if (!cancelled) setMeasured(sourceWidth > 0 && sourceHeight > 0 ? sourceWidth / sourceHeight : null);
+      },
+      () => undefined,
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [controller, source, status]);
+
+  const video = source?.version.video;
+  return measured ?? (video && video.width > 0 && video.height > 0 ? video.width / video.height : DEFAULT_ASPECT);
+}

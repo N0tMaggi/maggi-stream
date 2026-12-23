@@ -13,7 +13,7 @@ const ROUNDS = 4;
   let at = vec2i(in.position.xy);
   var color = load(image, at);
   let limit = mix(1.2, 9.0, params.deband) / 255.0;
-  let reach = params.sourceHeight / 90.0;
+  let reach = params.frameHeight / 90.0;
   for (var round = 1; round <= ROUNDS; round++) {
     let random = random3(at, u32(round));
     let angle = random.x * 6.2831853;

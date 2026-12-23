@@ -1,6 +1,6 @@
-import { BUILT_IN_PRESETS, DEFAULT_ENHANCE, type EnhanceSettings } from "@maggi-stream/core";
+import { BUILT_IN_PRESETS, DEFAULT_ENHANCE, type EnhanceSettings, type Size } from "@maggi-stream/core";
 import { describe, expect, it } from "vitest";
-import { renderSize, type Layout, type Size } from "./geometry.ts";
+import { renderSize, type Layout } from "./geometry.ts";
 import { PASSES } from "./passes/index.ts";
 import { assignTextures, buildPlan } from "./plan.ts";
 
@@ -8,8 +8,9 @@ const HD: Size = { width: 1280, height: 720 };
 const QHD: Size = { width: 2560, height: 1440 };
 
 function layoutFor(source: Size, display: Size, scale = 1): Layout {
+  const whole = { x: 0, y: 0, ...display };
   return {
-    canvas: display, source, display: { x: 0, y: 0, ...display },
+    canvas: display, frame: source, source: { x: 0, y: 0, ...source }, display: whole, image: whole,
     render: renderSize(display, scale, { maxDimension: 8192, maxPixels: 5120 * 2880 }),
   };
 }

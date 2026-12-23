@@ -1,4 +1,4 @@
-import type { Size } from "./geometry.ts";
+import type { Size } from "@maggi-stream/core";
 
 export interface FrameInfo {
   /** Pixel grid as stored in the file, which matters for the 8x8 blocks. */

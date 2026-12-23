@@ -1,20 +1,16 @@
-export interface Size {
-  width: number;
-  height: number;
-}
+import type { Framing, Rect, Size } from "@maggi-stream/core";
 
-export interface Rect extends Size {
-  x: number;
-  y: number;
-}
-
-/** Everything a render plan needs to know about sizes, in device pixels. */
+/** Everything a render plan needs to know about sizes, in device pixels unless noted. */
 export interface Layout {
   canvas: Size;
-  /** Where the picture sits inside the canvas. */
+  /** The part of the picture that is on screen. */
   display: Rect;
   /** Pixel grid of the decoded frame. */
-  source: Size;
+  frame: Size;
+  /** The part of the frame that is processed, in frame pixels. */
+  source: Rect;
+  /** Where that part lies on the canvas. Reaches slightly beyond it where the picture is cut off. */
+  image: Rect;
   /** Resolution the detail passes run at. */
   render: Size;
 }
@@ -24,30 +20,59 @@ export interface RenderLimits {
   maxPixels: number;
 }
 
-/** Centres a picture of the given aspect ratio inside `outer` without cropping. */
-export function letterbox(outer: Size, aspect: number): Rect {
-  const width = Math.max(1, Math.min(outer.width, Math.round(outer.height * aspect)));
-  const height = Math.max(1, Math.min(outer.height, Math.round(outer.width / aspect)));
+/** Compression works in blocks of this size, so a cropped frame has to start at one. */
+const BLOCK = 8;
+/** Frame pixels kept beyond the screen, so that filters do not see the cut. */
+const MARGIN = 16;
+
+interface Span {
+  start: number;
+  length: number;
+}
+
+/** One axis of the crop: the frame pixels needed for the visible span, and where they lie on the canvas. */
+function cropSpan(frame: number, picture: Span, visible: Span): { source: Span; image: Span } {
+  const scale = picture.length / frame;
+  const outward = visible.start - picture.start;
+  const from = Math.max(0, Math.floor((outward / scale - MARGIN) / BLOCK) * BLOCK);
+  const to = Math.min(frame, Math.ceil(((outward + visible.length) / scale + MARGIN) / BLOCK) * BLOCK);
+  const start = Math.round(from * scale);
   return {
-    x: Math.floor((outer.width - width) / 2),
-    y: Math.floor((outer.height - height) / 2),
-    width,
-    height,
+    source: { start: from, length: to - from },
+    image: { start: picture.start + start, length: Math.max(1, Math.round(to * scale) - start) },
   };
 }
 
-/** Scales the display size and keeps the result inside the device limits. */
-export function renderSize(display: Size, scale: number, limits: RenderLimits): Size {
+/** Plans the sizes so that hardly any work goes into parts of the picture that are cut off. */
+export function layoutFor(
+  canvas: Size, frame: Size, { picture, visible }: Framing, scale: number, limits: RenderLimits,
+): Layout {
+  const across = cropSpan(
+    frame.width, { start: picture.x, length: picture.width }, { start: visible.x, length: visible.width });
+  const down = cropSpan(
+    frame.height, { start: picture.y, length: picture.height }, { start: visible.y, length: visible.height });
+  const rect = (x: Span, y: Span): Rect => ({ x: x.start, y: y.start, width: x.length, height: y.length });
+  const image = rect(across.image, down.image);
+  return {
+    canvas, display: visible, frame, source: rect(across.source, down.source), image,
+    render: renderSize(image, scale, limits),
+  };
+}
+
+/** Scales the image size and keeps the result inside the device limits. */
+export function renderSize(image: Size, scale: number, limits: RenderLimits): Size {
   const allowed = Math.min(
     scale,
-    limits.maxDimension / display.width,
-    limits.maxDimension / display.height,
-    Math.sqrt(limits.maxPixels / (display.width * display.height)),
+    limits.maxDimension / image.width,
+    limits.maxDimension / image.height,
+    Math.sqrt(limits.maxPixels / (image.width * image.height)),
   );
   return {
-    width: Math.max(1, Math.floor(display.width * allowed)),
-    height: Math.max(1, Math.floor(display.height * allowed)),
+    width: Math.max(1, Math.floor(image.width * allowed)),
+    height: Math.max(1, Math.floor(image.height * allowed)),
   };
 }
 
 export const sameSize = (a: Size, b: Size): boolean => a.width === b.width && a.height === b.height;
+
+export const sizeOf = ({ width, height }: Size): Size => ({ width, height });

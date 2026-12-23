@@ -17,6 +17,39 @@ Not sure where to start? Pick a preset and turn on **Compare split view**: the l
 - **Film**: Soft cleanup with visible grain.
 - **Anime**: Clean lines and flat areas without banding.
 
+## Picture format
+
+Decides how the film sits on your screen. Works with both engines. Presets leave it as it is.
+
+### Framing
+
+What happens when film and screen have different shapes. Default Fit.
+
+An old 4:3 film does not have the shape of a wide screen, and a cinema film is often wider than it. Here you choose between bars, cut off edges and distortion. If black bars stay visible with Fill, they are part of the file: use Zoom then.
+
+- **Fit**: Shows the whole picture. Black bars fill the rest of the screen.
+- **Fill**: Fills the screen without distortion. Edges that do not fit are cut off.
+- **Stretch**: Fills the screen with the whole picture. Faces look too wide or too narrow.
+
+### Aspect ratio
+
+Corrects films that look squashed or stretched. Default As in the file.
+
+Only needed when faces or circles look too wide or too narrow because the file stores the wrong shape. The whole picture is brought into the chosen shape. It has no effect with Stretch. To get rid of bars around a film that looks right, use Framing instead.
+
+- **As in the file**: The shape the file asks for. Right for almost every film.
+- **4:3**: Old television and early cinema.
+- **5:4**: Almost square, from old computer screens.
+- **16:9**: Television and most series today.
+- **1.85:1**: Cinema format, slightly wider than 16:9.
+- **2.39:1**: Very wide cinema format.
+
+### Zoom
+
+Enlarges the picture to push black bars out of view. Range 1 to 2 ×, default 1.
+
+Some files contain black bars as part of the picture. Raise the zoom until they are gone. The picture grows evenly from the center, and whatever leaves the screen is cut off. A 2.39:1 film inside a 16:9 file needs about 1.35 on an equally wide screen. Subtitles that the player draws itself always stay fully visible.
+
 ## Engine
 
 Decides who works on the picture: your graphics driver or maggi-stream.
@@ -25,9 +58,9 @@ Decides who works on the picture: your graphics driver or maggi-stream.
 
 Who improves the picture. Default Driver.
 
-This is the main switch. All settings in the groups below only work with Custom. Everything runs live on your own graphics card, the file on the server is never changed.
+This is the main switch. All settings in the groups below only work with Custom. Picture format works with both. Everything runs live on your own graphics card, the file on the server is never changed.
 
-- **Driver**: Your graphics driver shows the picture. maggi-stream changes nothing, and the driver can add its own upscaling, such as RTX Video. Needs the least power.
+- **Driver**: Your graphics driver shows the picture. maggi-stream only applies the picture format, and the driver can add its own upscaling, such as RTX Video. Needs the least power.
 - **Custom**: maggi-stream improves every frame live on your graphics card, with all the settings below. Needs more power.
 
 ### RTX Super Resolution (desktop app only)

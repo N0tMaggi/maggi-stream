@@ -1,4 +1,4 @@
-import { BUILT_IN_PRESETS, DEFAULT_ENHANCE, type EnhancePreset } from "@maggi-stream/core";
+import { BUILT_IN_PRESETS, DEFAULT_ENHANCE, presetSettings, type EnhancePreset } from "@maggi-stream/core";
 import { clsx } from "clsx";
 import { Columns2, Copy, Download, Pencil, RotateCcw, Save, Trash2, X } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
@@ -71,7 +71,7 @@ export function PicturePanel({ picture, comparing, onCompare, onCopy, onReset, o
                     key={control.key}
                     control={control}
                     value={settings[control.key]}
-                    resetValue={(picture.preset?.settings ?? DEFAULT_ENHANCE)[control.key]}
+                    resetValue={{ ...DEFAULT_ENHANCE, ...picture.preset?.settings }[control.key]}
                     disabled={problem !== null}
                     reason={reason ? null : problem}
                     onChange={(value) => picture.setValue(control.key, value)}
@@ -120,7 +120,7 @@ function Presets({ picture, onTask }: { picture: PictureControls; onTask(task: P
         <div className="flex items-center gap-1">
           <span className="flex-1 truncate text-sm">{selected.name}</span>
           {picture.changed && (
-            <IconButton label={`Save changes to ${selected.name}`} onClick={() => changePreset(selected.id, { settings: picture.settings })}><Save /></IconButton>
+            <IconButton label={`Save changes to ${selected.name}`} onClick={() => changePreset(selected.id, { settings: presetSettings(picture.settings) })}><Save /></IconButton>
           )}
           <IconButton label={`Rename ${selected.name}`} onClick={() => onTask({ kind: "rename", preset: selected })}><Pencil /></IconButton>
           <IconButton label={`Export ${selected.name}`} onClick={() => downloadPresets([selected])}><Download /></IconButton>
@@ -157,7 +157,7 @@ function PresetChip({ preset, picture }: { preset: EnhancePreset; picture: Pictu
 function EngineNotice({ picture: { settings, capabilities, setValue } }: { picture: PictureControls }) {
   const problem = customEngineProblem(capabilities);
   if (problem) {
-    return settings.engine === "custom" ? <Notice>{`${problem} The picture is shown without changes.`}</Notice> : null;
+    return settings.engine === "custom" ? <Notice>{`${problem} Only the picture format still applies.`}</Notice> : null;
   }
   if (settings.engine === "custom") return null;
   return (

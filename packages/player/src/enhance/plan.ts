@@ -1,5 +1,5 @@
-import type { EnhanceSettings } from "@maggi-stream/core";
-import { sameSize, type Layout, type Size } from "./geometry.ts";
+import type { PresetSettings, Size } from "@maggi-stream/core";
+import { sameSize, sizeOf, type Layout } from "./geometry.ts";
 import { CLARITY_REDUCTION } from "./params.ts";
 
 export type PassId =
@@ -40,7 +40,7 @@ class PlanBuilder {
   }
 }
 
-function addCleanup(plan: PlanBuilder, image: number, settings: EnhanceSettings, size: Size): number {
+function addCleanup(plan: PlanBuilder, image: number, settings: PresetSettings, size: Size): number {
   let result = image;
   if (settings.deblock > 0) {
     result = plan.add("deblock-h", [result], size);
@@ -60,7 +60,7 @@ function addEdgeDirected(plan: PlanBuilder, image: number, source: Size, target:
   return plan.add("edge-crispen", [refined, field], target);
 }
 
-function addScaling(plan: PlanBuilder, image: number, settings: EnhanceSettings, target: Size): number {
+function addScaling(plan: PlanBuilder, image: number, settings: PresetSettings, target: Size): number {
   const source = plan.steps[image]!.size;
   if (sameSize(source, target)) return image;
   const enlarges = target.width >= source.width && target.height >= source.height;
@@ -98,14 +98,16 @@ function addSharpen(plan: PlanBuilder, image: number, cleaned: number, source: S
 }
 
 /** Lists the passes these settings need, in execution order. */
-export function buildPlan(settings: EnhanceSettings, { source, display, render, canvas }: Layout): PlanStep[] {
+export function buildPlan(settings: PresetSettings, layout: Layout): PlanStep[] {
+  const { render, canvas } = layout;
+  const source = sizeOf(layout.source);
   const plan = new PlanBuilder();
   const original = plan.add("import", [], source);
   const cleaned = addCleanup(plan, original, settings, source);
   let image = addScaling(plan, cleaned, settings, render);
   if (settings.clarity > 0) image = addClarity(plan, image, render);
   if (settings.sharpen > 0) image = addSharpen(plan, image, cleaned, source, render);
-  image = plan.resample("lanczos", image, { width: display.width, height: display.height });
+  image = plan.resample("lanczos", image, sizeOf(layout.image));
   plan.add("present", [image, original], canvas, "canvas");
   return plan.steps;
 }

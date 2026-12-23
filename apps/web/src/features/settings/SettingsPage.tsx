@@ -1,5 +1,6 @@
 import { BUILT_IN_PRESETS } from "@maggi-stream/core";
 import type { ReactNode } from "react";
+import { usePlatform } from "../../platform/platform.ts";
 import { PageHeader } from "../../ui/PageHeader.tsx";
 import { Select } from "../../ui/Select.tsx";
 import { Switch } from "../../ui/Switch.tsx";
@@ -18,55 +19,65 @@ const LANGUAGE_OPTIONS = LANGUAGES.map(({ code, label }) => ({ value: code, labe
 
 export function Component() {
   const playback = useSettings((settings) => settings.playback);
+  const { kind } = usePlatform();
   return (
-    <div className="max-w-3xl">
+    <div className="@container mx-auto max-w-6xl">
       <PageHeader title="Settings" />
-      <Section title="Picture">
-        <DefaultPreset />
-        <OwnPresets />
-      </Section>
-      <Section title="Playback">
-        <Row title="Audio language" description="Used when the title has a matching track.">
-          <Select
-            label="Audio language"
-            value={playback.audioLanguage ?? FROM_FILE}
-            options={[{ value: FROM_FILE, label: "As in the file" }, ...LANGUAGE_OPTIONS]}
-            onChange={(value) => updatePlaybackDefaults({ audioLanguage: value || null })}
-          />
-        </Row>
-        <Row title="Subtitles" description="Shown from the start when the title has them.">
-          <Select
-            label="Subtitles"
-            value={playback.subtitleLanguage ?? FROM_FILE}
-            options={[{ value: FROM_FILE, label: "As in the file" }, { value: "off", label: "Off" }, ...LANGUAGE_OPTIONS]}
-            onChange={(value) => updatePlaybackDefaults({ subtitleLanguage: value || null })}
-          />
-        </Row>
-        <Row title="Subtitle size" description="Applies to text subtitles.">
-          <Select
-            label="Subtitle size"
-            value={String(playback.subtitleScale)}
-            options={SUBTITLE_SIZES}
-            onChange={(value) => updatePlaybackDefaults({ subtitleScale: Number(value) })}
-          />
-        </Row>
-        <Row title="Quality" description="A limit makes the server convert files above it. Original looks best.">
-          <Select
-            label="Quality"
-            value={qualityValue(playback.maxBitrate)}
-            options={QUALITY_OPTIONS}
-            onChange={(value) => updatePlaybackDefaults({ maxBitrate: qualityBitrate(value) })}
-          />
-        </Row>
-        <Row title="Play the next episode" description="Starts it a few seconds after an episode ends.">
-          <Switch
-            label="Play the next episode"
-            checked={playback.autoplayNext}
-            onChange={(autoplayNext) => updatePlaybackDefaults({ autoplayNext })}
-          />
-        </Row>
-      </Section>
-      <p className="text-sm text-muted">These settings are stored in this browser only.</p>
+      {/* Two columns as soon as both have room, otherwise one below the other. */}
+      <div className="mx-auto grid max-w-3xl items-start gap-x-8 @4xl:max-w-none @4xl:grid-cols-2">
+        <div>
+          <Section title="Picture">
+            <DefaultPreset />
+            <OwnPresets />
+          </Section>
+          <Section title="Playback">
+            <Row title="Quality" description="A limit makes the server convert files above it. Original looks best.">
+              <Select
+                label="Quality"
+                value={qualityValue(playback.maxBitrate)}
+                options={QUALITY_OPTIONS}
+                onChange={(value) => updatePlaybackDefaults({ maxBitrate: qualityBitrate(value) })}
+              />
+            </Row>
+            <Row title="Play the next episode" description="Starts it a few seconds after an episode ends.">
+              <Switch
+                label="Play the next episode"
+                checked={playback.autoplayNext}
+                onChange={(autoplayNext) => updatePlaybackDefaults({ autoplayNext })}
+              />
+            </Row>
+          </Section>
+        </div>
+        <Section title="Audio and subtitles">
+          <Row title="Audio language" description="Used when the title has a matching track.">
+            <Select
+              label="Audio language"
+              value={playback.audioLanguage ?? FROM_FILE}
+              options={[{ value: FROM_FILE, label: "As in the file" }, ...LANGUAGE_OPTIONS]}
+              onChange={(value) => updatePlaybackDefaults({ audioLanguage: value || null })}
+            />
+          </Row>
+          <Row title="Subtitles" description="Shown from the start when the title has them.">
+            <Select
+              label="Subtitles"
+              value={playback.subtitleLanguage ?? FROM_FILE}
+              options={[{ value: FROM_FILE, label: "As in the file" }, { value: "off", label: "Off" }, ...LANGUAGE_OPTIONS]}
+              onChange={(value) => updatePlaybackDefaults({ subtitleLanguage: value || null })}
+            />
+          </Row>
+          <Row title="Subtitle size" description="Applies to text subtitles.">
+            <Select
+              label="Subtitle size"
+              value={String(playback.subtitleScale)}
+              options={SUBTITLE_SIZES}
+              onChange={(value) => updatePlaybackDefaults({ subtitleScale: Number(value) })}
+            />
+          </Row>
+        </Section>
+      </div>
+      <p className="mx-auto max-w-3xl text-sm text-muted @4xl:max-w-none">
+        These settings are stored {kind === "desktop" ? "on this PC" : "in this browser"} only.
+      </p>
     </div>
   );
 }

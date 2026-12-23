@@ -59,7 +59,7 @@ interface FilmSeed {
   clips: Clip[];
 }
 
-const { lowBitrate, fullHd, chart, hevc } = CLIPS;
+const { lowBitrate, fullHd, chart, classic, hevc } = CLIPS;
 
 const FILMS: FilmSeed[] = [
   { name: "Night Freight", year: 2021, genres: ["Thriller", "Crime"], rating: 7.8, officialRating: "FSK-16", tagline: "Eleven wagons. One is not on the list.", roles: ["Vera Lind", "Dispatcher"], clips: [lowBitrate, fullHd],
@@ -82,7 +82,7 @@ const FILMS: FilmSeed[] = [
     overview: "A gardener inherits an orchard whose fruit is made of glass, and with it the visitors who come at night to count." },
   { name: "Last Tram to Veldt", year: 2024, genres: ["Comedy", "Adventure"], rating: 7.0, officialRating: "FSK-6", tagline: "Next stop: unknown.", roles: ["The driver", "Seven passengers"], clips: [fullHd],
     overview: "Seven passengers and a driver miss the terminus by one stop and end up in a town that is on no timetable." },
-  { name: "Umber", year: 2009, genres: ["Thriller"], rating: 6.2, officialRating: "FSK-16", tagline: "The picture is still wet.", roles: ["Restorer", "Collector"], clips: [chart],
+  { name: "Umber", year: 2009, genres: ["Thriller"], rating: 6.2, officialRating: "FSK-16", tagline: "The picture is still wet.", roles: ["Restorer", "Collector"], clips: [classic],
     overview: "A restorer uncovers a face underneath a famous painting. It belongs to somebody she met yesterday." },
   { name: "Cold Signal", year: 2025, genres: ["Science Fiction", "Thriller"], rating: 8.0, officialRating: "FSK-16", tagline: "It was never lost.", roles: ["Station lead", "Technician"], clips: [hevc, lowBitrate],
     overview: "The crew of an Arctic station receives the emergency call of an expedition that sets out next week." },

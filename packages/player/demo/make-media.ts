@@ -18,9 +18,16 @@ const lavfi = (graph: string): string[] => ["-f", "lavfi", "-i", graph];
 const bt709 = ["-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-color_range", "tv"];
 const h264 = ["-c:v", "libx264", "-pix_fmt", "yuv420p", "-g", "48", ...bt709];
 const audio = ["-c:a", "aac", "-b:a", "96k", "-shortest", "-movflags", "+faststart"];
-const toBt709 = "scale=out_color_matrix=bt709:out_range=tv";
+const toBt709 = "scale=out_color_matrix=bt709:out_range=tv,setparams=color_primaries=bt709:color_trc=bt709";
 
 ffmpeg(...lavfi("testsrc2=size=1280x720:rate=24:duration=20"), ...tone, "-vf", toBt709, ...h264, "-crf", "12", ...audio, join(out, "pattern-720.mp4"));
+// Shapes for the picture format: old television, wide cinema, bars inside the file, pixels that are not square.
+const shape = (size: string, filter: string, name: string): void =>
+  ffmpeg(...lavfi(`testsrc2=size=${size}:rate=24:duration=20`), ...tone, "-vf", `${filter}${toBt709}`, ...h264, "-crf", "16", ...audio, join(out, name));
+shape("960x720", "", "shape-4x3.mp4");
+shape("1280x536", "", "shape-239.mp4");
+shape("1280x536", "pad=1280:720:0:92,", "shape-239-bars.mp4");
+shape("720x576", "setsar=64/45,", "shape-anamorphic.mp4");
 ffmpeg(...lavfi("smptehdbars=size=1280x720:rate=24:duration=10"), ...tone, "-vf", toBt709, ...h264, "-crf", "4", ...audio, join(out, "bars-720.mp4"));
 ffmpeg(...lavfi("gradients=size=1280x720:rate=24:duration=10:c0=0x05060a:c1=0x2a3550:nb_colors=2:speed=0.005"), ...tone, "-vf", toBt709, ...h264, "-crf", "42", ...audio, join(out, "gradient-720.mp4"));
 ffmpeg(...lavfi("testsrc2=size=1280x720:rate=24:duration=6"), "-vf", "zscale=t=smpte2084:p=2020:m=2020_ncl:tin=709:pin=709:min=709,format=yuv420p10le", "-c:v", "libx265", "-x265-params", "log-level=error:colorprim=bt2020:transfer=smpte2084:colormatrix=bt2020nc", "-tag:v", "hvc1", "-crf", "20", join(out, "hdr-720.mp4"));

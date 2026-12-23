@@ -71,6 +71,15 @@ export const CLIPS = {
     scene: chart("1280x720", 25),
     encoder: ["-c:v", "libx264", "-preset", "veryfast", "-b:v", "2M"],
   },
+  /** The shape of old television, to try the picture format. */
+  classic: {
+    name: "4:3", file: "classic-4x3.mp4", container: "mov,mp4,m4a,3gp,3g2,mj2",
+    seconds: 45, frameRate: 25, width: 960, height: 720,
+    video: { codec: "h264", profile: "High", level: 31, bitDepth: 8 },
+    audio: [ENGLISH], subtitles: TEXT_SUBTITLES,
+    scene: chart("960x720", 25),
+    encoder: ["-c:v", "libx264", "-preset", "veryfast", "-b:v", "2M"],
+  },
   /** Browsers cannot open this container and audio, so it always goes through HLS. */
   hevc: {
     name: "1080p HEVC", file: "hevc-1080p.mkv", container: "mkv",

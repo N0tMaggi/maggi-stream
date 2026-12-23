@@ -12,6 +12,7 @@ import { RateLimiter } from "./rate-limit.ts";
 import { assertSameOrigin } from "./same-origin.ts";
 import { setSecurityHeaders } from "./security-headers.ts";
 import { ServerName } from "./server-name.ts";
+import { KnownDevice } from "./session/known-device.ts";
 import { SessionRoutes } from "./session/routes.ts";
 import { SessionStore } from "./session/session-store.ts";
 import { SlowLane } from "./session/slow-lane.ts";
@@ -46,6 +47,7 @@ export function createApp({ config, staticFiles, log }: AppDependencies): Server
     loginsByIp: new RateLimiter({ limit: LOGINS_PER_IP, windowMs: LOGIN_WINDOW_MS }),
     loginsByNetwork: new RateLimiter({ limit: LOGINS_PER_NETWORK, windowMs: LOGIN_WINDOW_MS }),
     loginsByUsername: new RateLimiter({ limit: LOGINS_PER_USERNAME, windowMs: LOGIN_WINDOW_MS }),
+    knownDevice: new KnownDevice({ secret: config.sessionSecret, insecureCookie: config.insecureCookie }),
     busyUsernames: new SlowLane({ intervalMs: 2_000, maxWaiting: 5 }),
   });
 

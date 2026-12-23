@@ -72,6 +72,20 @@ describe("session", () => {
     expect(performance.now() - startedAt).toBeGreaterThan(1_900);
   });
 
+  it("lets a browser that signed in before skip the queue", async () => {
+    const { port } = await start(undefined, { TRUSTED_PROXIES: "1" });
+    const device = (await signInAs(port)).headers["set-cookie"]?.[1]?.split(";")[0] ?? "";
+    expect(device).toMatch(/^__Host-maggi_stream_device=/);
+    const attempt = (index: number, headers = {}) =>
+      signInAs(port, "demo", "demo", { ...SAME_ORIGIN, "X-Forwarded-For": `10.0.1.${index}`, ...headers });
+    for (let index = 0; index < 30; index += 1) await signInAs(port, "demo", "bad", { ...SAME_ORIGIN, "X-Forwarded-For": `10.0.0.${index}` });
+    const strangers = Array.from({ length: 6 }, (_, index) => attempt(index));
+    const startedAt = performance.now();
+    expect((await attempt(99, { Cookie: device })).status).toBe(200);
+    expect(performance.now() - startedAt).toBeLessThan(1_000);
+    expect((await Promise.race(strangers)).status).toBe(429);
+  });
+
   it("limits attempts per IPv6 /48", async () => {
     const { port } = await start(undefined, { TRUSTED_PROXIES: "1" });
     const attempt = (index: number) =>

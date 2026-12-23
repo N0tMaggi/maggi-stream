@@ -1,5 +1,5 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { Sealer } from "./seal.ts";
+import { SealedCookie } from "./sealed-cookie.ts";
 
 export interface Session {
   /** Jellyfin access token. Never leaves the server unencrypted. */
@@ -25,31 +25,25 @@ function isSession(value: unknown): value is Session {
 
 /** Keeps sessions in a sealed cookie, so the server itself holds no state. */
 export class SessionStore {
-  readonly #sealer: Sealer;
+  readonly #cookie: SealedCookie;
   readonly #lifetime: number;
-  readonly #secure: boolean;
-  readonly #name: string;
   readonly #now: () => number;
 
   constructor({ secret, lifetimeSeconds, insecureCookie, now = Date.now }: SessionStoreOptions) {
-    this.#sealer = new Sealer(secret, "session-cookie-v1");
+    this.#cookie = new SealedCookie({
+      name: "maggi_stream", purpose: "session-cookie-v1", maxAgeSeconds: lifetimeSeconds, secret, insecure: insecureCookie,
+    });
     this.#lifetime = lifetimeSeconds;
-    this.#secure = !insecureCookie;
-    this.#name = insecureCookie ? "maggi_stream_dev" : "__Host-maggi_stream";
     this.#now = now;
   }
 
   read(request: IncomingMessage): Session | null {
-    const prefix = `${this.#name}=`;
-    const cookie = request.headers.cookie?.split(";").map((part) => part.trim()).find((part) => part.startsWith(prefix));
-    if (!cookie) return null;
-    const session = this.#sealer.open(cookie.slice(prefix.length));
+    const session = this.#cookie.read(request);
     return isSession(session) && session.expiresAt > this.#seconds() ? session : null;
   }
 
   write(response: ServerResponse, session: Omit<Session, "expiresAt">): void {
-    const sealed = this.#sealer.seal({ ...session, expiresAt: this.#seconds() + this.#lifetime });
-    this.#setCookie(response, sealed, this.#lifetime);
+    this.#cookie.write(response, { ...session, expiresAt: this.#seconds() + this.#lifetime });
   }
 
   /** Extends sessions that are past half of their lifetime. */
@@ -58,12 +52,7 @@ export class SessionStore {
   }
 
   clear(response: ServerResponse): void {
-    this.#setCookie(response, "", 0);
-  }
-
-  #setCookie(response: ServerResponse, value: string, maxAge: number): void {
-    const attributes = ["Path=/", "HttpOnly", "SameSite=Strict", `Max-Age=${maxAge}`, ...(this.#secure ? ["Secure"] : [])];
-    response.setHeader("Set-Cookie", [`${this.#name}=${value}`, ...attributes].join("; "));
+    this.#cookie.clear(response);
   }
 
   #seconds(): number {

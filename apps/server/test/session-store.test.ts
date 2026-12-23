@@ -12,7 +12,7 @@ function setup(options: Partial<SessionStoreOptions> = {}) {
   });
   const write = (action: (response: ServerResponse) => void): string => {
     let header = "";
-    action({ setHeader: (_name: string, value: string) => { header = value; } } as unknown as ServerResponse);
+    action({ appendHeader: (_name: string, value: string) => { header = value; } } as unknown as ServerResponse);
     return header;
   };
   const read = (cookie: string) => store.read({ headers: { cookie } } as IncomingMessage);

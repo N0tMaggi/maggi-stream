@@ -6,6 +6,7 @@ import type { JellyfinClient } from "../jellyfin.ts";
 import type { Log } from "../log.ts";
 import type { AccessChecker } from "../proxy/access.ts";
 import type { RateLimiter } from "../rate-limit.ts";
+import type { KnownDevice } from "./known-device.ts";
 import type { SessionStore } from "./session-store.ts";
 import type { SlowLane } from "./slow-lane.ts";
 
@@ -23,6 +24,7 @@ export interface SessionRouteDependencies {
   loginsByUsername: RateLimiter;
   /** For names with many attempts: bounds guessing from many addresses, but still lets the owner in. */
   busyUsernames: SlowLane;
+  knownDevice: KnownDevice;
   log: Log;
 }
 
@@ -77,7 +79,7 @@ export class SessionRoutes {
   }
 
   async signIn(request: IncomingMessage, response: ServerResponse, ip: string): Promise<void> {
-    const { jellyfin, sessions, loginsByIp, loginsByNetwork, loginsByUsername, busyUsernames, log } = this.#deps;
+    const { jellyfin, sessions, loginsByIp, loginsByNetwork, loginsByUsername, busyUsernames, knownDevice, log } = this.#deps;
     const { username, password } = parseCredentials(await readJson(request, MAX_BODY_BYTES));
 
     const ipKey = rateLimitKey(ip);
@@ -90,7 +92,8 @@ export class SessionRoutes {
     };
     if (wait > 0) refuse(wait);
 
-    if (loginsByUsername.consume(usernameKey) > 0 && !await busyUsernames.enter(usernameKey)) refuse(BUSY_RETRY_SECONDS);
+    if (!knownDevice.isKnown(request, usernameKey)
+      && loginsByUsername.consume(usernameKey) > 0 && !await busyUsernames.enter(usernameKey)) refuse(BUSY_RETRY_SECONDS);
 
     // Jellyfin keeps one token per device, so a new id lets every browser sign in and out on its own.
     const deviceId = randomUUID();
@@ -116,6 +119,7 @@ export class SessionRoutes {
     loginsByNetwork.refund(networkKey);
     loginsByUsername.refund(usernameKey);
     sessions.write(response, { token: result.AccessToken, deviceId });
+    knownDevice.remember(response, usernameKey);
     sendJson(response, 200, { user });
   }
 

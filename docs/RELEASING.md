@@ -9,4 +9,8 @@ the Lite edition, and `SHA256SUMS.txt`.
 If a check fails or the tag does not match the version, nothing is published.
 Starting the workflow by hand builds the same files without publishing them.
 
+Installed apps update themselves from these files. The names of the setups and of
+`SHA256SUMS.txt`, and what the setups do with the arguments in
+`crates/updates/src/edition.rs`, therefore have to stay the same.
+
 The files are not signed, so Windows SmartScreen warns on the first start.

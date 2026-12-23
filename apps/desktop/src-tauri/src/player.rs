@@ -78,6 +78,10 @@ impl PlayerHost {
             .ok_or_else(|| CommandError::new("unknown", "The player has been closed."))
     }
 
+    pub fn is_open(&self) -> bool {
+        self.lock().is_some()
+    }
+
     /// Replaces a player that is still open.
     pub fn open(&self, window: &WebviewWindow, events: Channel<PageEvent>) -> Result<u32> {
         self.close(window, None);

@@ -5,7 +5,7 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{
     VK_RETURN, VK_RIGHT, VK_SPACE, VK_TAB, VK_UP,
 };
 
-use super::{Action, App, Notice, PaneId, PlayerAction, Slider, Spot};
+use super::{Action, App, PaneId, PlayerAction, Slider, Spot};
 use crate::gfx::Rect;
 use crate::menu::Menu;
 use crate::ui::window::set_cursor;
@@ -443,7 +443,7 @@ impl App {
             Timer::Rest => self.rest(),
             Timer::SaveSettings => {
                 if self.store.save().is_err() {
-                    self.notice = Some(Notice::Message(self.text.settings_not_saved));
+                    self.notice = Some(self.text.settings_not_saved);
                     self.redraw();
                 }
             }

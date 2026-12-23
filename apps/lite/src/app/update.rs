@@ -4,7 +4,7 @@ use maggi_mpv::enhance::ControlKind;
 use serde_json::Value;
 
 use super::browse::{Flag, Route};
-use super::{Action, App, Notice, PlayerAction, Slider};
+use super::{Action, App, PlayerAction, Slider};
 use crate::menu::OpenMenu;
 use crate::picture;
 use crate::text::Language;
@@ -30,16 +30,15 @@ impl App {
             Action::SignOut => self.sign_out(),
 
             Action::DismissNotice => {
-                if let Some(Notice::Update(_)) = self.notice.take() {
-                    self.updates.dismiss();
+                if self.notice.take().is_none() {
+                    self.dismiss_update();
                 }
             }
             Action::CheckUpdates => self.check_updates(),
-            Action::OpenDownload => {
-                if self.updates.open_page().is_err() {
-                    self.notice = Some(Notice::Message(self.text.update_not_opened));
-                }
-            }
+            Action::OpenDownload => self.open_download_page(),
+            Action::StartUpdate => self.start_update(),
+            Action::CancelUpdate => self.cancel_update(),
+            Action::InstallUpdate => self.install_update(),
             Action::ToggleUpdates => {
                 self.change_settings(|s| s.check_updates = !s.check_updates);
             }
@@ -170,7 +169,7 @@ impl App {
 
     /// Ends mpv and the reports to the server first. The window is hidden
     /// meanwhile, so it looks immediate.
-    fn quit(&mut self) {
+    pub fn quit(&mut self) {
         if std::mem::replace(&mut self.quitting, true) {
             return;
         }

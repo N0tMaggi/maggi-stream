@@ -13,7 +13,7 @@ import { qualityBitrate, qualityOptions, qualityValue } from "./quality.ts";
 import { Row } from "./Row.tsx";
 import { SUBTITLE_SCALES } from "./schema.ts";
 import { updatePlaybackDefaults, useSettings } from "./store.ts";
-import { UpdateRows } from "./UpdateRows.tsx";
+import { UpdateRows } from "../updates/UpdateRows.tsx";
 
 const FROM_FILE = "";
 

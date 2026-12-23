@@ -26,6 +26,9 @@
     "allow-window-maximized",
     "allow-check-for-update",
     "allow-dismiss-update",
-    "allow-open-update-page"
+    "allow-open-update-page",
+    "allow-download-update",
+    "allow-cancel-update",
+    "allow-install-update"
   ]
 }

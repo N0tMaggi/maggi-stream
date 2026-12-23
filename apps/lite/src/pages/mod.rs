@@ -9,6 +9,7 @@ mod media;
 mod search;
 mod settings;
 mod shell;
+mod update;
 mod welcome;
 
 pub use controls::picture_controls;

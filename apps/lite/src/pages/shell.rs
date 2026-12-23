@@ -3,9 +3,12 @@
 use maggi_jellyfin::LibraryKind;
 
 use super::media::NOTE;
-use super::{TITLE_BAR, WINDOW_BUTTONS, detail, home, library, search, settings, window_buttons};
+use super::update::UpdateView;
+use super::{
+    TITLE_BAR, WINDOW_BUTTONS, detail, home, library, search, settings, update, window_buttons,
+};
 use crate::app::browse::{Browse, Page, Route};
-use crate::app::{Action, App, Notice};
+use crate::app::{Action, App, Step};
 use crate::gfx::{Icon, Rect, Style, Weight};
 use crate::ui::{ButtonKind, Field, Frame, ScrollId, Target, theme};
 
@@ -21,8 +24,21 @@ pub fn draw(app: &App, frame: &mut Frame<'_>, window: Rect) {
     let wide = window.w >= WIDE;
     let sidebar = rest.take_left(if wide { SIDEBAR } else { NARROW_SIDEBAR });
     let header = rest.take_top(TITLE_BAR);
-    if let Some(notice) = app.notice {
-        draw_notice(frame, notice, rest.take_top(NOTICE));
+    // The settings show the update themselves, only without a second button.
+    let in_settings = matches!(browse.page, Page::Settings);
+    let failed = matches!(app.update.step, Step::Failed(_));
+    let announces = app.update.announced && (failed || !in_settings);
+    if let Some(message) = app.notice {
+        let view = UpdateView {
+            message: message.into(),
+            button: None,
+            other: None,
+            can_wait: true,
+        };
+        draw_notice(frame, view, frame.text.close, rest.take_top(NOTICE));
+    } else if let Some(version) = app.update.found.filter(|_| announces) {
+        let view = update::view(app, frame.text, version);
+        draw_notice(frame, view, frame.text.update_later, rest.take_top(NOTICE));
     }
 
     frame.scrolled(ScrollId::Page, rest, |frame, content| {
@@ -66,30 +82,25 @@ fn draw_header(app: &App, frame: &mut Frame<'_>, header: Rect) {
     window_buttons(app, frame, header);
 }
 
-fn draw_notice(frame: &mut Frame<'_>, notice: Notice, mut line: Rect) {
-    let text = frame.text;
+fn draw_notice(frame: &mut Frame<'_>, view: UpdateView, close: &'static str, mut line: Rect) {
     frame.canvas.fill(line, theme::SURFACE);
     let edge = Rect::new(line.x, line.bottom() - 1.0, line.w, 1.0);
     frame.canvas.fill(edge, theme::LINE);
     frame.hot(line, Target::Nothing, None);
-    let (message, tip) = match notice {
-        Notice::Message(message) => (message.to_owned(), text.close),
-        Notice::Update(version) => {
-            let message = (text.update_available)(&version.to_string());
-            (message, text.update_later)
-        }
-    };
-    let close = line.take_right(48.0).center(32.0, 32.0);
-    frame.icon_button(close, Icon::X, tip, Action::DismissNotice, false);
-    if let Notice::Update(_) = notice {
-        let label = text.update_download;
+    let end = line.take_right(48.0).center(32.0, 32.0);
+    if view.can_wait {
+        frame.icon_button(end, Icon::X, close, Action::DismissNotice, false);
+    }
+    for (label, action) in [view.button, view.other].into_iter().flatten() {
         let width = frame.button_width(label, false);
         let button = line.take_right(width).center(width, 32.0);
-        let open = Some(Action::OpenDownload);
-        frame.button_in(button, label, None, ButtonKind::Secondary, open);
+        frame.button_in(button, label, None, ButtonKind::Secondary, Some(action));
+        line.w -= 8.0;
     }
     let style = Style::new(14.0, theme::TEXT);
-    frame.canvas.label(&message, line.inset(20.0, 0.0), style);
+    frame
+        .canvas
+        .label(&view.message, line.inset(20.0, 0.0), style);
 }
 
 fn draw_sidebar(app: &App, browse: &Browse, frame: &mut Frame<'_>, bar: Rect, wide: bool) {

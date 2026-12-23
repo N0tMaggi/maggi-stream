@@ -24,6 +24,9 @@ pub enum Action {
     DismissNotice,
     CheckUpdates,
     OpenDownload,
+    StartUpdate,
+    CancelUpdate,
+    InstallUpdate,
     ToggleUpdates,
 
     Open(Route),

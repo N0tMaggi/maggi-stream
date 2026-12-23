@@ -41,7 +41,7 @@ jobs:
       - run: cargo build --release --locked -p maggi-stream-lite
       - run: ./tools/package-desktop.ps1
       # Nobody runs the installers before people download them, so try both here.
-      - name: Install, start and remove both apps
+      - name: Install, start, update and remove both apps
         run: ./tools/try-installers.ps1
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

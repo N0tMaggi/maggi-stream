@@ -7,8 +7,8 @@
 mod action;
 pub mod browse;
 mod input;
-mod notice;
 mod update;
+mod updates;
 mod welcome;
 
 use std::rc::Rc;
@@ -16,7 +16,7 @@ use std::sync::Arc;
 use std::sync::mpsc::{self, Receiver};
 
 use maggi_mpv::display::{self, NvidiaAdapter};
-use maggi_updates::Updates;
+use maggi_updates::{Edition, Updates};
 use windows::Win32::Foundation::RECT;
 use windows::Win32::Graphics::Gdi::{DIB_RGB_COLORS, HDC, SetDIBitsToDevice};
 use windows::Win32::System::Memory::{GetProcessHeap, HEAP_FLAGS, HeapCompact};
@@ -24,7 +24,7 @@ use windows::core::Result;
 
 pub use action::{Action, PlayerAction, Slider};
 pub use browse::Browse;
-pub use notice::{Notice, UpdateCheck};
+pub use updates::{Check, Step, Update};
 pub use welcome::Welcome;
 
 use crate::gfx::{Buffer, Canvas, Gfx, Rect, decode_cover};
@@ -88,9 +88,9 @@ pub struct App {
     pub welcome: Welcome,
     pub server_name: String,
     /// One line above the page, until it is closed.
-    pub notice: Option<Notice>,
+    pub notice: Option<&'static str>,
     updates: Arc<Updates>,
-    pub update_check: UpdateCheck,
+    pub update: Update,
     /// Goes into the address field as soon as it exists.
     pending_address: Option<String>,
     pub browse: Option<Browse>,
@@ -132,7 +132,7 @@ impl App {
         let store = Store::open(settings::folder());
         let language = store.settings.language.unwrap_or_else(Language::of_windows);
         let scale = window.scale();
-        let updates = Updates::load(store.folder().join("updates.json"), "maggi-stream-lite");
+        let updates = Updates::load(store.folder().join("updates.json"), Edition::Lite);
         let mut app = Self {
             window,
             remote: Remote::new(sender, window.handle().0 as isize),
@@ -148,7 +148,7 @@ impl App {
             server_name: String::new(),
             notice: None,
             updates: Arc::new(updates),
-            update_check: UpdateCheck::default(),
+            update: Update::default(),
             pending_address: None,
             browse: None,
             player: None,

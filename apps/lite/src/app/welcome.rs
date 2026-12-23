@@ -2,7 +2,7 @@
 
 use maggi_jellyfin::ServerAddress;
 
-use super::{App, Notice};
+use super::App;
 use crate::text::{address_error, address_warning, connect_error, server_error, sign_in_error};
 use crate::ui::{Field, Output};
 
@@ -114,8 +114,7 @@ impl App {
     /// Nothing of one account may be left for the next one.
     fn leave_browse(&mut self) {
         self.browse = None;
-        self.notice
-            .take_if(|notice| matches!(notice, Notice::Message(_)));
+        self.notice = None;
         self.images.clear();
         self.scrolls = Default::default();
         self.page = Output::default();

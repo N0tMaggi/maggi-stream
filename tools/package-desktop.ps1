@@ -30,7 +30,7 @@ $files = foreach ($app in 'maggi-stream', 'maggi-stream-lite') {
         $makensis = Get-Item (Join-Path $env:LOCALAPPDATA 'tauri\NSIS*\makensis.exe') |
             Sort-Object LastWriteTime | Select-Object -Last 1 -ExpandProperty FullName
         if (-not $makensis) { throw 'NSIS is missing. Run `tauri build` first.' }
-        & $makensis /V2 /WX "/DVERSION=$version" "/DEXE=$exe" "/DMPV=$mpv" "/DNOTICE=$notice" "/DOUT=$setup" (Join-Path $root 'apps\lite\installer.nsi')
+        & $makensis /V2 /WX /INPUTCHARSET UTF8 "/DVERSION=$version" "/DEXE=$exe" "/DMPV=$mpv" "/DNOTICE=$notice" "/DOUT=$setup" (Join-Path $root 'apps\lite\installer.nsi')
         if ($LASTEXITCODE -ne 0) { throw "makensis failed with exit code $LASTEXITCODE" }
     }
     Compress-Archive -Force -LiteralPath $exe, $mpv, $notice -DestinationPath $zip

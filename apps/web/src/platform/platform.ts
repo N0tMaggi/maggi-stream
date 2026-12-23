@@ -43,18 +43,43 @@ export interface WindowControls {
   startDrag(): void;
 }
 
-/** Only for apps people install themselves. Tells about new versions, installs nothing. */
+export interface NewVersion {
+  version: string;
+  /** False for a copy without a setup, which has to be replaced by hand. */
+  canInstall: boolean;
+}
+
+export type UpdateProblem = "download" | "damaged" | "disk" | "setup";
+
+/** Why an update did not work. The UI has a text for every problem. */
+export class UpdateError extends Error {
+  readonly problem: UpdateProblem;
+
+  constructor(problem: UpdateProblem) {
+    super(problem);
+    this.name = "UpdateError";
+    this.problem = problem;
+  }
+}
+
+/** Only for apps people install themselves. Downloads nothing before `download`. */
 export interface AppUpdates {
   /** The version of this app. */
   readonly installed: string;
   /** Asks at most once a day and never rejects. Returns the version to announce, `null` also after `dismiss`. */
-  refresh(): Promise<string | null>;
+  refresh(): Promise<NewVersion | null>;
   /** Asks now, also returns a dismissed version. Rejects when there is no usable answer. */
-  check(): Promise<string | null>;
+  check(): Promise<NewVersion | null>;
   /** Stops announcing the version found last. */
   dismiss(): Promise<void>;
   /** Shows the download page of the version found last in the browser. */
   openPage(): Promise<void>;
+  /** Downloads and verifies the version found last. Rejects with an `UpdateError`. */
+  download(onPercent: (percent: number) => void): Promise<void>;
+  /** Stops `download` and forgets what it has stored. */
+  cancel(): Promise<void>;
+  /** Installs the download and restarts the app. Returns false while a film is open. */
+  install(): Promise<boolean>;
 }
 
 export interface PlayerOptions {

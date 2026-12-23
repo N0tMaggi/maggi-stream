@@ -214,6 +214,18 @@ export const de: Texts = {
   updates: {
     available: (version) => `Version ${version} ist da`,
     availableHint: "Du lädst und installierst sie selbst.",
+    installHint: "Nach dem Aktualisieren startet die App neu.",
+    install: "Jetzt aktualisieren",
+    downloading: "Wird heruntergeladen",
+    ready: "Heruntergeladen und bereit.",
+    installReady: "Jetzt installieren",
+    installing: "Wird installiert. Die App startet gleich neu.",
+    problems: {
+      download: "Der Download hat nicht geklappt.",
+      damaged: "Der Download ließ sich nicht bestätigen und wurde gelöscht.",
+      disk: "Der Download ließ sich nicht speichern. Ist genug Platz frei?",
+      setup: "Die Installation ließ sich nicht starten.",
+    },
     download: "Zum Download",
     later: "Später",
     notOpened: "Der Browser konnte nicht geöffnet werden.",
@@ -224,7 +236,7 @@ export const de: Texts = {
     upToDate: "Es gibt keine neuere Version.",
     failed: "Die Suche nach neuen Versionen hat nicht geklappt. Versuch es später noch einmal.",
     automatic: "Nach neuen Versionen suchen",
-    automaticHint: "Fragt höchstens einmal am Tag bei GitHub nach. Installiert wird nichts.",
+    automaticHint: "Fragt höchstens einmal am Tag bei GitHub nach. Heruntergeladen wird erst, wenn du es willst.",
   },
 
   presets: {

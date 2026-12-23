@@ -8,7 +8,7 @@ use maggi_jellyfin::{
     Page as Part, SortBy,
 };
 
-use super::{App, Notice};
+use super::App;
 use crate::text::server_error;
 use crate::ui::{ScrollId, Timer};
 
@@ -541,7 +541,7 @@ impl App {
                     && let Load::Ready(details) = &mut detail.item
                 {
                     *flag.of(&mut details.item) = !on;
-                    app.notice = Some(Notice::Message(app.text.change_not_saved));
+                    app.notice = Some(app.text.change_not_saved);
                 }
             },
         );

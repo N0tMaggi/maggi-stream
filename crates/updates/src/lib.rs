@@ -1,18 +1,26 @@
-//! Tells whether GitHub has a newer release. Downloads and installs nothing.
+//! Tells whether GitHub has a newer release, and installs it when asked to.
 //!
-//! [`Updates::refresh`] and [`Updates::check`] block, so run them on a worker thread.
+//! [`Updates::refresh`], [`Updates::check`] and [`Updates::download`] block, so run
+//! them on a worker thread. Nothing is downloaded before [`Updates::download`].
 
 mod browser;
+mod download;
+mod edition;
 mod github;
+mod setup;
 mod version;
 
 use std::fs;
 use std::path::PathBuf;
-use std::sync::{Mutex, MutexGuard, PoisonError};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use serde::{Deserialize, Serialize};
 
+use download::Source;
+pub use edition::Edition;
+use setup::Setup;
 pub use version::Version;
 
 const DAY: u64 = 24 * 60 * 60;
@@ -32,6 +40,39 @@ pub enum Error {
     NothingNew,
     #[error("The browser could not be opened.")]
     NoBrowser,
+    #[error("This copy was not installed by the setup.")]
+    Portable,
+    #[error("The download was cancelled.")]
+    Cancelled,
+    #[error("The download does not match the checksum of the release.")]
+    Damaged,
+    #[error("The download could not be stored: {0}")]
+    Disk(std::io::Error),
+    #[error("The setup could not be started: {0}")]
+    NoSetup(std::io::Error),
+}
+
+/// What went wrong with an update, as far as the user has to know.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Problem {
+    Download,
+    Damaged,
+    Disk,
+    Setup,
+}
+
+impl Error {
+    /// `None` after [`Updates::cancel`].
+    pub fn problem(&self) -> Option<Problem> {
+        match self {
+            Self::Cancelled => None,
+            Self::Damaged => Some(Problem::Damaged),
+            Self::Disk(_) => Some(Problem::Disk),
+            Self::NoSetup(_) | Self::Portable => Some(Problem::Setup),
+            _ => Some(Problem::Download),
+        }
+    }
 }
 
 /// What is remembered between two starts.
@@ -49,25 +90,38 @@ pub struct Updates {
     address: String,
     user_agent: String,
     installed: Version,
+    edition: Edition,
+    source: Source,
+    installable: bool,
     record: Mutex<Record>,
+    cancelled: Mutex<Arc<AtomicBool>>,
+    ready: Mutex<Option<Setup>>,
 }
 
 impl Updates {
-    /// `file` keeps the time of the last check, `product` is the name GitHub sees.
+    /// `file` keeps the time of the last check, downloads get a folder beside it.
     /// A missing or broken file counts as never checked.
-    pub fn load(file: PathBuf, product: &str) -> Self {
+    pub fn load(file: PathBuf, edition: Edition) -> Self {
         let record = fs::read(&file)
             .ok()
             .and_then(|text| serde_json::from_slice(&text).ok())
             .unwrap_or_default();
         let installed = env!("CARGO_PKG_VERSION");
-        Self {
+        let user_agent = format!("{}/{installed}", edition.product());
+        let updates = Self {
             file,
             address: github::LATEST_RELEASE.into(),
-            user_agent: format!("{product}/{installed}"),
+            source: Source::github(&user_agent),
+            user_agent,
             installed: Version::parse(installed).unwrap_or_default(),
+            edition,
+            installable: edition.is_installed_copy(),
             record: Mutex::new(record),
-        }
+            cancelled: Mutex::default(),
+            ready: Mutex::default(),
+        };
+        updates.remove_leftovers();
+        updates
     }
 
     /// The version of this app. All apps of the workspace share it.
@@ -78,6 +132,8 @@ impl Updates {
     /// For the check after the start: asks GitHub at most once a day and keeps
     /// failures to itself. Returns the version to announce, if there is one.
     pub fn refresh(&self) -> Option<Version> {
+        // Right after an update its setup was still running.
+        self.remove_leftovers();
         self.refresh_at(now())
     }
 
@@ -96,6 +152,61 @@ impl Updates {
     pub fn open_page(&self) -> Result<()> {
         let version = self.available().ok_or(Error::NothingNew)?;
         browser::open(&github::release_page(version))
+    }
+
+    /// Whether [`Self::download`] and [`Self::install`] can replace this copy. A portable
+    /// one has to be replaced by hand.
+    pub fn can_install(&self) -> bool {
+        self.installable
+    }
+
+    /// Downloads and verifies the setup of the version found last and keeps it for
+    /// [`Self::install`]. Reports every new percent.
+    pub fn download(&self, on_percent: impl FnMut(u8)) -> Result<()> {
+        if !self.installable {
+            return Err(Error::Portable);
+        }
+        let version = self.available().ok_or(Error::NothingNew)?;
+        let cancelled = Arc::new(AtomicBool::new(false));
+        lock(&self.cancelled).clone_from(&cancelled);
+        let folder = self.file.with_file_name("");
+        let name = self.edition.setup_name(version);
+        let setup = self
+            .source
+            .download(version, &name, &folder, &cancelled, on_percent)?;
+        let mut ready = lock(&self.ready);
+        if cancelled.load(Ordering::Relaxed) {
+            return Err(Error::Cancelled);
+        }
+        *ready = Some(setup);
+        Ok(())
+    }
+
+    /// Stops [`Self::download`] and deletes what it has stored.
+    pub fn cancel(&self) {
+        lock(&self.cancelled).store(true, Ordering::Relaxed);
+        *lock(&self.ready) = None;
+    }
+
+    /// Starts the downloaded setup. It waits for the app to end, so end it right away.
+    /// The setup starts the new version.
+    pub fn install(&self) -> Result<()> {
+        let setup = lock(&self.ready).take().ok_or(Error::NothingNew)?;
+        setup.start(self.edition.setup_arguments())
+    }
+
+    /// Downloads of a run that has ended early, and the setup this version came from.
+    /// Files in use, such as a download of another window, cannot be deleted.
+    fn remove_leftovers(&self) {
+        let Some(entries) = self.file.parent().and_then(|p| fs::read_dir(p).ok()) else {
+            return;
+        };
+        for entry in entries.flatten() {
+            let name = entry.file_name();
+            if name.to_string_lossy().starts_with(download::FOLDER_PREFIX) {
+                let _ = fs::remove_dir_all(entry.path());
+            }
+        }
     }
 
     fn refresh_at(&self, now: u64) -> Option<Version> {
@@ -131,8 +242,12 @@ impl Updates {
     }
 
     fn lock(&self) -> MutexGuard<'_, Record> {
-        self.record.lock().unwrap_or_else(PoisonError::into_inner)
+        lock(&self.record)
     }
+}
+
+fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+    mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 fn now() -> u64 {
@@ -146,7 +261,7 @@ fn now() -> u64 {
 #[allow(clippy::unwrap_used)]
 mod tests {
     use super::*;
-    use crate::github::tests::{Server, release};
+    use crate::github::tests::{Server, ok, release};
 
     const NOW: u64 = 1_800_000_000;
 
@@ -163,7 +278,9 @@ mod tests {
             Updates {
                 address: server.address.clone(),
                 installed: Version::parse("1.2.3").unwrap(),
-                ..Updates::load(self.0.join("updates.json"), "maggi-stream")
+                installable: true,
+                source: download::tests::source(server),
+                ..Updates::load(self.0.join("updates.json"), Edition::Standard)
             }
         }
     }
@@ -180,7 +297,7 @@ mod tests {
 
     #[test]
     fn knows_its_own_version() {
-        let updates = Updates::load(PathBuf::new(), "maggi-stream");
+        let updates = Updates::load(PathBuf::new(), Edition::Standard);
         assert_eq!(updates.installed().to_string(), env!("CARGO_PKG_VERSION"));
         assert!(updates.address.starts_with("https://api.github.com/"));
     }
@@ -252,5 +369,74 @@ mod tests {
         fs::write(folder.0.join("updates.json"), "{oops").unwrap();
         let server = Server::start(release("v2.0.0"));
         assert_eq!(folder.start(&server).refresh_at(NOW), version("2.0.0"));
+    }
+
+    /// Announces `tag` and offers a setup that is only text, so it can never run.
+    fn offer(tag: &'static str) -> Server {
+        let name = format!("maggi-stream-{}-windows-x64-setup.exe", &tag[1..]);
+        Server::choose(move |path| {
+            if path == "/latest" {
+                release(tag)
+            } else if path.ends_with("SHA256SUMS.txt") {
+                download::tests::checksums(&name, "text")
+            } else {
+                ok("text")
+            }
+        })
+    }
+
+    #[test]
+    fn downloads_only_on_request_and_starts_only_what_is_ready() {
+        let folder = Folder::new("install");
+        let server = offer("v1.3.0");
+        let updates = folder.start(&server);
+        updates.refresh_at(NOW);
+        assert_eq!(server.requests().len(), 1);
+        assert!(matches!(updates.install(), Err(Error::NothingNew)));
+
+        updates.download(|_| ()).unwrap();
+        updates.cancel();
+        assert!(matches!(updates.install(), Err(Error::NothingNew)));
+
+        updates.download(|_| ()).unwrap();
+        let error = updates.install().unwrap_err();
+        assert_eq!(error.problem(), Some(Problem::Setup));
+        let left: Vec<_> = fs::read_dir(&folder.0).unwrap().flatten().collect();
+        assert_eq!(left.len(), 1, "{left:?}");
+    }
+
+    #[test]
+    fn neither_downgrades_nor_replaces_a_portable_copy() {
+        for tag in ["v1.2.3", "v1.2.2"] {
+            let folder = Folder::new(&format!("down-{tag}"));
+            let server = offer(tag);
+            let updates = folder.start(&server);
+            updates.check_at(NOW).unwrap();
+            assert!(matches!(updates.download(|_| ()), Err(Error::NothingNew)));
+            assert_eq!(server.requests().len(), 1);
+        }
+        let folder = Folder::new("portable");
+        let server = offer("v1.3.0");
+        let portable = Updates {
+            installable: false,
+            ..folder.start(&server)
+        };
+        portable.check_at(NOW).unwrap();
+        assert!(matches!(portable.download(|_| ()), Err(Error::Portable)));
+        assert_eq!(server.requests().len(), 1);
+    }
+
+    #[test]
+    fn tidies_up_unfinished_downloads_and_nothing_else() {
+        let folder = Folder::new("leftovers");
+        for name in ["update-1", "other"] {
+            fs::create_dir_all(folder.0.join(name)).unwrap();
+            fs::write(folder.0.join(name).join("file"), "x").unwrap();
+        }
+        fs::write(folder.0.join("updates.json"), "{}").unwrap();
+        Updates::load(folder.0.join("updates.json"), Edition::Lite);
+        assert!(!folder.0.join("update-1").exists());
+        assert!(folder.0.join("other").exists());
+        assert!(folder.0.join("updates.json").exists());
     }
 }

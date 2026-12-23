@@ -3,27 +3,36 @@ import { useLocale } from "../../i18n/locale.ts";
 import type { AppUpdates } from "../../platform/platform.ts";
 import { Button } from "../../ui/Button.tsx";
 import { Switch } from "../../ui/Switch.tsx";
-import { useToast } from "../../ui/Toast.tsx";
-import { Row } from "./Row.tsx";
-import { settingsStore, useSettings } from "./store.ts";
+import { Row } from "../settings/Row.tsx";
+import { settingsStore, useSettings } from "../settings/store.ts";
+import { UpdateButtons, UpdateText } from "./UpdateActions.tsx";
+import { useUpdate } from "./useUpdate.ts";
 
 export function UpdateRows({ updates }: { updates: AppUpdates }) {
   const { t } = useLocale();
-  const toast = useToast();
+  const update = useUpdate(updates);
   const automatic = useSettings((settings) => settings.checkForUpdates);
-  const { mutate: check, status, data: found } = useMutation({ mutationFn: () => updates.check(), networkMode: "always" });
+  const { mutate: check, status, data } = useMutation({ mutationFn: () => updates.check(), networkMode: "always" });
+  const found = data ?? update.announced;
 
   const result = {
     idle: t.updates.installedHint,
     pending: t.updates.checking,
     error: t.updates.failed,
-    success: found ? t.updates.available(found) : t.updates.upToDate,
+    success: t.updates.upToDate,
   }[status];
   return (
     <>
-      <Row title={t.updates.installed(updates.installed)} description={<span role="status">{result}</span>}>
+      <Row
+        title={t.updates.installed(updates.installed)}
+        description={
+          <span role="status" className="block">
+            {found ? <><span className="block">{t.updates.available(found.version)}</span><UpdateText found={found} update={update} /></> : result}
+          </span>
+        }
+      >
         {found ? (
-          <Button onClick={() => void updates.openPage().catch(() => toast(t.updates.notOpened))}>{t.updates.download}</Button>
+          <div className="flex flex-wrap gap-2 empty:hidden"><UpdateButtons found={found} updates={updates} update={update} /></div>
         ) : (
           <Button disabled={status === "pending"} onClick={() => check()}>{t.updates.checkNow}</Button>
         )}

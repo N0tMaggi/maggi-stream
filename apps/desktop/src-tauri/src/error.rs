@@ -1,10 +1,12 @@
 use maggi_jellyfin::AddressError;
+use maggi_updates::Problem;
 use serde::Serialize;
 
 pub type Result<T> = std::result::Result<T, CommandError>;
 
 /// Reaches the page as `{ code, message, detail }`, with the codes of `ApiError`
-/// or, from `connect_server`, one that starts with `address-`. The page has the
+/// or, from `connect_server`, one that starts with `address-`, or one that starts with
+/// `update-` when an update has failed. The page has the
 /// texts for the codes; `message` is only for logs.
 #[derive(Debug, Clone, Serialize)]
 pub struct CommandError {
@@ -44,7 +46,14 @@ impl From<maggi_mpv::Error> for CommandError {
 
 impl From<maggi_updates::Error> for CommandError {
     fn from(error: maggi_updates::Error) -> Self {
-        Self::new("unknown", error.to_string())
+        let code = match error.problem() {
+            None => "update-cancelled",
+            Some(Problem::Download) => "update-download",
+            Some(Problem::Damaged) => "update-damaged",
+            Some(Problem::Disk) => "update-disk",
+            Some(Problem::Setup) => "update-setup",
+        };
+        Self::new(code, error.to_string())
     }
 }
 

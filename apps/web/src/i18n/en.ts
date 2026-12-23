@@ -5,7 +5,7 @@ import type { PictureScope } from "../features/enhance/pictureStore.ts";
 import type { SortValue } from "../features/library/filters.ts";
 import type { ShortcutAction } from "../features/player/shortcuts.ts";
 import { MAX_OWN_PRESETS } from "../features/settings/schema.ts";
-import type { AddressProblem } from "../platform/platform.ts";
+import type { AddressProblem, UpdateProblem } from "../platform/platform.ts";
 
 const number = new Intl.NumberFormat("en");
 
@@ -236,6 +236,18 @@ export const en = {
   updates: {
     available: (version: string) => `Version ${version} is available`,
     availableHint: "You download and install it yourself.",
+    installHint: "The app restarts after the update.",
+    install: "Update now",
+    downloading: "Downloading",
+    ready: "Downloaded and ready to install.",
+    installReady: "Install now",
+    installing: "Installing. The app restarts in a moment.",
+    problems: {
+      download: "The download did not work.",
+      damaged: "The download could not be verified and was deleted.",
+      disk: "The download could not be stored. Is there enough free space?",
+      setup: "The installation could not be started.",
+    } satisfies Record<UpdateProblem, string>,
     download: "Open download page",
     later: "Later",
     notOpened: "The browser could not be opened.",
@@ -246,7 +258,7 @@ export const en = {
     upToDate: "There is no newer version.",
     failed: "Could not check for new versions. Try again later.",
     automatic: "Check for new versions",
-    automaticHint: "Contacts GitHub at most once a day. Nothing is installed.",
+    automaticHint: "Contacts GitHub at most once a day. Nothing is downloaded until you choose to.",
   },
 
   presets: {

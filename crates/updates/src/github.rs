@@ -42,13 +42,26 @@ pub fn latest(address: &str, user_agent: &str) -> Result<Option<Version>> {
         .ok_or(Error::Unexpected)
 }
 
-fn get(address: &str, user_agent: &str, timeout: Duration) -> Result<Vec<u8>> {
-    let agent: Agent = Agent::config_builder()
+/// How long a request may take, or how long it may stand still.
+pub enum Patience {
+    Total(Duration),
+    Stall(Duration),
+}
+
+pub fn agent(user_agent: &str, patience: Patience) -> Agent {
+    let (total, stall) = match patience {
+        Patience::Total(time) => (Some(time), None),
+        Patience::Stall(time) => (None, Some(time)),
+    };
+    Agent::config_builder()
         .http_status_as_error(false)
-        // The address is fixed, a redirect ends up as an unexpected status.
+        // Redirects end up as a status, so that nothing follows them unseen.
         .max_redirects(0)
         .max_redirects_will_error(false)
-        .timeout_global(Some(timeout))
+        .timeout_global(total)
+        .timeout_connect(stall)
+        .timeout_recv_response(stall)
+        .timeout_per_read(stall)
         .user_agent(user_agent)
         .tls_config(
             TlsConfig::builder()
@@ -57,9 +70,15 @@ fn get(address: &str, user_agent: &str, timeout: Duration) -> Result<Vec<u8>> {
                 .build(),
         )
         .build()
-        .into();
-    let unreachable = |error: ureq::Error| Error::Unreachable(error.to_string());
-    let response = agent
+        .into()
+}
+
+pub fn unreachable(error: ureq::Error) -> Error {
+    Error::Unreachable(error.to_string())
+}
+
+fn get(address: &str, user_agent: &str, timeout: Duration) -> Result<Vec<u8>> {
+    let response = agent(user_agent, Patience::Total(timeout))
         .get(address)
         .header(header::ACCEPT, "application/vnd.github+json")
         .call()
@@ -85,18 +104,30 @@ pub mod tests {
 
     use super::*;
 
-    /// Gives the same answer to every request. An empty one keeps the client waiting.
+    /// Answers every request on a thread of its own.
     pub struct Server {
+        /// Scheme, host and port.
+        pub origin: String,
         pub address: String,
         requests: Arc<Mutex<Vec<String>>>,
     }
 
     impl Server {
+        /// At the end of an answer: the connection stays open and silent.
+        pub const HOLD: &str = "<hold>";
+
+        /// Gives the same answer to every request.
         pub fn start(answer: String) -> Self {
+            Self::choose(move |_| answer.clone())
+        }
+
+        /// `answer` gets the path of the request. Redirects to a path stay on this server.
+        pub fn choose(answer: impl Fn(&str) -> String + Send + 'static) -> Self {
             let listener = TcpListener::bind("127.0.0.1:0").unwrap();
-            let address = format!("http://{}/latest", listener.local_addr().unwrap());
+            let origin = format!("http://{}", listener.local_addr().unwrap());
             let requests = Arc::new(Mutex::new(Vec::new()));
             let seen = requests.clone();
+            let location = format!("Location: {origin}/");
             thread::spawn(move || {
                 let mut open = Vec::new();
                 for stream in listener.incoming() {
@@ -107,17 +138,22 @@ pub mod tests {
                         stream.read_exact(&mut byte).unwrap();
                         request.push(byte[0]);
                     }
-                    seen.lock()
-                        .unwrap()
-                        .push(String::from_utf8(request).unwrap());
+                    let request = String::from_utf8(request).unwrap();
+                    let answer = answer(request.split(' ').nth(1).unwrap());
+                    let answer = answer.replace("Location: /", &location);
+                    seen.lock().unwrap().push(request);
                     // The client may hang up early.
-                    let _ = stream.write_all(answer.as_bytes());
-                    if answer.is_empty() {
+                    let _ = stream.write_all(answer.trim_end_matches(Self::HOLD).as_bytes());
+                    if answer.ends_with(Self::HOLD) {
                         open.push(stream);
                     }
                 }
             });
-            Self { address, requests }
+            Self {
+                address: format!("{origin}/latest"),
+                origin,
+                requests,
+            }
         }
 
         pub fn requests(&self) -> Vec<String> {
@@ -125,7 +161,7 @@ pub mod tests {
         }
     }
 
-    fn ok(body: &str) -> String {
+    pub fn ok(body: &str) -> String {
         let length = body.len();
         format!("HTTP/1.1 200 OK\r\nContent-Length: {length}\r\nConnection: close\r\n\r\n{body}")
     }
@@ -222,7 +258,7 @@ pub mod tests {
             get(&address, "x", soon),
             Err(Error::Unreachable(_))
         ));
-        let silent = Server::start(String::new());
+        let silent = Server::start(Server::HOLD.into());
         assert!(matches!(
             get(&silent.address, "x", soon),
             Err(Error::Unreachable(_))

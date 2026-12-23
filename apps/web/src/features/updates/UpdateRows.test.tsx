@@ -1,9 +1,9 @@
-import { screen } from "@testing-library/react";
+import { act, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, it, vi } from "vitest";
 import type { AppUpdates } from "../../platform/platform.ts";
 import { renderApp } from "../../test/renderApp.tsx";
-import { settingsStore } from "./store.ts";
+import { settingsStore } from "../settings/store.ts";
 
 const updatesWith = (check: AppUpdates["check"]) => ({
   installed: "1.2.3",
@@ -11,6 +11,9 @@ const updatesWith = (check: AppUpdates["check"]) => ({
   check,
   dismiss: async () => undefined,
   openPage: vi.fn(async () => undefined),
+  download: vi.fn(() => new Promise<void>(() => {})),
+  cancel: async () => undefined,
+  install: async () => true,
 }) satisfies AppUpdates;
 
 it("has nothing about versions on the website", async () => {
@@ -33,7 +36,7 @@ it("says when there is nothing new", async () => {
 });
 
 it("says when the check failed and allows another try", async () => {
-  const check = vi.fn<AppUpdates["check"]>().mockRejectedValueOnce(new Error("offline")).mockResolvedValueOnce("2.0.0");
+  const check = vi.fn<AppUpdates["check"]>().mockRejectedValueOnce(new Error("offline")).mockResolvedValueOnce({ version: "2.0.0", canInstall: false });
   const updates = updatesWith(check);
   renderApp("/settings", { updates });
   await userEvent.click(await screen.findByRole("button", { name: "Check now" }));
@@ -42,4 +45,16 @@ it("says when the check failed and allows another try", async () => {
   expect(await screen.findByText("Version 2.0.0 is available")).toBeTruthy();
   await userEvent.click(screen.getByRole("button", { name: "Open download page" }));
   expect(updates.openPage).toHaveBeenCalledOnce();
+});
+
+it("shows the update here only and keeps it with the automatic check switched off", async () => {
+  settingsStore.update(() => ({ checkForUpdates: false }));
+  const updates = updatesWith(async () => ({ version: "2.0.0", canInstall: true }));
+  const { router } = renderApp("/settings", { updates });
+  await userEvent.click(await screen.findByRole("button", { name: "Check now" }));
+  await userEvent.click(await screen.findByRole("button", { name: "Update now" }));
+  expect(updates.download).toHaveBeenCalledOnce();
+  expect(screen.getAllByRole("progressbar")).toHaveLength(1);
+  await act(() => router.navigate("/"));
+  expect(screen.getAllByRole("progressbar")).toHaveLength(1);
 });

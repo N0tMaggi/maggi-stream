@@ -1,5 +1,5 @@
-use super::picture_controls;
-use crate::app::{Action, App, UpdateCheck};
+use super::{picture_controls, update};
+use crate::app::{Action, App, Check};
 use crate::gfx::{Icon, Rect, Style, Weight};
 use crate::menu::Menu;
 use crate::settings::SubtitlePreference;
@@ -152,21 +152,19 @@ pub fn draw(app: &App, frame: &mut Frame<'_>, at: Rect) -> f32 {
 
 /// What to say about new versions, and the button that fits.
 fn update_state(app: &App, text: &'static Text) -> (String, Input) {
-    let check = |action| Input::Button(text.check_now, None, action);
-    let note = match app.update_check {
-        UpdateCheck::Found(version) => {
-            let open = Some(Action::OpenDownload);
-            return (
-                (text.update_available)(&version.to_string()),
-                Input::Button(text.update_download, None, open),
-            );
-        }
-        UpdateCheck::Running => return (text.checking.into(), check(None)),
-        UpdateCheck::None => text.installed_hint,
-        UpdateCheck::UpToDate => text.up_to_date,
-        UpdateCheck::Failed => text.check_failed,
+    if let Some(version) = app.update.found {
+        let view = update::view(app, text, version);
+        let (label, action) = view.button.unzip();
+        let label = label.unwrap_or(text.update_now);
+        return (view.message, Input::Button(label, None, action));
+    }
+    let (note, action) = match app.update.check {
+        Check::None => (text.installed_hint, Some(Action::CheckUpdates)),
+        Check::Running => (text.checking, None),
+        Check::Done => (text.up_to_date, Some(Action::CheckUpdates)),
+        Check::Failed => (text.check_failed, Some(Action::CheckUpdates)),
     };
-    (note.into(), check(Some(Action::CheckUpdates)))
+    (note.into(), Input::Button(text.check_now, None, action))
 }
 
 fn preset_note(app: &App, text: &'static Text) -> &'static str {

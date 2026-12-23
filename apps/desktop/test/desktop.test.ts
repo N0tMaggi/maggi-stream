@@ -129,3 +129,20 @@ test("the check after the start keeps failures to itself, the one by hand does n
   expect(calls).toEqual([["check_for_update", { manual: false }], ["check_for_update", { manual: true }]]);
   expect(updates.installed).toMatch(/^\d+\.\d+\.\d+$/);
 });
+
+test("an update reports its progress and why it failed", async () => {
+  const calls: string[] = [];
+  mockIPC((command, args) => {
+    calls.push(command);
+    if (command === "install_update") throw { code: "update-setup", message: "x" };
+    if (command !== "download_update") return null;
+    const { percent } = args as { percent: { onmessage(value: number): void } };
+    percent.onmessage(7);
+    return null;
+  });
+  const percents: number[] = [];
+  await updates.download((percent) => percents.push(percent));
+  expect(percents).toEqual([7]);
+  await expect(updates.install()).rejects.toMatchObject({ name: "UpdateError", problem: "setup" });
+  expect(calls).toEqual(["download_update", "install_update"]);
+});

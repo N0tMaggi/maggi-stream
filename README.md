@@ -18,5 +18,6 @@ For Windows there are two editions, each as an installer and as a portable ZIP:
   same picture settings, but no own presets, no picture per title and no search
   for subtitles.
 
-The PC apps ask GitHub at most once a day whether there is a newer release. They
-install nothing, and you can switch this off in the settings.
+The PC apps ask GitHub at most once a day whether there is a newer release. You can
+switch this off in the settings. An installed app can update itself, but only when
+you click "Update now". A portable copy opens the download page instead.

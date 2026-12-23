@@ -1,5 +1,5 @@
 use maggi_jellyfin::SessionStore;
-use maggi_updates::Updates;
+use maggi_updates::{Edition, Updates};
 use tauri::webview::{Color, NewWindowResponse, PageLoadEvent};
 use tauri::{App, Manager, Url, WebviewWindowBuilder, WindowEvent};
 
@@ -40,10 +40,13 @@ pub fn run() -> tauri::Result<()> {
             updates::check_for_update,
             updates::dismiss_update,
             updates::open_update_page,
+            updates::download_update,
+            updates::cancel_update,
+            updates::install_update,
         ])
         .setup(|app| {
             let file = app.path().app_local_data_dir()?.join("updates.json");
-            app.manage(Updates::load(file, "maggi-stream"));
+            app.manage(Updates::load(file, Edition::Standard));
             Ok(open_window(app)?)
         })
         .on_window_event(|window, event| {

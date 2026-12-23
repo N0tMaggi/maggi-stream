@@ -16,7 +16,7 @@ and never stores enhanced files.
 | `apps/lite` | Native Rust app without a webview, for minimal memory use |
 | `crates/mpv` | Starts and controls mpv, maps picture settings to mpv filters and shaders |
 | `crates/jellyfin` | Jellyfin client and credential storage for the Rust apps |
-| `crates/updates` | Asks GitHub for a newer release, for both desktop editions |
+| `crates/updates` | Finds, downloads and starts updates, for both desktop editions |
 | `tools/mock-jellyfin` | Fake Jellyfin server for development and tests |
 
 ## Sign-in and tokens (web)
@@ -92,6 +92,24 @@ Both are published as separate downloads in the GitHub releases.
 
 `crates/updates` asks the GitHub API for the latest release a few seconds after
 the start, at most once a day. The request contains only the name and version of
-the app. Failures stay silent, except after a check by hand. The app opens the
-release page in the browser and installs nothing. The address of that page is
-built from the checked version, never taken from the answer.
+the app. Failures stay silent, except after a check by hand.
+
+Nothing is downloaded or installed without a click. After it, an installed copy
+
+1. downloads the setup and `SHA256SUMS.txt` of that release into a new folder in its
+   local data. Both addresses are built from the checked version, never taken from an
+   answer. Only HTTPS and the one storage host GitHub redirects to are accepted.
+2. compares the checksum and keeps the file locked against changes until the setup runs.
+3. starts the setup and closes. The setup replaces the files and starts the app again.
+
+A version that is not newer is refused, and an update never interrupts a film. A copy
+that was not installed by the setup, such as the portable one, only opens the release
+page.
+
+This is as trustworthy as downloading the setup from the release page by hand, not
+more: the checksum comes from the same release, and the files are not signed. It
+protects against damaged downloads, not against a release made by somebody else.
+
+The setup of Lite puts the old files back if it cannot replace them all. The setup of
+the standard edition is made by Tauri and overwrites them in place. If that fails half
+way, running the setup again repairs it.

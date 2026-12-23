@@ -23,6 +23,9 @@ fn main() {
         "check_for_update",
         "dismiss_update",
         "open_update_page",
+        "download_update",
+        "cancel_update",
+        "install_update",
     ]);
     if let Err(error) =
         tauri_build::try_build(tauri_build::Attributes::new().app_manifest(commands))

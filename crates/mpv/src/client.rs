@@ -197,6 +197,15 @@ impl Mpv {
         self.set("speed", rate.clamp(0.25, 4.0))
     }
 
+    /// `scale` 1 is the usual size. `raised` is the share of the surface to keep free at the bottom.
+    pub fn set_subtitle_style(&self, scale: f64, raised: f64) -> Result<()> {
+        if !scale.is_finite() || !raised.is_finite() {
+            return Err(Error::InvalidArgument("subtitle style"));
+        }
+        self.set("sub-scale", scale.clamp(0.25, 4.0))?;
+        self.set("sub-pos", 100.0 - raised.clamp(0.0, 0.5) * 100.0)
+    }
+
     pub fn tracks(&self) -> Result<Vec<Track>> {
         let list = self.get("track-list")?;
         Ok(list

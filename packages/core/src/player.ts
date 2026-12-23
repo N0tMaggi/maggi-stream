@@ -65,6 +65,13 @@ export interface PlayerStats {
   renderer: RendererInfo;
 }
 
+export interface SubtitleStyle {
+  /** 1 is the usual size. */
+  scale: number;
+  /** Height in CSS pixels that the controls cover at the bottom. */
+  coveredPixels: number;
+}
+
 /**
  * One video surface. The web implementation wraps a `<video>` element, the
  * desktop implementation drives mpv. Neither knows about React.
@@ -86,6 +93,8 @@ export interface PlayerBackend {
   setEnhance(settings: EnhanceSettings): void;
   /** Split position from 0 to 1 with the original on the left, `null` for off. */
   setCompare(split: number | null): void;
+  /** Only where subtitles are drawn outside of the page, out of reach of its CSS. */
+  setSubtitleStyle?(style: SubtitleStyle): void;
   getState(): PlayerState;
   subscribe(listener: (state: PlayerState) => void): () => void;
   stats(): Promise<PlayerStats>;

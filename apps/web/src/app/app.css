@@ -89,7 +89,7 @@
 }
 
 /* In the player the window buttons come and go with the other controls. */
-:root:has([data-controls="hidden"]) .window-controls:not(:focus-within) {
+:root:has([data-controls="hidden"]) .window-controls:not(:has(:focus-visible)) {
   opacity: 0;
 }
 

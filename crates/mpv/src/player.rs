@@ -239,6 +239,10 @@ impl Player {
         self.mpv.set_rate(rate)
     }
 
+    pub fn set_subtitle_style(&self, scale: f64, raised: f64) -> Result<()> {
+        self.mpv.set_subtitle_style(scale, raised)
+    }
+
     pub fn stats(&self) -> Result<Stats> {
         self.mpv.stats()
     }

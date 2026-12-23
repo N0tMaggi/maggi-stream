@@ -14,6 +14,7 @@ import { PictureContextMenu } from "../enhance/PictureContextMenu.tsx";
 import { PicturePanel } from "../enhance/PicturePanel.tsx";
 import { copySettings } from "../enhance/presetFile.ts";
 import { usePicture } from "../enhance/usePicture.ts";
+import { useSettings } from "../settings/store.ts";
 import { WindowControlsSpace } from "../window/WindowControls.tsx";
 import { itemPath, playPath } from "../media/links.ts";
 import { ControlBar } from "./ControlBar.tsx";
@@ -25,6 +26,7 @@ import { useShortcuts } from "./shortcuts.ts";
 import { ShortcutsDialog } from "./ShortcutsDialog.tsx";
 import { StatsOverlay } from "./StatsOverlay.tsx";
 import { useIdle } from "./useIdle.ts";
+import { useKeyboardFocus } from "./useKeyboardFocus.ts";
 import { useNextEpisode } from "./useNextEpisode.ts";
 import { useAspect, usePlayback, type ReadyPlayer } from "./usePlayer.ts";
 import { changeVolume, toggleMute } from "./volume.ts";
@@ -56,16 +58,22 @@ export function PlayerView({ item, player: { controller, capabilities }, surface
   const [panelOpen, setPanelOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const keyboard = useKeyboardFocus();
 
   const pointerType = useRef("mouse");
+  const controlBar = useRef<HTMLDivElement>(null);
+  const subtitleScale = useSettings((state) => state.playback.subtitleScale);
 
   const next = useNextEpisode(item);
   const ended = status === "ended" && phase === "ready" && source?.itemId === item.id;
-  const { idle, wake, sleep } = useIdle(status !== "playing" || menuOpen || panelOpen || helpOpen);
+  const { idle, wake, sleep } = useIdle(status !== "playing" || menuOpen || panelOpen || helpOpen || keyboard.focused);
 
   const { settings } = picture;
   useEffect(() => backend.setEnhance(settings), [backend, settings]);
   useEffect(() => backend.setCompare(comparing ? split : null), [backend, comparing, split]);
+  useEffect(() => {
+    backend.setSubtitleStyle?.({ scale: subtitleScale, coveredPixels: idle ? 0 : (controlBar.current?.offsetHeight ?? 0) });
+  }, [backend, subtitleScale, idle]);
   useEffect(() => {
     if (fallback) toast(t.player.convertsNow);
   }, [fallback, toast, t]);
@@ -139,11 +147,15 @@ export function PlayerView({ item, player: { controller, capabilities }, surface
   const barClass = clsx(
     "absolute left-0 z-20 transition-opacity",
     panelOpen ? "right-0 sm:right-(--panel-width)" : "right-0",
-    idle && "opacity-0 focus-within:opacity-100",
+    idle && "opacity-0",
   );
 
   return (
-    <div data-controls={idle ? "hidden" : "visible"} className={clsx("absolute inset-0", idle && "cursor-none")}>
+    <div
+      data-controls={idle ? "hidden" : "visible"}
+      className={clsx("absolute inset-0", idle && "cursor-none")}
+      {...keyboard.handlers}
+    >
       <PictureContextMenu
         picture={picture}
         comparing={comparing}
@@ -185,7 +197,7 @@ export function PlayerView({ item, player: { controller, capabilities }, surface
         </h1>
         <WindowControlsSpace className={clsx("-mr-3 ml-auto sm:-mr-5", panelOpen && "sm:hidden")} />
       </header>
-      <div className={clsx(barClass, "bottom-0", panelOpen && "max-sm:hidden")}>
+      <div ref={controlBar} className={clsx(barClass, "bottom-0", panelOpen && "max-sm:hidden")}>
         <ControlBar
           controller={controller}
           versions={item.versions}

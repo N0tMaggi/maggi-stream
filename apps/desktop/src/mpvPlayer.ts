@@ -1,6 +1,6 @@
 import {
   DEFAULT_ENHANCE, type EnhanceSettings, type PlaybackProblem, type PlaybackSource, type PlayerBackend, type PlayerCapabilities,
-  type PlayerState, type PlayerStats, type RendererInfo,
+  type PlayerState, type PlayerStats, type RendererInfo, type SubtitleStyle,
 } from "@maggi-stream/core";
 import { Channel } from "@tauri-apps/api/core";
 import { call } from "./ipc.ts";
@@ -17,7 +17,8 @@ type Control =
   | { type: "seek"; seconds: number }
   | { type: "volume"; volume: number }
   | { type: "muted"; muted: boolean }
-  | { type: "rate"; rate: number };
+  | { type: "rate"; rate: number }
+  | { type: "subtitleStyle"; scale: number; raised: number };
 
 /** Fixed texts of `mpv_error_string` for files that failed. */
 const PROBLEMS: Readonly<Record<string, PlaybackProblem>> = {
@@ -54,6 +55,8 @@ export class MpvPlayer implements PlayerBackend {
   readonly #position = new LatestSender<number>((seconds) => this.#control({ type: "seek", seconds }));
   readonly #enhance = new LatestSender<EnhanceSettings>((settings) => this.#call("player_enhance", { settings }));
   readonly #compare = new LatestSender<number | null>((split) => this.#call("player_compare", { split }));
+  readonly #subtitles = new LatestSender<{ scale: number; raised: number }>((style) =>
+    this.#control({ type: "subtitleStyle", ...style }));
   #id: number | null = null;
   #opening: Promise<void> | null = null;
   #destroyed = false;
@@ -62,6 +65,7 @@ export class MpvPlayer implements PlayerBackend {
   #state = IDLE;
   #settings: EnhanceSettings = DEFAULT_ENHANCE;
   #split: number | null = null;
+  #subtitleStyle: SubtitleStyle = { scale: 1, coveredPixels: 0 };
 
   constructor(options: MpvPlayerOptions = {}) {
     this.#options = options;
@@ -75,7 +79,10 @@ export class MpvPlayer implements PlayerBackend {
   async mount(host: HTMLElement): Promise<void> {
     this.#host = host;
     await this.#open();
-    this.#resize = new ResizeObserver(() => this.#place());
+    this.#resize = new ResizeObserver(() => {
+      this.#place();
+      this.#placeSubtitles();
+    });
     this.#resize.observe(host);
   }
 
@@ -125,6 +132,11 @@ export class MpvPlayer implements PlayerBackend {
     this.#compare.push(split);
   }
 
+  setSubtitleStyle(style: SubtitleStyle): void {
+    this.#subtitleStyle = style;
+    this.#placeSubtitles();
+  }
+
   getState(): PlayerState {
     return this.#state;
   }
@@ -165,6 +177,7 @@ export class MpvPlayer implements PlayerBackend {
     this.#place();
     this.#enhance.push(this.#settings);
     this.#compare.push(this.#split);
+    this.#placeSubtitles();
     this.#volume.push(this.#state.volume);
     await this.#control({ type: "muted", muted: this.#state.muted });
   }
@@ -200,6 +213,13 @@ export class MpvPlayer implements PlayerBackend {
     const { left, top, right, bottom } = this.#host.getBoundingClientRect();
     const insets = { left, top, right: innerWidth - right, bottom: innerHeight - bottom };
     void this.#call("player_place", { insets }).catch(() => undefined);
+  }
+
+  #placeSubtitles(): void {
+    const height = this.#host?.clientHeight;
+    if (!height) return;
+    const { scale, coveredPixels } = this.#subtitleStyle;
+    this.#subtitles.push({ scale, raised: coveredPixels / height });
   }
 
   #update(change: Partial<PlayerState>): void {

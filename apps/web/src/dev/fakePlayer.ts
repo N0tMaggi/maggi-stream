@@ -1,6 +1,6 @@
 import {
   DEFAULT_ENHANCE, type EnhanceSettings, type PlaybackSource, type PlayerBackend, type PlayerCapabilities,
-  type PlayerState,
+  type PlayerState, type SubtitleStyle,
 } from "@maggi-stream/core";
 
 const WIDTH = 1280;
@@ -22,6 +22,7 @@ export class FakePlayer implements PlayerBackend {
   readonly loaded: PlaybackSource[] = [];
   enhance: EnhanceSettings = { ...DEFAULT_ENHANCE };
   compare: number | null = null;
+  subtitleStyle: SubtitleStyle | null = null;
   /** Number of following `load` calls that end in an error. */
   failures = 0;
   destroyed = false;
@@ -74,6 +75,9 @@ export class FakePlayer implements PlayerBackend {
   setCompare = (split: number | null) => {
     this.compare = split;
     this.draw();
+  };
+  setSubtitleStyle = (style: SubtitleStyle) => {
+    this.subtitleStyle = style;
   };
   getState = () => this.state;
   subscribe = (listener: (state: PlayerState) => void) => {

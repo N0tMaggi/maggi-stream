@@ -1,8 +1,8 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { renderApp } from "../../test/renderApp.tsx";
-import { settingsStore } from "../settings/store.ts";
+import { settingsStore, updatePlaybackDefaults } from "../settings/store.ts";
 
 async function openPlayer(options?: Parameters<typeof renderApp>[1]) {
   const app = renderApp("/play/movie-1", options);
@@ -40,6 +40,30 @@ it("applies presets, single values and compare from the context menu", async () 
   expect(player.enhance).toMatchObject({ engine: "native", sharpen: 0 });
   expect(player.compare).toBeNull();
 });
+
+it("passes the subtitle size and the height of the controls to the player", async () => {
+  updatePlaybackDefaults({ subtitleScale: 1.3 });
+  const height = vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(76);
+  const { player } = await openPlayer();
+  await waitFor(() => expect(player.subtitleStyle).toEqual({ scale: 1.3, coveredPixels: 76 }));
+  height.mockRestore();
+});
+
+it("hides the controls after a click in a menu, but not while the keyboard is on them", async () => {
+  const user = userEvent.setup({ pointerEventsCheck: 0 });
+  await openPlayer();
+  const controls = () => document.querySelector<HTMLElement>("[data-controls]")?.dataset["controls"];
+  const button = screen.getByRole("button", { name: "Audio and subtitles" });
+  await user.click(button);
+  await user.click(within(await screen.findByRole("menu")).getAllByRole("menuitemradio")[0]!);
+  await waitFor(() => expect(document.activeElement).toBe(button));
+  await waitFor(() => expect(controls()).toBe("hidden"), { timeout: 4500 });
+
+  await user.tab();
+  expect(controls()).toBe("visible");
+  await new Promise((done) => setTimeout(done, 3500));
+  expect(controls()).toBe("visible");
+}, 12_000);
 
 it("turns on a preset for the comparison when the original is shown", async () => {
   const user = userEvent.setup({ pointerEventsCheck: 0 });

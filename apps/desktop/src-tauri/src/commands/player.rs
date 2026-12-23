@@ -36,7 +36,7 @@ pub enum Subtitles {
 }
 
 #[derive(Debug, Deserialize)]
-#[serde(tag = "type", rename_all = "lowercase")]
+#[serde(tag = "type", rename_all = "camelCase")]
 pub enum Control {
     Play,
     Pause,
@@ -44,6 +44,7 @@ pub enum Control {
     Volume { volume: f64 },
     Muted { muted: bool },
     Rate { rate: f64 },
+    SubtitleStyle { scale: f64, raised: f64 },
 }
 
 #[tauri::command(async)]
@@ -99,6 +100,7 @@ pub fn player_control(host: State<'_, PlayerHost>, id: u32, control: Control) ->
         Control::Volume { volume } => player.set_volume(volume),
         Control::Muted { muted } => player.set_muted(muted),
         Control::Rate { rate } => player.set_rate(rate),
+        Control::SubtitleStyle { scale, raised } => player.set_subtitle_style(scale, raised),
     }?;
     Ok(())
 }

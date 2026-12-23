@@ -1,0 +1,67 @@
+import { ChevronsLeftRight } from "lucide-react";
+import { useEffect, useState, type PointerEvent, type RefObject } from "react";
+import { pictureRect, type PictureRect } from "./pictureRect.ts";
+
+interface Props {
+  surface: RefObject<HTMLElement | null>;
+  /** Width divided by height of the video. */
+  aspect: number;
+  split: number;
+  onChange(split: number): void;
+}
+
+const STEP = 0.02;
+const clamp = (value: number) => Math.min(1, Math.max(0, value));
+
+/** The movable line between the original on the left and the enhanced picture on the right. */
+export function CompareDivider({ surface, aspect, split, onChange }: Props) {
+  const [rect, setRect] = useState<PictureRect | null>(null);
+
+  useEffect(() => {
+    const element = surface.current;
+    if (!element) return;
+    const measure = () => setRect(pictureRect(element.clientWidth, element.clientHeight, aspect));
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [surface, aspect]);
+
+  if (!rect) return null;
+
+  const drag = (event: PointerEvent<HTMLElement>) => {
+    if (!surface.current || !event.currentTarget.hasPointerCapture(event.pointerId)) return;
+    const left = surface.current.getBoundingClientRect().left + rect.left;
+    onChange(clamp((event.clientX - left) / rect.width));
+  };
+  const keys: Partial<Record<string, number>> = { ArrowLeft: split - STEP, ArrowRight: split + STEP, Home: 0, End: 1 };
+
+  return (
+    <div className="pointer-events-none absolute z-10" style={rect}>
+      <div
+        role="slider"
+        tabIndex={0}
+        aria-label="Split position"
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={Math.round(split * 100)}
+        onPointerDown={(event) => event.currentTarget.setPointerCapture(event.pointerId)}
+        onPointerMove={drag}
+        onKeyDown={(event) => {
+          const next = keys[event.key];
+          if (next === undefined) return;
+          event.preventDefault();
+          onChange(clamp(next));
+        }}
+        className="pointer-events-auto absolute inset-y-0 -ml-5 w-10 cursor-ew-resize touch-none before:absolute before:inset-y-0 before:left-1/2 before:w-0.5 before:-translate-x-1/2 before:bg-text"
+        style={{ left: `${split * 100}%` }}
+      >
+        <span className="absolute top-1/2 left-1/2 grid size-9 -translate-1/2 place-items-center rounded-full border border-border bg-surface">
+          <ChevronsLeftRight aria-hidden className="size-4" />
+        </span>
+        <span aria-hidden className="absolute top-1/2 right-8 mt-7 rounded-md bg-bg/85 px-2 py-1 text-xs">Original</span>
+        <span aria-hidden className="absolute top-1/2 left-8 mt-7 rounded-md bg-bg/85 px-2 py-1 text-xs">Enhanced</span>
+      </div>
+    </div>
+  );
+}

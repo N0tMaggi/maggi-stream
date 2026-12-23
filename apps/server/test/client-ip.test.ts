@@ -27,6 +27,10 @@ describe("rateLimitKey", () => {
     expect(rateLimitKey("2001:db8:1:3::1")).not.toBe(rateLimitKey("2001:db8:1:2::1"));
   });
 
+  it("groups by /48 on request", () => {
+    expect(rateLimitKey("2001:db8:1:2::1", 48)).toBe(rateLimitKey("2001:db8:1:ff::1", 48));
+  });
+
   it("keeps IPv4 addresses", () => {
     expect(rateLimitKey("1.2.3.4")).toBe("1.2.3.4");
   });

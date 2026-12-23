@@ -1,20 +1,26 @@
 import { randomUUID } from "node:crypto";
+import { setTimeout as delay } from "node:timers/promises";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { rateLimitKey } from "../client-ip.ts";
 import { HttpError, readJson, sendEmpty, sendJson } from "../http.ts";
 import type { JellyfinClient } from "../jellyfin.ts";
 import type { Log } from "../log.ts";
+import type { AccessChecker } from "../proxy/access.ts";
 import type { RateLimiter } from "../rate-limit.ts";
 import type { SessionStore } from "./session-store.ts";
 
 const MAX_BODY_BYTES = 4096;
 const MAX_USERNAME_LENGTH = 256;
 const MAX_PASSWORD_LENGTH = 1024;
+/** Slows down guessing from many addresses without locking the owner of the account out. */
+const BUSY_USERNAME_DELAY_MS = 2_000;
 
 export interface SessionRouteDependencies {
   jellyfin: JellyfinClient;
   sessions: SessionStore;
+  access: AccessChecker;
   loginsByIp: RateLimiter;
+  loginsByNetwork: RateLimiter;
   loginsByUsername: RateLimiter;
   log: Log;
 }
@@ -54,12 +60,12 @@ export class SessionRoutes {
     this.#deps = deps;
   }
 
-  async current(request: IncomingMessage, response: ServerResponse): Promise<void> {
+  async current(request: IncomingMessage, response: ServerResponse, clientIp: string): Promise<void> {
     const { jellyfin, sessions } = this.#deps;
     const session = sessions.read(request);
     if (!session) return sendJson(response, 200, { user: null });
 
-    const { status, body } = await jellyfin.json({ method: "GET", path: "/Users/Me", auth: session });
+    const { status, body } = await jellyfin.json({ method: "GET", path: "/Users/Me", auth: session, clientIp });
     if (status === 401) {
       sessions.clear(response);
       return sendJson(response, 200, { user: null });
@@ -70,16 +76,19 @@ export class SessionRoutes {
   }
 
   async signIn(request: IncomingMessage, response: ServerResponse, ip: string): Promise<void> {
-    const { jellyfin, sessions, loginsByIp, loginsByUsername, log } = this.#deps;
+    const { jellyfin, sessions, loginsByIp, loginsByNetwork, loginsByUsername, log } = this.#deps;
     const { username, password } = parseCredentials(await readJson(request, MAX_BODY_BYTES));
 
     const ipKey = rateLimitKey(ip);
     const usernameKey = username.trim().normalize("NFKC").toLowerCase();
-    const wait = loginsByIp.consume(ipKey) || loginsByUsername.consume(usernameKey);
+    const networkKey = rateLimitKey(ip, 48);
+    const wait = loginsByIp.consume(ipKey) || loginsByNetwork.consume(networkKey);
     if (wait > 0) {
       log("warn", "sign-in rate limited", { ip });
       throw new HttpError(429, "rate-limited", "Too many attempts. Try again later.", { "Retry-After": String(wait) });
     }
+
+    if (loginsByUsername.consume(usernameKey) > 0) await delay(BUSY_USERNAME_DELAY_MS);
 
     // Jellyfin keeps one token per device, so a new id lets every browser sign in and out on its own.
     const deviceId = randomUUID();
@@ -87,6 +96,7 @@ export class SessionRoutes {
       method: "POST",
       path: "/Users/AuthenticateByName",
       auth: { deviceId },
+      clientIp: ip,
       headers: { "Content-Type": "application/json" },
       body: Buffer.from(JSON.stringify({ Username: username, Pw: password })),
     });
@@ -101,17 +111,19 @@ export class SessionRoutes {
     const user = toPublicUser(result?.User);
     if (typeof result?.AccessToken !== "string") throw new HttpError(502, "unknown", "Jellyfin sent an unexpected answer.");
     loginsByIp.refund(ipKey);
+    loginsByNetwork.refund(networkKey);
     loginsByUsername.refund(usernameKey);
     sessions.write(response, { token: result.AccessToken, deviceId });
     sendJson(response, 200, { user });
   }
 
-  async signOut(request: IncomingMessage, response: ServerResponse): Promise<void> {
-    const { jellyfin, sessions, log } = this.#deps;
+  async signOut(request: IncomingMessage, response: ServerResponse, clientIp: string): Promise<void> {
+    const { jellyfin, sessions, access, log } = this.#deps;
     const session = sessions.read(request);
     sessions.clear(response);
     if (session) {
-      await jellyfin.json({ method: "POST", path: "/Sessions/Logout", auth: session })
+      access.forget(session);
+      await jellyfin.json({ method: "POST", path: "/Sessions/Logout", auth: session, clientIp })
         .catch(() => log("warn", "sign-out did not reach jellyfin"));
     }
     sendEmpty(response);

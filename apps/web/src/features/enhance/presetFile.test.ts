@@ -1,0 +1,32 @@
+import { DEFAULT_ENHANCE } from "@maggi-stream/core";
+import { expect, it } from "vitest";
+import { parsePresetFile, readPresetFile, serializePresets } from "./presetFile.ts";
+
+const file = (presets: unknown, extra = {}) =>
+  JSON.stringify({ format: "maggi-stream-presets", version: 1, presets, ...extra });
+
+it("reads what it has written", () => {
+  const settings = { ...DEFAULT_ENHANCE, engine: "custom" as const, sharpen: 42 };
+  const [preset] = parsePresetFile(serializePresets([{ name: "Mine", settings }]));
+  expect(preset).toMatchObject({ name: "Mine", builtIn: false, settings });
+});
+
+it("clamps values, ignores unknown keys and shortens names", () => {
+  const [preset] = parsePresetFile(file([{ name: "x".repeat(200), settings: { grain: 1e9, script: "<script>" } }]));
+  expect(preset?.settings).toEqual({ ...DEFAULT_ENHANCE, grain: 100 });
+  expect(preset?.name).toHaveLength(40);
+});
+
+it.each([
+  ["no JSON", "{", /not valid JSON/],
+  ["another file", "{}", /does not contain maggi-stream presets/],
+  ["a newer version", file([], { version: 2 }), /newer version/],
+  ["entries without known settings", file([{ name: "A", settings: { foo: 1 } }, 7]), /usable presets/],
+  ["too many presets", file(Array.from({ length: 101 }, () => ({}))), /at most 100/],
+])("rejects %s", (_name, text, message) => {
+  expect(() => parsePresetFile(text)).toThrow(message);
+});
+
+it("rejects oversized files without reading them", async () => {
+  await expect(readPresetFile(new File(["x".repeat(600 * 1024)], "a.json"))).rejects.toThrow(/too large/);
+});

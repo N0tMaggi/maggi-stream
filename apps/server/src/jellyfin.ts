@@ -19,6 +19,8 @@ export interface JellyfinRequest {
   path: string;
   query?: URLSearchParams;
   auth: Pick<Session, "deviceId"> & Partial<Pick<Session, "token">>;
+  /** Address of the visitor. Jellyfin needs it to apply its rules for remote access. */
+  clientIp?: string;
   headers?: OutgoingHttpHeaders;
   body?: Buffer;
   /** Time until the response headers have to arrive. */
@@ -45,7 +47,7 @@ export class JellyfinClient {
 
   /** Resolves as soon as the response headers are there. */
   open(options: JellyfinRequest): Promise<IncomingMessage> {
-    const { method, path, query, auth, headers, body, timeoutMs = JSON_TIMEOUT_MS, idleTimeoutMs = JSON_TIMEOUT_MS, signal } = options;
+    const { method, path, query, auth, clientIp, headers, body, timeoutMs = JSON_TIMEOUT_MS, idleTimeoutMs = JSON_TIMEOUT_MS, signal } = options;
     const search = query?.toString();
     const send = this.#base.protocol === "https:" ? httpsRequest : httpRequest;
     return new Promise((resolve, reject) => {
@@ -61,6 +63,7 @@ export class JellyfinClient {
         headers: {
           ...headers,
           Authorization: authorization(auth),
+          ...(clientIp && { "X-Forwarded-For": clientIp }),
           ...(method === "POST" && { "Content-Length": body?.length ?? 0 }),
         },
       });

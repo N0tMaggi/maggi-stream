@@ -1,0 +1,28 @@
+import { render } from "@testing-library/react";
+import { createMemoryRouter } from "react-router";
+import { App } from "../app/App.tsx";
+import { routes } from "../app/routes.tsx";
+import { createFakeApi } from "../dev/fakeApi.ts";
+import { FakePlayer, WEB_CAPABILITIES } from "../dev/fakePlayer.ts";
+import type { Platform } from "../platform/platform.ts";
+
+/** Renders the real app and routes on top of the in-memory server and player. */
+export function renderApp(path: string, { signedIn = true, capabilities = WEB_CAPABILITIES, failures = 0 } = {}) {
+  const api = createFakeApi({ signedIn });
+  const players: FakePlayer[] = [];
+  const platform: Platform = {
+    kind: "web",
+    api,
+    serverAddress: null,
+    config: async () => ({ productName: "maggi-stream", serverName: "Test server" }),
+    createPlayer: () => {
+      const player = new FakePlayer(capabilities);
+      player.failures = failures;
+      players.push(player);
+      return player;
+    },
+  };
+  const router = createMemoryRouter(routes, { initialEntries: [path] });
+  render(<App platform={platform} router={router} />);
+  return { api, router, player: () => players.at(-1) };
+}

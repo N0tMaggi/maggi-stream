@@ -5,6 +5,7 @@ import { readText } from "../jellyfin.ts";
 import type { JellyfinClient } from "../jellyfin.ts";
 import { PROXY_CONTENT_SECURITY_POLICY } from "../security-headers.ts";
 import type { SessionStore } from "../session/session-store.ts";
+import type { AccessChecker } from "./access.ts";
 import { matchRoute } from "./allowlist.ts";
 import type { RouteKind } from "./allowlist.ts";
 import { cleanQuery, stripCredentials, stripCredentialsFromJson } from "./credentials.ts";
@@ -19,6 +20,10 @@ const REQUEST_HEADERS = ["accept", "range", "if-range", "if-none-match", "if-mod
 const RESPONSE_HEADERS = [
   "content-type", "content-length", "content-range", "accept-ranges", "etag", "last-modified",
 ] as const;
+
+/** Jellyfin does not reliably check the token for these. */
+const ANONYMOUS_KINDS: ReadonlySet<RouteKind> = new Set(["image", "video", "playlist", "segment", "subtitles"]);
+const VIDEO_ITEM = /^\/Videos\/([^/]+)\//i;
 
 const REWRITERS: Partial<Record<RouteKind, (text: string) => string>> = {
   playlist: stripCredentials,
@@ -38,11 +43,12 @@ function cacheControl(kind: RouteKind, query: URLSearchParams): string {
 export interface ProxyDependencies {
   jellyfin: JellyfinClient;
   sessions: SessionStore;
+  access: AccessChecker;
 }
 
 export async function proxyToJellyfin(
-  { jellyfin, sessions }: ProxyDependencies,
-  request: IncomingMessage, response: ServerResponse, rawPath: string, search: string,
+  { jellyfin, sessions, access }: ProxyDependencies,
+  request: IncomingMessage, response: ServerResponse, rawPath: string, search: string, clientIp: string,
 ): Promise<void> {
   const session = sessions.read(request);
   if (!session) throw new HttpError(401, "unauthorized", "Sign in first.");
@@ -55,6 +61,15 @@ export async function proxyToJellyfin(
   const { path, kind } = route;
   const query = cleanQuery(search);
 
+  if (ANONYMOUS_KINDS.has(kind)) {
+    try {
+      await access.assert(session, clientIp, VIDEO_ITEM.exec(path)?.[1]);
+    } catch (error) {
+      if (error instanceof HttpError && error.status === 401) sessions.clear(response);
+      throw error;
+    }
+  }
+
   const abort = new AbortController();
   response.on("close", () => {
     if (!response.writableFinished) abort.abort();
@@ -66,6 +81,7 @@ export async function proxyToJellyfin(
   const upstream = await jellyfin.open({
     method, path, query, body,
     auth: session,
+    clientIp,
     headers: {
       // Conditional and partial requests refer to the original bytes, which a rewritten answer does not have.
       ...pick(request.headers, rewrite ? ["accept"] : REQUEST_HEADERS),

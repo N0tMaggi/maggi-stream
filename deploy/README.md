@@ -18,6 +18,10 @@ secure connection, and browsers only offer WebGPU there.
 
 The process refuses to start with invalid settings and says what is wrong.
 
+**In Jellyfin**, add the address this process connects from under Dashboard,
+Networking, Known proxies. Without it Jellyfin takes every viewer for a local
+one, so "Allow remote connections" and bitrate limits per user have no effect.
+
 ## a) Docker
 
 ```sh
@@ -56,12 +60,29 @@ Then copy [`nginx.conf`](nginx.conf) to `/etc/nginx/conf.d/maggi-stream.conf`,
 adjust the domain and the certificate, and run `nginx -t && systemctl reload nginx`.
 Response buffering is off in it: otherwise nginx writes whole films to its disk.
 
+## At home without going through the internet
+
+Viewers at home can use the same address without their traffic leaving the
+network. Only the name has to resolve differently:
+
+1. Run maggi-stream on a machine in the home network and set `JELLYFIN_URL` to the
+   internal address of Jellyfin. Plain http is fine for this hop.
+2. Get a certificate through a DNS challenge, for example
+   `certbot certonly --dns-cloudflare -d stream.example.com`. This works without
+   opening a port.
+3. In the DNS server at home (Pi-hole, AdGuard Home, or the router) let
+   `stream.example.com` point to the internal address of that machine. Turn off
+   DNS over HTTPS in the browser if it ignores this.
+
+From outside, the public DNS entry keeps working as before. Opening the site by
+its plain IP address does not work: without HTTPS browsers offer no WebGPU, and
+the session cookie is not sent. `http://localhost` on the same machine is the
+only exception.
+
 ## Jellyfin
 
 - Conversion runs on the Jellyfin server. Enable hardware acceleration there
   (Dashboard, Playback, Transcoding), for example NVENC on an NVIDIA card.
-- Jellyfin sees every viewer with the address of this server. The bitrate limit
-  for remote clients therefore does not apply if that address is local.
 - Jellyfin itself does not have to be reachable from the internet.
 
 ## Logs

@@ -77,6 +77,9 @@ export async function startHarness(
         const isValid = (JSON.parse(body) as { Pw: string }).Pw === "demo";
         response.statusCode = isValid ? 200 : 401;
         response.end(isValid ? JSON.stringify({ AccessToken: TOKEN, User: { Id: "u1", Name: "demo" } }) : "");
+      } else if (url === `/base/Items/${ITEM}`) {
+        // The access check that precedes every video request.
+        response.end("{}");
       } else {
         handler(request, response);
       }

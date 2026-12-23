@@ -62,11 +62,28 @@ describe("session", () => {
     expect((await signInAs(port, "demo", "demo", from("2.2.2.2"))).status).toBe(200);
   });
 
-  it("limits attempts per username across addresses", async () => {
+  it("slows attempts on one username down without locking its owner out", async () => {
     const { port } = await start(undefined, { TRUSTED_PROXIES: "1" });
-    const attempt = (index: number, name: string) => signInAs(port, name, "bad", { ...SAME_ORIGIN, "X-Forwarded-For": `10.0.0.${index}` });
-    for (let index = 0; index < 30; index += 1) expect((await attempt(index, "Demo")).status).toBe(401);
-    expect((await attempt(31, " demo ")).status).toBe(429);
+    const attempt = (index: number, name: string, password: string) =>
+      signInAs(port, name, password, { ...SAME_ORIGIN, "X-Forwarded-For": `10.0.0.${index}` });
+    for (let index = 0; index < 30; index += 1) expect((await attempt(index, "Demo", "bad")).status).toBe(401);
+    const startedAt = performance.now();
+    expect((await attempt(31, " demo ", "demo")).status).toBe(200);
+    expect(performance.now() - startedAt).toBeGreaterThan(1_900);
+  });
+
+  it("limits attempts per IPv6 /48", async () => {
+    const { port } = await start(undefined, { TRUSTED_PROXIES: "1" });
+    const attempt = (index: number) =>
+      signInAs(port, `user${index}`, "bad", { ...SAME_ORIGIN, "X-Forwarded-For": `2001:db8:1:${index.toString(16)}::1` });
+    for (let index = 0; index < 40; index += 1) expect((await attempt(index)).status).toBe(401);
+    expect((await attempt(41)).status).toBe(429);
+  });
+
+  it("tells Jellyfin the validated address of the visitor", async () => {
+    const { port, upstream } = await start(undefined, { TRUSTED_PROXIES: "1" });
+    await signInAs(port, "demo", "demo", { ...SAME_ORIGIN, "X-Forwarded-For": "127.0.0.1, 1.1.1.1" });
+    expect(upstream[0]?.headers["x-forwarded-for"]).toBe("1.1.1.1");
   });
 
   it("rejects malformed and oversized requests", async () => {
@@ -164,6 +181,30 @@ describe("proxy", () => {
     const info = await call(port, `/api/jf/Items/${ITEM}/PlaybackInfo`, { method: "POST", headers, body: "{}" });
     expect(info.body).toContain("master.m3u8?A=1");
     expect(info.body).not.toContain(TOKEN);
+  });
+
+  it.each(["Images/Primary?tag=a", "Images/Primary"])("refuses %s for a revoked session", async (image) => {
+    const { port, signIn, upstream } = await start((request, response) => {
+      response.statusCode = request.url === "/base/Users/Me" ? 401 : 200;
+      response.end("secret");
+    });
+    const answer = await call(port, `/api/jf/Items/${ITEM}/${image}`, { headers: { Cookie: await signIn() } });
+    expect(answer.status).toBe(401);
+    expect(answer.headers["set-cookie"]?.[0]).toContain("Max-Age=0");
+    expect(upstream.some(({ url }) => url.includes("/Images/"))).toBe(false);
+  });
+
+  it("refuses videos of items the user may not see", async () => {
+    const hidden = "f".repeat(32);
+    const { port, signIn, upstream } = await start((request, response) => {
+      response.statusCode = request.url === `/base/Items/${hidden}` ? 404 : 200;
+      response.end("secret");
+    });
+    const headers = { Cookie: await signIn() };
+    for (const path of [`${hidden}/stream`, `${hidden}/main.m3u8`, `${hidden}/hls1/main/0.ts`]) {
+      expect((await call(port, `/api/jf/Videos/${path}`, { headers })).status).toBe(404);
+    }
+    expect(upstream.some(({ url }) => url.includes("/Videos/"))).toBe(false);
   });
 
   it("does not follow redirects", async () => {

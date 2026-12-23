@@ -6,6 +6,7 @@ import type { Config } from "./config.ts";
 import { HttpError, sendJson } from "./http.ts";
 import { JellyfinClient } from "./jellyfin.ts";
 import type { Log } from "./log.ts";
+import { AccessChecker } from "./proxy/access.ts";
 import { proxyToJellyfin } from "./proxy/proxy.ts";
 import { RateLimiter } from "./rate-limit.ts";
 import { assertSameOrigin } from "./same-origin.ts";
@@ -19,7 +20,8 @@ const PRODUCT_NAME = "maggi-stream";
 const PROXY_PREFIX = "/api/jf";
 const LOGIN_WINDOW_MS = 15 * 60_000;
 const LOGINS_PER_IP = 10;
-/** Higher than the limit per address, so that one attacker cannot lock somebody else out. */
+const LOGINS_PER_NETWORK = 40;
+/** Above this, attempts for the name are slowed down, not refused. */
 const LOGINS_PER_USERNAME = 30;
 const MAX_LOGGED_PATH = 200;
 
@@ -37,9 +39,11 @@ export function createApp({ config, staticFiles, log }: AppDependencies): Server
   const sessions = new SessionStore({
     secret: config.sessionSecret, lifetimeSeconds: config.sessionSeconds, insecureCookie: config.insecureCookie,
   });
+  const access = new AccessChecker({ jellyfin });
   const sessionRoutes = new SessionRoutes({
-    jellyfin, sessions, log,
+    jellyfin, sessions, access, log,
     loginsByIp: new RateLimiter({ limit: LOGINS_PER_IP, windowMs: LOGIN_WINDOW_MS }),
+    loginsByNetwork: new RateLimiter({ limit: LOGINS_PER_NETWORK, windowMs: LOGIN_WINDOW_MS }),
     loginsByUsername: new RateLimiter({ limit: LOGINS_PER_USERNAME, windowMs: LOGIN_WINDOW_MS }),
   });
 
@@ -48,19 +52,20 @@ export function createApp({ config, staticFiles, log }: AppDependencies): Server
       if (path === "/healthz") return sendJson(response, 200, { status: "ok" });
       return staticFiles.serve(request, response, path);
     }
+    const ip = clientIp(request, config.trustedProxies);
     if (!SAFE_METHODS.has(request.method)) assertSameOrigin(request);
     if (path.startsWith(`${PROXY_PREFIX}/`)) {
-      return proxyToJellyfin({ jellyfin, sessions }, request, response, path.slice(PROXY_PREFIX.length), search);
+      return proxyToJellyfin({ jellyfin, sessions, access }, request, response, path.slice(PROXY_PREFIX.length), search, ip);
     }
     switch (`${request.method} ${path}`) {
       case "GET /api/config":
         return sendJson(response, 200, { productName: PRODUCT_NAME, serverName: await serverName.get() });
       case "GET /api/session":
-        return sessionRoutes.current(request, response);
+        return sessionRoutes.current(request, response, ip);
       case "POST /api/session":
-        return sessionRoutes.signIn(request, response, clientIp(request, config.trustedProxies));
+        return sessionRoutes.signIn(request, response, ip);
       case "DELETE /api/session":
-        return sessionRoutes.signOut(request, response);
+        return sessionRoutes.signOut(request, response, ip);
       default:
         throw new HttpError(404, "not-found", "Unknown address.");
     }

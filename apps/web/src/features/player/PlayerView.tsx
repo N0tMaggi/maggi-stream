@@ -1,0 +1,231 @@
+import type { MediaItemDetails } from "@maggi-stream/core";
+import { clsx } from "clsx";
+import { ArrowLeft, LoaderCircle } from "lucide-react";
+import { useEffect, useRef, useState, type RefObject } from "react";
+import { useLocation, useNavigate } from "react-router";
+import { episodeCode } from "../../lib/format.ts";
+import { Button, IconButton } from "../../ui/Button.tsx";
+import { useToast } from "../../ui/Toast.tsx";
+import { CompareDivider } from "../enhance/CompareDivider.tsx";
+import { compareReason, originalPreset } from "../enhance/controls.ts";
+import { PictureContextMenu } from "../enhance/PictureContextMenu.tsx";
+import { PicturePanel } from "../enhance/PicturePanel.tsx";
+import { copySettings } from "../enhance/presetFile.ts";
+import { usePicture } from "../enhance/usePicture.ts";
+import { itemPath, playPath } from "../media/links.ts";
+import { ControlBar } from "./ControlBar.tsx";
+import { EndScreen } from "./EndScreen.tsx";
+import { toggleFullscreen } from "./fullscreen.ts";
+import { pictureInPictureAvailable, togglePictureInPicture } from "./pictureInPicture.ts";
+import { neighbourRate } from "./rates.ts";
+import { useShortcuts } from "./shortcuts.ts";
+import { ShortcutsDialog } from "./ShortcutsDialog.tsx";
+import { StatsOverlay } from "./StatsOverlay.tsx";
+import { useIdle } from "./useIdle.ts";
+import { useNextEpisode } from "./useNextEpisode.ts";
+import { usePlayback, type ReadyPlayer } from "./usePlayer.ts";
+import { changeVolume, toggleMute } from "./volume.ts";
+
+const DEFAULT_ASPECT = 16 / 9;
+
+interface Props {
+  item: MediaItemDetails;
+  player: ReadyPlayer;
+  surface: RefObject<HTMLDivElement | null>;
+}
+
+export function PlayerView({ item, player: { controller, capabilities }, surface }: Props) {
+  const navigate = useNavigate();
+  const { key: historyKey } = useLocation();
+  const toast = useToast();
+  const { backend } = controller;
+
+  const status = usePlayback(controller, ({ player }) => player.status);
+  const phase = usePlayback(controller, (snapshot) => snapshot.phase);
+  const source = usePlayback(controller, (snapshot) => snapshot.source);
+  const fallback = usePlayback(controller, (snapshot) => snapshot.fallback);
+
+  const picture = usePicture({ itemId: item.id, seriesId: item.seriesId }, capabilities);
+  const [split, setSplit] = useState(0.5);
+  const [compareWanted, setCompareWanted] = useState(false);
+  const comparing = compareWanted && compareReason(picture.settings, capabilities) === null;
+  const [statsShown, setStatsShown] = useState(false);
+  const [panelOpen, setPanelOpen] = useState(false);
+  const [helpOpen, setHelpOpen] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+
+  const pointerType = useRef("mouse");
+
+  const next = useNextEpisode(item);
+  const ended = status === "ended" && phase === "ready" && source?.itemId === item.id;
+  const { idle, wake, sleep } = useIdle(status !== "playing" || menuOpen || panelOpen || helpOpen);
+
+  const { settings } = picture;
+  useEffect(() => backend.setEnhance(settings), [backend, settings]);
+  useEffect(() => backend.setCompare(comparing ? split : null), [backend, comparing, split]);
+  useEffect(() => {
+    if (fallback) toast("The original could not be played. The server converts it now.");
+  }, [fallback, toast]);
+
+  // Without earlier pages in this tab, "back" would leave the app.
+  const leave = () => void (historyKey === "default" ? navigate(itemPath(item), { replace: true }) : navigate(-1));
+  const playNext = () => {
+    if (next) void navigate(playPath(next.id), { replace: true });
+  };
+  const copy = () => {
+    copySettings(picture.preset?.name ?? "Custom", settings).then(
+      () => toast("Settings copied"),
+      () => toast("The browser did not allow copying. Export a preset instead."),
+    );
+  };
+  const reset = () => {
+    if (originalPreset) picture.applyPreset(originalPreset);
+  };
+  const toggleCompare = () => {
+    const problem = compareReason(settings, capabilities);
+    if (problem) toast(problem);
+    else setCompareWanted(!compareWanted);
+  };
+  const toggleSubtitles = () => {
+    if (!source) return;
+    const [first] = source.version.subtitles;
+    if (source.subtitleIndex !== null) void controller.change({ subtitleIndex: null });
+    else if (first) void controller.change({ subtitleIndex: first.index });
+    else toast("This title has no subtitles");
+  };
+  const changeRate = (direction: 1 | -1) => {
+    const rate = neighbourRate(backend.getState().rate, direction);
+    backend.setRate(rate);
+    toast(`Speed ${rate}×`);
+  };
+  const adjustVolume = (change: number) => {
+    const { volume, muted } = backend.getState();
+    changeVolume(backend, (muted ? 0 : volume) + change);
+  };
+
+  useShortcuts({
+    play: () => controller.togglePlay(),
+    back: () => controller.skip(-5),
+    forward: () => controller.skip(5),
+    backLong: () => controller.skip(-10),
+    forwardLong: () => controller.skip(10),
+    volumeUp: () => adjustVolume(0.05),
+    volumeDown: () => adjustVolume(-0.05),
+    mute: () => toggleMute(backend),
+    fullscreen: toggleFullscreen,
+    subtitles: toggleSubtitles,
+    next: playNext,
+    slower: () => changeRate(-1),
+    faster: () => changeRate(1),
+    picture: () => setPanelOpen(!panelOpen),
+    compare: toggleCompare,
+    stats: () => setStatsShown(!statsShown),
+    help: () => setHelpOpen(true),
+  });
+
+  const onSurfaceClick = () => {
+    if (pointerType.current === "mouse") controller.togglePlay();
+    else if (idle) wake();
+    else sleep();
+  };
+
+  const video = source?.version.video;
+  const busy = phase === "loading" || (phase === "ready" && (status === "loading" || status === "buffering"));
+  const barClass = clsx(
+    "absolute left-0 z-20 transition-opacity",
+    panelOpen ? "right-0 sm:right-90" : "right-0",
+    idle && "opacity-0 focus-within:opacity-100",
+  );
+
+  return (
+    <div data-controls={idle ? "hidden" : "visible"} className={clsx("absolute inset-0", idle && "cursor-none")}>
+      <PictureContextMenu
+        picture={picture}
+        comparing={comparing}
+        onCompare={setCompareWanted}
+        statsShown={statsShown}
+        onStats={setStatsShown}
+        onOpenPanel={() => setPanelOpen(true)}
+        onCopy={copy}
+        onReset={reset}
+        onOpenChange={setMenuOpen}
+      >
+        <div
+          data-testid="video-area"
+          className="absolute inset-0 touch-manipulation select-none [-webkit-touch-callout:none]"
+          onPointerDown={(event) => {
+            pointerType.current = event.pointerType;
+          }}
+          onClick={onSurfaceClick}
+          onDoubleClick={toggleFullscreen}
+        />
+      </PictureContextMenu>
+
+      {comparing && (
+        <CompareDivider surface={surface} aspect={video ? video.width / video.height : DEFAULT_ASPECT} split={split} onChange={setSplit} />
+      )}
+      {statsShown && <StatsOverlay controller={controller} picture={picture.label} />}
+      {busy && (
+        <div role="status" aria-label="Loading video" className="pointer-events-none absolute inset-0 grid place-items-center">
+          <LoaderCircle aria-hidden className="size-10 animate-spin" />
+        </div>
+      )}
+      {phase === "failed" && <Failure controller={controller} onLeave={leave} />}
+      {ended && <EndScreen next={next} onNext={playNext} onReplay={() => controller.togglePlay()} onLeave={leave} />}
+
+      <header className={clsx(barClass, "top-0 flex h-14 items-center gap-2 bg-bg/85 px-3 sm:px-5")}>
+        <IconButton label="Back" onClick={leave}><ArrowLeft /></IconButton>
+        <h1 className="min-w-0 truncate text-sm font-medium">
+          {item.kind === "episode" ? `${item.seriesTitle ?? ""} ${episodeCode(item)} ${item.title}` : item.title}
+        </h1>
+      </header>
+      <div className={clsx(barClass, "bottom-0", panelOpen && "max-sm:hidden")}>
+        <ControlBar
+          controller={controller}
+          versions={item.versions}
+          next={next}
+          onNext={playNext}
+          pictureOpen={panelOpen}
+          onPicture={() => setPanelOpen(!panelOpen)}
+          onPictureInPicture={
+            pictureInPictureAvailable(surface.current)
+              ? () => void togglePictureInPicture(surface.current).catch(() => toast("Picture in picture is not possible right now"))
+              : null
+          }
+          onMenuOpenChange={setMenuOpen}
+        />
+      </div>
+      {panelOpen && (
+        <PicturePanel
+          picture={picture}
+          comparing={comparing}
+          onCompare={setCompareWanted}
+          onCopy={copy}
+          onReset={reset}
+          onClose={() => setPanelOpen(false)}
+        />
+      )}
+      <ShortcutsDialog open={helpOpen} onOpenChange={setHelpOpen} />
+    </div>
+  );
+}
+
+function Failure({ controller, onLeave }: { controller: ReadyPlayer["controller"]; onLeave(): void }) {
+  const error = usePlayback(controller, (snapshot) => snapshot.error);
+  const converted = usePlayback(controller, (snapshot) => snapshot.fallback);
+  return (
+    <div role="alert" className="absolute inset-0 z-10 grid place-items-center bg-bg p-6 text-center">
+      <div className="grid max-w-md justify-items-center gap-3">
+        <h2 className="text-lg font-semibold tracking-tight">This title could not be played</h2>
+        <p className="text-sm text-muted">{error}</p>
+        {converted && (
+          <p className="text-sm text-muted">Playing the original and a converted copy both failed. Try another version or check the Jellyfin log.</p>
+        )}
+        <div className="mt-2 flex gap-2">
+          <Button variant="primary" onClick={() => void controller.retry()}>Try again</Button>
+          <Button onClick={onLeave}>Close player</Button>
+        </div>
+      </div>
+    </div>
+  );
+}

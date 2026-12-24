@@ -3,6 +3,8 @@
 use maggi_jellyfin::{ItemKind, MediaItem};
 use maggi_mpv::enhance::Size;
 
+use crate::text::Text;
+
 /// `1:02:03`, or `2:03` below an hour.
 pub fn time(seconds: f64) -> String {
     let total = seconds.max(0.0) as u64;
@@ -68,14 +70,15 @@ pub fn resolution(size: Size) -> String {
     }
 }
 
-pub fn bitrate(bits_per_second: u64, separator: char) -> String {
-    let rate = number(bits_per_second as f64 / 1e6, 1, separator);
-    format!("{rate} Mbit/s")
+pub fn bitrate(bits_per_second: u64, text: &Text) -> String {
+    let rate = number(bits_per_second as f64 / 1e6, 1, text.decimal_separator);
+    format!("{rate} {}", text.megabits)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::text::Language;
 
     #[test]
     fn times() {
@@ -115,6 +118,7 @@ mod tests {
         assert_eq!(number(1.25, 2, ','), "1,25");
         assert_eq!(number(-0.001, 2, '.'), "0");
         assert_eq!(number(100.0, 0, '.'), "100");
-        assert_eq!(bitrate(2_500_000, ','), "2,5 Mbit/s");
+        assert_eq!(bitrate(2_500_000, Language::German.text()), "2,5 Mbit/s");
+        assert_eq!(bitrate(2_500_000, Language::English.text()), "2.5 Mbps");
     }
 }

@@ -318,7 +318,7 @@ impl App {
     pub fn quality_name(&self, limit: Option<u64>) -> String {
         limit.map_or_else(
             || self.text.original_quality.to_owned(),
-            |limit| (self.text.up_to)(&format::bitrate(limit, self.text.decimal_separator)),
+            |limit| (self.text.up_to)(&format::bitrate(limit, self.text)),
         )
     }
 

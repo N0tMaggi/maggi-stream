@@ -157,8 +157,8 @@ pub static TEXT: Text = Text {
     needs_custom_or_rtx: "Wirkt mit der Engine „Eigene“ oder mit RTX Super Resolution.",
     needs_sharpen: "Wirkt, sobald „Schärfen“ über 0 steht.",
     needs_grain: "Wirkt, sobald „Stärke“ über 0 steht.",
-    no_rtx: "RTX Super Resolution braucht eine NVIDIA RTX-Karte.",
-    no_hdr: "RTX HDR braucht eine RTX-Karte und einen Bildschirm mit eingeschaltetem HDR.",
+    no_rtx: "RTX Super Resolution ist auf diesem Gerät nicht verfügbar.",
+    no_hdr: "RTX HDR ist auf diesem Gerät oder Bildschirm nicht verfügbar.",
 
     general: "Allgemein",
     language: "Sprache",
@@ -195,6 +195,7 @@ pub static TEXT: Text = Text {
         "Chinesisch",
     ],
     decimal_separator: ',',
+    megabits: "Mbit/s",
 
     address_empty: "Gib die Adresse deines Jellyfin-Servers ein.",
     address_scheme: "Nur Adressen mit http und https werden unterstützt.",

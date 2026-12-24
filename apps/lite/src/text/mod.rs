@@ -207,6 +207,8 @@ pub struct Text {
     /// Names of the entries in [`crate::player::tracks::LANGUAGES`].
     pub track_languages: [&'static str; crate::player::tracks::LANGUAGES.len()],
     pub decimal_separator: char,
+    /// Unit of a bitrate.
+    pub megabits: &'static str,
 
     // Errors
     pub address_empty: &'static str,

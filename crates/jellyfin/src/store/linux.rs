@@ -131,13 +131,15 @@ fn failed(error: io::Error) -> Error {
     Error::CredentialStore(error.raw_os_error().unwrap_or_default().unsigned_abs())
 }
 
-/// `$XDG_DATA_HOME`, which only counts when it is absolute.
+/// `$XDG_DATA_HOME` or `~/.local/share`. Never a folder that other users can write to:
+/// without a home it is `/`, where saving fails.
 fn data_folder() -> PathBuf {
-    let folder = |name| std::env::var_os(name).map(PathBuf::from);
-    folder("XDG_DATA_HOME")
+    std::env::var_os("XDG_DATA_HOME")
+        .map(PathBuf::from)
         .filter(|path| path.is_absolute())
-        .or_else(|| Some(folder("HOME")?.join(".local/share")))
-        .unwrap_or_else(std::env::temp_dir)
+        .or_else(|| Some(std::env::home_dir()?.join(".local/share")))
+        .filter(|path| path.is_absolute())
+        .unwrap_or_else(|| "/".into())
 }
 
 #[cfg(test)]

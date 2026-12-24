@@ -139,14 +139,16 @@ pub fn folder() -> PathBuf {
         .join("maggi-stream-lite")
 }
 
-/// `~/.config/maggi-stream-lite`, or below `$XDG_CONFIG_HOME`.
+/// `~/.config/maggi-stream-lite`, or below `$XDG_CONFIG_HOME`. Never in a folder that other
+/// users can write to: without a home it is below `/`, where saving fails.
 #[cfg(target_os = "linux")]
 pub fn folder() -> PathBuf {
-    let folder = |name| std::env::var_os(name).map(PathBuf::from);
-    folder("XDG_CONFIG_HOME")
+    std::env::var_os("XDG_CONFIG_HOME")
+        .map(PathBuf::from)
         .filter(|path| path.is_absolute())
-        .or_else(|| Some(folder("HOME")?.join(".config")))
-        .unwrap_or_else(std::env::temp_dir)
+        .or_else(|| Some(std::env::home_dir()?.join(".config")))
+        .filter(|path| path.is_absolute())
+        .unwrap_or_else(|| "/".into())
         .join("maggi-stream-lite")
 }
 

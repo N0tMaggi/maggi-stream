@@ -3,6 +3,7 @@ version: ${VERSION}
 arch: amd64
 section: video
 maintainer: maggi.dev <maggi@maggi.dev>
+license: Apache-2.0
 homepage: https://github.com/N0tMaggi/maggi-stream
 description: |
   Jellyfin player with live picture enhancement

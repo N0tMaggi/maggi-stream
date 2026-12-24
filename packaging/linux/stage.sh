@@ -12,7 +12,9 @@ icons=$root/apps/desktop/src-tauri/icons
 
 install -Dm755 "$program" "$folder/bin/$app"
 install -Dm644 "$root/packaging/linux/$app.desktop" "$folder/share/applications/$app.desktop"
-install -Dm644 "$root/THIRD_PARTY.md" "$folder/share/doc/$app/THIRD_PARTY.md"
+for text in LICENSE NOTICE THIRD_PARTY.md; do
+    install -Dm644 "$root/$text" "$folder/share/doc/$app/$text"
+done
 for icon in 32x32:32x32 128x128:128x128 256x256:128x128@2x; do
     install -Dm644 "$icons/${icon#*:}.png" "$folder/share/icons/hicolor/${icon%%:*}/apps/$app.png"
 done

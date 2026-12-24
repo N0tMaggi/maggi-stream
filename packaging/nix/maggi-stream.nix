@@ -83,6 +83,7 @@ rustPlatform.buildRustPackage {
   meta = {
     description = "Jellyfin player with live picture enhancement";
     homepage = "https://github.com/N0tMaggi/maggi-stream";
+    license = lib.licenses.asl20;
     mainProgram = "maggi-stream";
     platforms = [ "x86_64-linux" ];
   };

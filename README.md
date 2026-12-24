@@ -79,3 +79,11 @@ What to know:
 - The app tells you about new versions. Install them the same way as the first one.
 - Nix, Arch and the downloads need access to this repository, so for others they only
   work once it is public.
+
+## License
+
+[Apache License 2.0](LICENSE). You may use, change and share maggi-stream, also
+commercially. If you pass it or parts of it on, keep the [LICENSE](LICENSE) and the
+[NOTICE](NOTICE), which credits Maggi and this project, and say what you changed.
+
+The software it uses has its own licenses, see [THIRD_PARTY.md](THIRD_PARTY.md).

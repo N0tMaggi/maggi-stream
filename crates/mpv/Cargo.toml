@@ -4,6 +4,7 @@ description = "Runs mpv as an embedded child process and maps picture settings t
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
+license.workspace = true
 publish.workspace = true
 
 [dependencies]

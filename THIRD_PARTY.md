@@ -1,5 +1,9 @@
 # Third-party software
 
+maggi-stream itself, Copyright 2026 Maggi (https://maggi.dev), is licensed under the
+Apache License, Version 2.0: https://www.apache.org/licenses/LICENSE-2.0
+The software below belongs to others and has its own licenses.
+
 ## mpv
 
 The Windows apps ship mpv as a separate program. It is not linked into

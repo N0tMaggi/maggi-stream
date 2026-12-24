@@ -3,7 +3,8 @@ use maggi_updates::{Edition, Updates};
 use tauri::webview::{Color, NewWindowResponse, PageLoadEvent};
 use tauri::{App, Manager, Url, WebviewWindowBuilder, WindowEvent};
 
-use crate::commands::{jellyfin, player, updates, window};
+use crate::captions::CaptionHost;
+use crate::commands::{captions, jellyfin, player, updates, window};
 use crate::media_protocol;
 use crate::platform;
 use crate::player::PlayerHost;
@@ -44,10 +45,16 @@ pub fn run() -> tauri::Result<()> {
             updates::download_update,
             updates::cancel_update,
             updates::install_update,
+            captions::caption_model,
+            captions::download_caption_model,
+            captions::cancel_caption_model,
+            captions::remove_caption_model,
+            captions::player_captions,
         ])
         .setup(|app| {
-            let file = app.path().app_local_data_dir()?.join("updates.json");
-            app.manage(Updates::load(file, Edition::Standard));
+            let data = app.path().app_local_data_dir()?;
+            app.manage(Updates::load(data.join("updates.json"), Edition::Standard));
+            app.manage(CaptionHost::new(data));
             Ok(open_window(app)?)
         })
         .on_window_event(|window, event| {

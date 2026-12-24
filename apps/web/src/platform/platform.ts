@@ -82,6 +82,31 @@ export interface AppUpdates {
   install(): Promise<boolean>;
 }
 
+export type CaptionModelProblem = "download" | "damaged" | "disk";
+
+/** Why the model could not be downloaded. The UI has a text for every problem. */
+export class CaptionModelError extends Error {
+  readonly problem: CaptionModelProblem;
+
+  constructor(problem: CaptionModelProblem) {
+    super(problem);
+    this.name = "CaptionModelError";
+    this.problem = problem;
+  }
+}
+
+/** What the app needs to make subtitles from sound. Downloads nothing before `download`. */
+export interface CaptionModel {
+  /** Size of the download. */
+  readonly bytes: number;
+  isInstalled(): Promise<boolean>;
+  /** Goes on where the last attempt ended. Rejects with a `CaptionModelError`. */
+  download(onPercent: (percent: number) => void): Promise<void>;
+  /** Stops `download`. */
+  cancel(): Promise<void>;
+  remove(): Promise<void>;
+}
+
 export type PlayerStartProblem = "mpv-missing" | "mpv-too-old" | "unknown";
 
 /** Why `mount` of a player did not work. The UI has a text for every problem. */
@@ -110,6 +135,8 @@ export interface Platform {
   readonly windowControls: WindowControls | null;
   /** `null` when the operator updates the app, as on the website. */
   readonly updates: AppUpdates | null;
+  /** `null` where subtitles cannot be made from sound. If set, players have `setCaptions`. */
+  readonly captions: CaptionModel | null;
   config(): Promise<AppConfig>;
   /** A new surface per call. May be async so that the player code loads on demand. */
   createPlayer(options: PlayerOptions): PlayerBackend | Promise<PlayerBackend>;

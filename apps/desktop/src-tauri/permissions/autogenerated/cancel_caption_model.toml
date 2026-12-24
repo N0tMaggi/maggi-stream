@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-cancel-caption-model"
+description = "Enables the cancel_caption_model command without any pre-configured scope."
+commands.allow = ["cancel_caption_model"]
+
+[[permission]]
+identifier = "deny-cancel-caption-model"
+description = "Denies the cancel_caption_model command without any pre-configured scope."
+commands.deny = ["cancel_caption_model"]

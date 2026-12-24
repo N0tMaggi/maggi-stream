@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-download-caption-model"
+description = "Enables the download_caption_model command without any pre-configured scope."
+commands.allow = ["download_caption_model"]
+
+[[permission]]
+identifier = "deny-download-caption-model"
+description = "Denies the download_caption_model command without any pre-configured scope."
+commands.deny = ["download_caption_model"]

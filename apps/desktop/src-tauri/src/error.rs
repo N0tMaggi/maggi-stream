@@ -6,7 +6,8 @@ pub type Result<T> = std::result::Result<T, CommandError>;
 
 /// Reaches the page as `{ code, message, detail }`, with the codes of `ApiError`
 /// or, from `connect_server`, one that starts with `address-`, or one that starts with
-/// `update-` when an update has failed, or `mpv-missing` and `mpv-too-old`. The page has
+/// `update-` when an update has failed, or one that starts with `captions-` when the model
+/// for subtitles could not be loaded, or `mpv-missing` and `mpv-too-old`. The page has
 /// the texts for the codes; `message` is only for logs.
 #[derive(Debug, Clone, Serialize)]
 pub struct CommandError {
@@ -57,6 +58,22 @@ impl From<maggi_updates::Error> for CommandError {
             Some(Problem::Damaged) => "update-damaged",
             Some(Problem::Disk) => "update-disk",
             Some(Problem::Setup) => "update-setup",
+        };
+        Self::new(code, error.to_string())
+    }
+}
+
+#[cfg(windows)]
+impl From<maggi_captions::Error> for CommandError {
+    fn from(error: maggi_captions::Error) -> Self {
+        use maggi_captions::Problem;
+
+        let code = match error.problem() {
+            None => "captions-cancelled",
+            Some(Problem::Download) => "captions-download",
+            Some(Problem::Damaged) => "captions-damaged",
+            Some(Problem::Disk) => "captions-disk",
+            Some(Problem::Failed) => "unknown",
         };
         Self::new(code, error.to_string())
     }

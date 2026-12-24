@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/mpv", "crates/jellyfin", "crates/updates", "apps/desktop/src-tauri", "apps/lite"]
+members = ["crates/mpv", "crates/jellyfin", "crates/updates", "crates/captions", "apps/desktop/src-tauri", "apps/lite"]
 
 [workspace.package]
 version = "0.3.0"
@@ -13,6 +13,7 @@ publish = false
 maggi-mpv = { path = "crates/mpv" }
 maggi-jellyfin = { path = "crates/jellyfin" }
 maggi-updates = { path = "crates/updates" }
+maggi-captions = { path = "crates/captions" }
 dbus = "0.9"
 getrandom = "0.4"
 serde = { version = "1", features = ["derive"] }

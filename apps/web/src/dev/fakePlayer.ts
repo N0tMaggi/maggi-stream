@@ -1,5 +1,5 @@
 import {
-  DEFAULT_ENHANCE, targetScale, type EnhanceSettings, type PictureSize, type PlaybackSource, type PlayerBackend, type PlayerCapabilities,
+  DEFAULT_ENHANCE, targetScale, type CaptionEvent, type CaptionLanguage, type EnhanceSettings, type PictureSize, type PlaybackSource, type PlayerBackend, type PlayerCapabilities,
   type PlayerState, type SubtitleStyle,
 } from "@maggi-stream/core";
 
@@ -23,6 +23,8 @@ export class FakePlayer implements PlayerBackend {
   enhance: EnhanceSettings = { ...DEFAULT_ENHANCE };
   compare: number | null = null;
   subtitleStyle: SubtitleStyle | null = null;
+  captions: CaptionLanguage | null = null;
+  onCaptions: (event: CaptionEvent) => void = () => undefined;
   /** Number of following `load` calls that end in an error. */
   failures = 0;
   destroyed = false;
@@ -80,6 +82,11 @@ export class FakePlayer implements PlayerBackend {
   };
   setSubtitleStyle = (style: SubtitleStyle) => {
     this.subtitleStyle = style;
+  };
+  setCaptions = (language: CaptionLanguage | null, onEvent: (event: CaptionEvent) => void) => {
+    this.captions = language;
+    this.onCaptions = onEvent;
+    if (language) onEvent("working");
   };
   getState = () => this.state;
   subscribe = (listener: (state: PlayerState) => void) => {

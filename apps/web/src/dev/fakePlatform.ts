@@ -1,4 +1,4 @@
-import type { AppUpdates, Platform } from "../platform/platform.ts";
+import type { AppUpdates, CaptionModel, Platform } from "../platform/platform.ts";
 import { createFakeApi } from "./fakeApi.ts";
 import { FakePlayer } from "./fakePlayer.ts";
 
@@ -28,6 +28,28 @@ function createFakeUpdates(latest: string): AppUpdates {
   };
 }
 
+export function createFakeCaptionModel({ installed = false, delayMs = 150 } = {}): CaptionModel {
+  let cancelled = false;
+  return {
+    bytes: 1_172_224_704,
+    isInstalled: async () => installed,
+    async download(onPercent) {
+      cancelled = false;
+      for (let percent = 0; percent <= 100 && !cancelled; percent += 4) {
+        onPercent(percent);
+        await new Promise((resolve) => setTimeout(resolve, delayMs));
+      }
+      installed = !cancelled;
+    },
+    cancel: async () => {
+      cancelled = true;
+    },
+    remove: async () => {
+      installed = false;
+    },
+  };
+}
+
 export function createFakePlatform(): Platform {
   const newVersion = import.meta.env.VITE_FAKE_UPDATE;
   return {
@@ -36,6 +58,7 @@ export function createFakePlatform(): Platform {
     serverAddress: null,
     windowControls: null,
     updates: newVersion ? createFakeUpdates(newVersion) : null,
+    captions: createFakeCaptionModel(),
     config: async () => ({ productName: "maggi-stream", serverName: "Demo server" }),
     createPlayer: () => new FakePlayer(),
   };

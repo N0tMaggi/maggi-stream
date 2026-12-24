@@ -1,6 +1,7 @@
 import { JellyfinApi, mpvDeviceProfile } from "@maggi-stream/core";
 import { invoke } from "@tauri-apps/api/core";
 import { AddressError, type AddressProblem, type Platform, type ServerAddress } from "../../web/src/platform/platform.ts";
+import { loadCaptionModel } from "./captions.ts";
 import { call } from "./ipc.ts";
 import { MpvPlayer } from "./mpvPlayer.ts";
 import { isLinux } from "./system.ts";
@@ -42,13 +43,14 @@ async function loadServerAddress(): Promise<ServerAddress> {
 }
 
 export async function createDesktopPlatform(): Promise<Platform> {
-  const serverAddress = await loadServerAddress();
+  const [serverAddress, captions] = await Promise.all([loadServerAddress(), loadCaptionModel()]);
   return {
     kind: "desktop",
     api: new JellyfinApi(new TauriTransport(), mpvDeviceProfile(isLinux() ? "ts" : "mp4")),
     serverAddress,
     windowControls: createWindowControls(),
     updates,
+    captions,
     async config() {
       return { productName: "maggi-stream", serverName: serverAddress.get() ? await call<string>("server_name") : "" };
     },

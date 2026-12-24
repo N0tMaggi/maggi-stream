@@ -29,6 +29,11 @@
     "allow-open-update-page",
     "allow-download-update",
     "allow-cancel-update",
-    "allow-install-update"
+    "allow-install-update",
+    "allow-caption-model",
+    "allow-download-caption-model",
+    "allow-cancel-caption-model",
+    "allow-remove-caption-model",
+    "allow-player-captions"
   ]
 }

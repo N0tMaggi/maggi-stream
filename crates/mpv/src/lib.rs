@@ -16,6 +16,8 @@ mod redact;
 pub use client::{Mpv, MpvEvent, Stats, Track, TrackKind};
 pub use config::{MemoryProfile, MpvConfig};
 pub use error::{Error, Result};
+#[cfg(windows)]
+pub use platform::ChildProcess;
 pub use platform::display;
 #[cfg(target_os = "linux")]
 pub use platform::find_mpv;

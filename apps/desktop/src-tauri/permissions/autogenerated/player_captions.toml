@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-player-captions"
+description = "Enables the player_captions command without any pre-configured scope."
+commands.allow = ["player_captions"]
+
+[[permission]]
+identifier = "deny-player-captions"
+description = "Denies the player_captions command without any pre-configured scope."
+commands.deny = ["player_captions"]

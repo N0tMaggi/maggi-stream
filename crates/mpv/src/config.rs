@@ -38,6 +38,8 @@ pub struct MpvConfig {
     pub user_agent: String,
     /// Verbose mpv log. For tests only: loading with headers is refused while set.
     pub log_file: Option<PathBuf>,
+    /// Come last, so they win over everything else.
+    pub extra: Vec<String>,
 }
 
 impl MpvConfig {
@@ -50,6 +52,7 @@ impl MpvConfig {
             adapter: None,
             user_agent: concat!("maggi-stream/", env!("CARGO_PKG_VERSION")).to_owned(),
             log_file: None,
+            extra: Vec::new(),
         }
     }
 
@@ -124,6 +127,7 @@ impl MpvConfig {
         if let Some(log) = &self.log_file {
             args.push(format!("--log-file={}", log.display()));
         }
+        args.extend(self.extra.iter().cloned());
         args
     }
 }

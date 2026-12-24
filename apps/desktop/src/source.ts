@@ -11,7 +11,7 @@ export interface MpvSource {
 }
 
 /** mpv counts the tracks of a file per type, Jellyfin numbers all streams including separate files. */
-function positionInFile(tracks: readonly { index: number; isExternal: boolean }[], index: number | null): number | null {
+export function positionInFile(tracks: readonly { index: number; isExternal: boolean }[], index: number | null): number | null {
   const position = tracks.filter(({ isExternal }) => !isExternal).findIndex((track) => track.index === index);
   return position < 0 ? null : position;
 }

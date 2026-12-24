@@ -1,0 +1,4 @@
+[env]
+# The speech engine of crates/captions must run on other computers than the one that
+# builds it: AVX2 as the baseline instead of whatever the build machine has.
+TRANSCRIBE_CMAKE_ARGS = "-DGGML_NATIVE=OFF -DGGML_AVX2=ON -DGGML_FMA=ON -DGGML_F16C=ON -DGGML_BMI2=ON -DGGML_AVX512=OFF"

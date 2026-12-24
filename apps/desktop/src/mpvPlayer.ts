@@ -1,9 +1,10 @@
 import {
-  DEFAULT_ENHANCE, type EnhanceSettings, type PlaybackProblem, type PlaybackSource, type PlayerBackend, type PlayerCapabilities,
+  DEFAULT_ENHANCE, type CaptionEvent, type CaptionLanguage, type EnhanceSettings, type PlaybackProblem, type PlaybackSource, type PlayerBackend, type PlayerCapabilities,
   type PlayerState, type PlayerStats, type RendererInfo, type SubtitleStyle,
 } from "@maggi-stream/core";
 import { Channel, invoke } from "@tauri-apps/api/core";
 import { PlayerStartError, type PlayerStartProblem } from "../../web/src/platform/platform.ts";
+import { toCaptionFilm } from "./captions.ts";
 import { call } from "./ipc.ts";
 import { LatestSender } from "./latest.ts";
 import { toMpvSource } from "./source.ts";
@@ -80,6 +81,12 @@ export class MpvPlayer implements PlayerBackend {
   #settings: EnhanceSettings = DEFAULT_ENHANCE;
   #split: number | null = null;
   #subtitleStyle: SubtitleStyle = { scale: 1, coveredPixels: 0 };
+  /** What mpv plays, `null` while that changes. */
+  #loaded: PlaybackSource | null = null;
+  #captions: { language: CaptionLanguage; onEvent(event: CaptionEvent): void } | null = null;
+  /** For which player, film and language subtitles are being made. */
+  #captionJob: string | null = null;
+  #captionStep: Promise<void> = Promise.resolve();
 
   constructor(options: MpvPlayerOptions = {}) {
     this.#options = options;
@@ -106,7 +113,12 @@ export class MpvPlayer implements PlayerBackend {
     this.#update({
       status: "loading", error: null, positionSeconds: source.startSeconds, durationSeconds: source.durationSeconds ?? 0,
     });
+    this.#loaded = null;
+    // The subtitles of the previous film must not get into this one.
+    await this.#updateCaptions(source, false);
     await this.#call("player_load", { source: toMpvSource(source) });
+    this.#loaded = source;
+    void this.#updateCaptions(source, true);
   }
 
   play(): Promise<void> {
@@ -149,6 +161,11 @@ export class MpvPlayer implements PlayerBackend {
   setSubtitleStyle(style: SubtitleStyle): void {
     this.#subtitleStyle = style;
     this.#placeSubtitles();
+  }
+
+  setCaptions(language: CaptionLanguage | null, onEvent: (event: CaptionEvent) => void): void {
+    this.#captions = language && { language, onEvent };
+    if (this.#loaded || !language) void this.#updateCaptions(this.#loaded, true);
   }
 
   getState(): PlayerState {
@@ -227,6 +244,30 @@ export class MpvPlayer implements PlayerBackend {
     const { left, top, right, bottom } = this.#host.getBoundingClientRect();
     const insets = { left, top, right: innerWidth - right, bottom: innerHeight - bottom, pageWidth: innerWidth };
     void this.#call("player_place", { insets }).catch(() => undefined);
+  }
+
+  /** One step after the other. Goes on with what is running if it fits `source`. */
+  #updateCaptions(source: PlaybackSource | null, start: boolean): Promise<void> {
+    this.#captionStep = this.#captionStep.then(async () => {
+      const film = this.#captions && source && toCaptionFilm(source, this.#captions.language);
+      const job = film && JSON.stringify([this.#id, film]);
+      if (job === this.#captionJob) return;
+      const events = new Channel<CaptionEvent>();
+      if (this.#captionJob !== null) {
+        this.#captionJob = null;
+        await this.#call("player_captions", { film: null, events }).catch(() => undefined);
+      }
+      if (!start || !film || this.#id === null) return;
+      this.#captionJob = job;
+      events.onmessage = (event) => {
+        if (job === this.#captionJob) this.#captions?.onEvent(event);
+      };
+      await this.#call("player_captions", { film, events }).catch(() => {
+        this.#captionJob = null;
+        this.#captions?.onEvent("failed");
+      });
+    });
+    return this.#captionStep;
   }
 
   #placeSubtitles(): void {

@@ -1,4 +1,4 @@
-import type { MediaVersion, PlaybackSource } from "@maggi-stream/core";
+import { CAPTION_LANGUAGES, type MediaVersion, type PlaybackSource } from "@maggi-stream/core";
 import { clsx } from "clsx";
 import { Captions, Check, Search, Settings } from "lucide-react";
 import { DropdownMenu } from "radix-ui";
@@ -8,6 +8,7 @@ import { trackLabel } from "../../i18n/tracks.ts";
 import { Button, IconButton } from "../../ui/Button.tsx";
 import { menuContentClass, menuIndicatorClass, menuItemClass, menuLabelClass } from "../../ui/menuStyles.ts";
 import { useUser } from "../auth/session.ts";
+import type { CaptionControls } from "../captions/useCaptions.ts";
 import { qualityBitrate, qualityOptions, qualityValue } from "../settings/quality.ts";
 import { settingsStore } from "../settings/store.ts";
 import { FindSubtitles } from "../subtitles/FindSubtitles.tsx";
@@ -58,6 +59,8 @@ function Choice({ label, value, options, onChange }: ChoiceProps) {
 }
 
 const NO_SUBTITLES = "off";
+/** In front of the language for subtitles made on this computer. Other values are track numbers. */
+const CAPTIONS = "captions-";
 
 interface Props {
   controller: PlaybackController;
@@ -65,13 +68,21 @@ interface Props {
   onOpenChange(open: boolean): void;
 }
 
-export function TracksMenu({ controller, source, onOpenChange }: Props) {
+export function TracksMenu({ controller, source, captions, onOpenChange }: Props & { captions: CaptionControls }) {
   const locale = useLocale();
-  const { t } = locale;
+  const { t, format } = locale;
   const { audio, subtitles } = source.version;
   const { canManageSubtitles } = useUser();
   const [finding, setFinding] = useState(false);
   useEffect(() => onOpenChange(finding), [finding, onOpenChange]);
+  const selectSubtitles = (value: string) => {
+    const language = CAPTION_LANGUAGES.find((code) => value === `${CAPTIONS}${code}`);
+    if (language) return captions.select(language);
+    captions.select(null);
+    const subtitleIndex = value === NO_SUBTITLES ? null : Number(value);
+    // Without a track in the film there is nothing to load anew.
+    if (subtitleIndex !== source.subtitleIndex) void controller.change({ subtitleIndex });
+  };
   const isMissing = canManageSubtitles && subtitles.length === 0;
 
   return (
@@ -82,15 +93,16 @@ export function TracksMenu({ controller, source, onOpenChange }: Props) {
       <PlayerMenu label={t.player.audioAndSubtitles} icon={<Captions />} onOpenChange={onOpenChange}>
         <Choice
           label={t.player.subtitles}
-          value={source.subtitleIndex === null ? NO_SUBTITLES : String(source.subtitleIndex)}
+          value={captions.active ? `${CAPTIONS}${captions.active}` : source.subtitleIndex === null ? NO_SUBTITLES : String(source.subtitleIndex)}
           options={[
             { value: NO_SUBTITLES, label: t.common.off },
             ...subtitles.map((track) => ({
               value: String(track.index),
               label: track.isText ? trackLabel(track, locale) : t.player.convertedTrack(trackLabel(track, locale)),
             })),
+            ...captions.languages.map((code) => ({ value: `${CAPTIONS}${code}`, label: t.captions.track(format.languageName(code)) })),
           ]}
-          onChange={(value) => void controller.change({ subtitleIndex: value === NO_SUBTITLES ? null : Number(value) })}
+          onChange={selectSubtitles}
         />
         {canManageSubtitles && (
           <DropdownMenu.Item className={clsx(menuItemClass, isMissing && "font-medium text-accent")} onSelect={() => setFinding(true)}>

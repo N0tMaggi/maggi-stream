@@ -2,7 +2,7 @@ use std::io;
 use std::os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle};
 use std::os::windows::process::CommandExt;
 use std::path::Path;
-use std::process::{Child, Command, Stdio};
+use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
 use std::ptr;
 use std::thread;
 use std::time::{Duration, Instant};
@@ -23,15 +23,20 @@ pub struct ChildProcess {
 
 impl ChildProcess {
     pub fn spawn(executable: &Path, arguments: &[String]) -> io::Result<Self> {
+        Self::start(
+            Command::new(executable)
+                .args(arguments)
+                .env_remove("MPV_HOME")
+                .stdin(Stdio::null())
+                .stdout(Stdio::null())
+                .stderr(Stdio::null())
+                .creation_flags(CREATE_NO_WINDOW),
+        )
+    }
+
+    pub fn start(command: &mut Command) -> io::Result<Self> {
         let job = kill_on_close_job()?;
-        let mut child = Command::new(executable)
-            .args(arguments)
-            .env_remove("MPV_HOME")
-            .stdin(Stdio::null())
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .creation_flags(CREATE_NO_WINDOW)
-            .spawn()?;
+        let mut child = command.spawn()?;
         // SAFETY: both handles are valid and owned by this function.
         if unsafe { AssignProcessToJobObject(job.as_raw_handle(), child.as_raw_handle()) } == 0 {
             let error = io::Error::last_os_error();
@@ -43,6 +48,11 @@ impl ChildProcess {
 
     pub fn id(&self) -> u32 {
         self.child.id()
+    }
+
+    /// Standard input and output, if the command has asked for both. Only once.
+    pub fn take_pipes(&mut self) -> Option<(ChildStdin, ChildStdout)> {
+        self.child.stdin.take().zip(self.child.stdout.take())
     }
 
     pub fn has_exited(&mut self) -> bool {

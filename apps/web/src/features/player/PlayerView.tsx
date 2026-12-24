@@ -7,7 +7,10 @@ import { useLocale } from "../../i18n/locale.ts";
 import { errorMessage } from "../../lib/errors.ts";
 import { episodeCode } from "../../lib/format.ts";
 import { Button, IconButton } from "../../ui/Button.tsx";
+import { usePlatform } from "../../platform/platform.ts";
 import { useToast } from "../../ui/Toast.tsx";
+import { ModelDialog } from "../captions/ModelDialog.tsx";
+import { useCaptions } from "../captions/useCaptions.ts";
 import { CompareDivider } from "../enhance/CompareDivider.tsx";
 import { comparePreset, compareReason } from "../enhance/controls.ts";
 import { PictureContextMenu } from "../enhance/PictureContextMenu.tsx";
@@ -51,6 +54,8 @@ export function PlayerView({ item, player: { controller, capabilities }, surface
 
   const size = usePlayback(controller, ({ player }) => player.picture);
 
+  const { captions: captionModel } = usePlatform();
+  const captions = useCaptions(controller, source, item);
   const aspect = useAspect(controller);
   const picture = usePicture({ itemId: item.id, seriesId: item.seriesId }, capabilities);
   const [split, setSplit] = useState(0.5);
@@ -68,7 +73,7 @@ export function PlayerView({ item, player: { controller, capabilities }, surface
 
   const next = useNextEpisode(item);
   const ended = status === "ended" && phase === "ready" && source?.itemId === item.id;
-  const { idle, wake, sleep } = useIdle(status !== "playing" || menuOpen || panelOpen || helpOpen || keyboard.focused);
+  const { idle, wake, sleep } = useIdle(status !== "playing" || menuOpen || panelOpen || helpOpen || captions.asking !== null || keyboard.focused);
 
   const { settings } = picture;
   useEffect(() => backend.setEnhance(settings), [backend, settings]);
@@ -105,7 +110,8 @@ export function PlayerView({ item, player: { controller, capabilities }, surface
   const toggleSubtitles = () => {
     if (!source) return;
     const [first] = source.version.subtitles;
-    if (source.subtitleIndex !== null) void controller.change({ subtitleIndex: null });
+    if (captions.active) captions.select(null);
+    else if (source.subtitleIndex !== null) void controller.change({ subtitleIndex: null });
     else if (first) void controller.change({ subtitleIndex: first.index });
     else toast(t.player.noSubtitles);
   };
@@ -202,6 +208,7 @@ export function PlayerView({ item, player: { controller, capabilities }, surface
       <div ref={controlBar} className={clsx(barClass, "bottom-0", panelOpen && "max-sm:hidden")}>
         <ControlBar
           controller={controller}
+          captions={captions}
           versions={item.versions}
           next={next}
           onNext={playNext}
@@ -226,6 +233,7 @@ export function PlayerView({ item, player: { controller, capabilities }, surface
           onClose={() => setPanelOpen(false)}
         />
       )}
+      {captionModel && <ModelDialog model={captionModel} open={captions.asking !== null} onDone={captions.onModel} />}
       <ShortcutsDialog open={helpOpen} onOpenChange={setHelpOpen} />
     </div>
   );

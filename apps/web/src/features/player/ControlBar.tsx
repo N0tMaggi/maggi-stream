@@ -7,6 +7,7 @@ import { useLocale } from "../../i18n/locale.ts";
 import { formatTime } from "../../lib/format.ts";
 import { IconButton } from "../../ui/Button.tsx";
 import { Slider } from "../../ui/Slider.tsx";
+import type { CaptionControls } from "../captions/useCaptions.ts";
 import type { PlaybackController } from "./controller.ts";
 import { fullscreenAvailable, toggleFullscreen, useFullscreen } from "./fullscreen.ts";
 import { PlaybackMenu, TracksMenu } from "./PlaybackMenus.tsx";
@@ -16,6 +17,7 @@ import { changeVolume, toggleMute } from "./volume.ts";
 
 interface Props {
   controller: PlaybackController;
+  captions: CaptionControls;
   versions: readonly MediaVersion[];
   next: MediaItem | null;
   onNext(): void;
@@ -27,7 +29,7 @@ interface Props {
 }
 
 export function ControlBar({
-  controller, versions, next, onNext, pictureOpen, onPicture, onPictureInPicture, onMenuOpenChange,
+  controller, captions, versions, next, onNext, pictureOpen, onPicture, onPictureInPicture, onMenuOpenChange,
 }: Props) {
   const { t } = useLocale();
   const status = usePlayback(controller, ({ player }) => player.status);
@@ -51,7 +53,7 @@ export function ControlBar({
         <div className="flex-1" />
         {/* Where there is no room, the picture panel shows it too. */}
         {size && <div className="mr-2 @max-2xl:hidden"><PictureSizeText picture={size} /></div>}
-        {source && <TracksMenu controller={controller} source={source} onOpenChange={onMenuOpenChange} />}
+        {source && <TracksMenu controller={controller} source={source} captions={captions} onOpenChange={onMenuOpenChange} />}
         {source && <PlaybackMenu controller={controller} source={source} versions={versions} onOpenChange={onMenuOpenChange} />}
         <IconButton label={t.picture.settings} active={pictureOpen} onClick={onPicture}><SlidersHorizontal /></IconButton>
         {onPictureInPicture && (

@@ -425,6 +425,27 @@ export const en = {
     } satisfies Record<ShortcutAction, string>,
   },
 
+  captions: {
+    track: (language: string) => `${language} (AI)`,
+    title: "AI subtitles",
+    description: (size: string) =>
+      `This PC writes them from the sound of the film. For that it needs a language model once (${size}, from huggingface.co). The sound stays on this PC.`,
+    download: "Download",
+    downloading: "Downloading",
+    working: "Writing subtitles. The first ones appear in a moment.",
+    stopped: "The AI subtitles have stopped. Turn them off and on again to retry.",
+    problems: {
+      download: "The download did not work. The next attempt continues where it stopped.",
+      damaged: "The download could not be verified and was deleted.",
+      disk: "The download could not be saved. Is there enough free space?",
+    },
+    setting: "AI subtitles",
+    installed: (size: string) => `The language model takes up ${size} on this PC. Finished subtitles stay when you remove it.`,
+    notInstalled: (size: string) => `Pick them in the subtitle menu of a film. The first time, the app downloads a language model (${size}).`,
+    remove: "Remove model",
+    notRemoved: "The model could not be removed.",
+  },
+
   findSubtitles: {
     find: "Find subtitles",
     description: "Jellyfin downloads the file and keeps it for everyone who watches this title.",

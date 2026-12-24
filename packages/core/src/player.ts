@@ -1,3 +1,4 @@
+import type { CaptionEvent, CaptionLanguage } from "./captions.ts";
 import type { EnhanceSettings, EnhanceTarget } from "./enhance.ts";
 import type { Size } from "./framing.ts";
 import type { PlaybackSource } from "./media.ts";
@@ -108,6 +109,11 @@ export interface PlayerBackend {
   setCompare(split: number | null): void;
   /** Only where subtitles are drawn outside of the page, out of reach of its CSS. */
   setSubtitleStyle?(style: SubtitleStyle): void;
+  /**
+   * Shows subtitles made from the sound of the film, `null` for none. Also applies to
+   * everything loaded later. Only where `Platform.captions` offers it.
+   */
+  setCaptions?(language: CaptionLanguage | null, onEvent: (event: CaptionEvent) => void): void;
   getState(): PlayerState;
   subscribe(listener: (state: PlayerState) => void): () => void;
   stats(): Promise<PlayerStats>;

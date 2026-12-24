@@ -20,6 +20,7 @@ export function App({ platform, router }: { platform: Platform; router: DataRout
       serverAddress: platform.serverAddress,
       windowControls: platform.windowControls,
       updates: platform.updates,
+      captions: platform.captions,
       config: () => platform.config(),
       createPlayer: (options) => platform.createPlayer(options),
     };

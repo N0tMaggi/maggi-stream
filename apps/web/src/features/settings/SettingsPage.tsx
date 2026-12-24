@@ -13,6 +13,7 @@ import { qualityBitrate, qualityOptions, qualityValue } from "./quality.ts";
 import { Row } from "./Row.tsx";
 import { SUBTITLE_SCALES } from "./schema.ts";
 import { updatePlaybackDefaults, useSettings } from "./store.ts";
+import { ModelRow } from "../captions/ModelRow.tsx";
 import { UpdateRows } from "../updates/UpdateRows.tsx";
 
 const FROM_FILE = "";
@@ -21,7 +22,7 @@ export function Component() {
   const locale = useLocale();
   const { t, format } = locale;
   const playback = useSettings((settings) => settings.playback);
-  const { kind, updates } = usePlatform();
+  const { kind, updates, captions } = usePlatform();
   const languages = LANGUAGES.map(({ code }) => ({ value: code, label: format.languageName(code) }));
   const subtitleSizes = SUBTITLE_SCALES.map((scale) => ({
     value: String(scale), label: scale === 1 ? t.settings.normalSize : format.percent(scale),
@@ -80,6 +81,7 @@ export function Component() {
                 onChange={(value) => updatePlaybackDefaults({ subtitleScale: Number(value) })}
               />
             </Row>
+            {captions && <ModelRow model={captions} />}
           </Section>
           <Section title={t.settings.general}>
             <Row title={t.language.label} description={t.language.description}>

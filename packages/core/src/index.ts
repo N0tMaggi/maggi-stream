@@ -1,3 +1,4 @@
+export * from "./captions.ts";
 export * from "./enhance.ts";
 export * from "./enhance-help.ts";
 export * from "./framing.ts";

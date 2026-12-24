@@ -2,6 +2,7 @@
 //! about the window.
 
 use std::collections::BTreeMap;
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError, mpsc};
 
@@ -11,6 +12,7 @@ use serde::Serialize;
 use tauri::ipc::Channel;
 use tauri::{Manager, WebviewWindow};
 
+use crate::captions::Captions;
 use crate::error::{CommandError, Result};
 use crate::platform;
 use crate::surface::{self, Insets, Surface};
@@ -46,6 +48,8 @@ pub struct PlayerHost {
 struct Active {
     id: u32,
     player: Arc<Player>,
+    /// Holds the player as well, so it goes first.
+    captions: Option<Captions>,
     /// Dropped on the main thread only.
     surface: Surface,
     monitor: isize,
@@ -76,6 +80,15 @@ impl PlayerHost {
             .filter(|active| active.id == id)
             .map(|active| Arc::clone(&active.player))
             .ok_or_else(|| CommandError::new("unknown", "The player has been closed."))
+    }
+
+    /// Replaces what makes subtitles for the player with this id.
+    pub fn set_captions(&self, id: u32, captions: Option<Captions>) {
+        // Outside of the lock, because ending them takes a moment.
+        let _previous = match self.lock().as_mut() {
+            Some(active) if active.id == id => std::mem::replace(&mut active.captions, captions),
+            _ => captions,
+        };
     }
 
     pub fn is_open(&self) -> bool {
@@ -126,6 +139,7 @@ impl PlayerHost {
         let previous = self.lock().replace(Active {
             id,
             player: Arc::new(player),
+            captions: None,
             surface,
             monitor,
             events,
@@ -147,9 +161,13 @@ impl PlayerHost {
     pub fn shut_down(&self) {
         let active = self.lock().take();
         if let Some(Active {
-            player, surface, ..
+            player,
+            captions,
+            surface,
+            ..
         }) = active
         {
+            drop(captions);
             drop(player);
             drop(surface);
         }
@@ -201,11 +219,15 @@ impl PlayerHost {
 
     fn dispose(&self, window: &WebviewWindow, active: Option<Active>) {
         let Some(Active {
-            player, surface, ..
+            player,
+            captions,
+            surface,
+            ..
         }) = active
         else {
             return;
         };
+        drop(captions);
         // mpv first, its window is a child of the surface.
         drop(player);
         let _ = window.run_on_main_thread(move || drop(surface));
@@ -217,9 +239,8 @@ impl PlayerHost {
         surface: isize,
         on_event: impl Fn(PlayerEvent) + Send + 'static,
     ) -> Result<Player> {
-        let app = window.app_handle();
-        let mut config =
-            MpvConfig::new(platform::mpv(app)?, app.path().app_cache_dir()?.join("mpv"));
+        let (mpv, cache) = mpv_paths(window)?;
+        let mut config = MpvConfig::new(mpv, cache);
         config.window = Some(surface);
         config.adapter = self.adapter.as_ref().map(|a| a.name.clone());
         let rtx = self.adapter.as_ref().is_some_and(|a| a.rtx);
@@ -229,6 +250,12 @@ impl PlayerHost {
     fn lock(&self) -> MutexGuard<'_, Option<Active>> {
         self.active.lock().unwrap_or_else(PoisonError::into_inner)
     }
+}
+
+/// The program and its cache folder.
+pub fn mpv_paths(window: &WebviewWindow) -> Result<(PathBuf, PathBuf)> {
+    let app = window.app_handle();
+    Ok((platform::mpv(app)?, app.path().app_cache_dir()?.join("mpv")))
 }
 
 /// The headers mpv needs for the signed-in server.

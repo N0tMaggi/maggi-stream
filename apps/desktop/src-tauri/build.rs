@@ -26,6 +26,11 @@ fn main() {
         "download_update",
         "cancel_update",
         "install_update",
+        "caption_model",
+        "download_caption_model",
+        "cancel_caption_model",
+        "remove_caption_model",
+        "player_captions",
     ]);
     if let Err(error) =
         tauri_build::try_build(tauri_build::Attributes::new().app_manifest(commands))

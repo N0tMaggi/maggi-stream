@@ -411,6 +411,27 @@ export const de: Texts = {
     },
   },
 
+  captions: {
+    track: (language) => `${language} (KI)`,
+    title: "KI-Untertitel",
+    description: (size) =>
+      `Dieser PC schreibt sie aus dem Ton des Films. Dafür braucht er einmal ein Sprachmodell (${size}, von huggingface.co). Der Ton bleibt dabei auf diesem PC.`,
+    download: "Herunterladen",
+    downloading: "Wird heruntergeladen",
+    working: "Untertitel werden geschrieben. Die ersten kommen gleich.",
+    stopped: "Die KI-Untertitel haben aufgehört. Schalte sie aus und wieder ein, um es noch einmal zu versuchen.",
+    problems: {
+      download: "Der Download hat nicht geklappt. Der nächste Versuch macht dort weiter, wo er aufgehört hat.",
+      damaged: "Der Download ließ sich nicht bestätigen und wurde gelöscht.",
+      disk: "Der Download ließ sich nicht speichern. Ist genug Platz frei?",
+    },
+    setting: "KI-Untertitel",
+    installed: (size) => `Das Sprachmodell belegt ${size} auf diesem PC. Fertige Untertitel bleiben, wenn du es entfernst.`,
+    notInstalled: (size) => `Du wählst sie im Untertitelmenü eines Films. Beim ersten Mal lädt die App ein Sprachmodell herunter (${size}).`,
+    remove: "Modell entfernen",
+    notRemoved: "Das Modell ließ sich nicht entfernen.",
+  },
+
   findSubtitles: {
     find: "Untertitel suchen",
     description: "Jellyfin lädt die Datei herunter und behält sie für alle, die diesen Titel ansehen.",

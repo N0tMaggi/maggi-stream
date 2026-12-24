@@ -1,0 +1,40 @@
+[package]
+name = "maggi-captions"
+description = "Subtitles from the sound of a film, made on this computer"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+# Windows only so far, on other systems this crate is empty.
+[target.'cfg(windows)'.dependencies]
+getrandom.workspace = true
+maggi-mpv.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2 = "0.11"
+thiserror.workspace = true
+# Built from source with CMake, for the processor only. See `.cargo/config.toml`.
+transcribe-cpp = { version = "=0.6.0", default-features = false }
+# Same choice as in crates/jellyfin: the system's TLS stack.
+ureq = { version = "3", default-features = false, features = ["native-tls"] }
+
+[target.'cfg(windows)'.dependencies.windows-sys]
+workspace = true
+features = [
+  "Win32_Foundation",
+  "Win32_Security",
+  "Win32_Storage_FileSystem",
+  "Win32_System_IO",
+  "Win32_System_Pipes",
+  "Win32_System_Threading",
+]
+
+[lints]
+workspace = true
+
+# Starts itself as the helper process, so it needs a `main` of its own.
+[[test]]
+name = "film"
+harness = false

@@ -1935,7 +1935,7 @@ checksum = "5d15f86d12da44cd8d4ec3c73984537eb7f4cadcb9776a575a0a8a05ca11005c"
 
 [[package]]
 name = "maggi-jellyfin"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "dbus",
  "getrandom 0.4.4",
@@ -1948,7 +1948,7 @@ dependencies = [
 
 [[package]]
 name = "maggi-mpv"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "getrandom 0.4.4",
  "libc",
@@ -1961,7 +1961,7 @@ dependencies = [
 
 [[package]]
 name = "maggi-stream-desktop"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "gdkx11",
  "gtk",
@@ -1978,7 +1978,7 @@ dependencies = [
 
 [[package]]
 name = "maggi-stream-lite"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "cosmic-text",
  "embed-resource",
@@ -2002,7 +2002,7 @@ dependencies = [
 
 [[package]]
 name = "maggi-updates"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "dbus",
  "serde",

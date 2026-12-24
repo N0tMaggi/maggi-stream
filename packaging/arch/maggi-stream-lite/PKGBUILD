@@ -1,6 +1,6 @@
 # Maintainer: maggi.dev <maggi@maggi.dev>
 pkgname=maggi-stream-lite
-pkgver=0.2.0
+pkgver=0.3.0
 pkgrel=1
 pkgdesc="Jellyfin player with live picture enhancement and little memory use"
 arch=(x86_64)

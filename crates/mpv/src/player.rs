@@ -24,6 +24,12 @@ const FALSE_END: Duration = Duration::from_secs(5);
 /// Time for mpv to react to a repeated jump.
 const JUMP_SETTLE: Duration = Duration::from_millis(150);
 const MAX_REPEATS: u8 = 3;
+/// The first place to jump to. The sound of a converted film often starts a little before
+/// the picture. FFmpeg refuses to jump to a time before the first picture, and mpv then
+/// stays at the end of the film.
+const FIRST_TARGET: f64 = 0.1;
+/// Each repeat of a jump goes this much further, for films with a larger gap.
+const REPEAT_STEP: f64 = 0.2;
 
 const OBSERVED: [&str; 11] = [
     "pause",
@@ -258,6 +264,7 @@ impl Player {
     }
 
     pub fn seek(&self, seconds: f64) -> Result<()> {
+        let seconds = seconds.max(FIRST_TARGET);
         lock(&self.shared).seek = Some(Seek {
             target: seconds,
             at: Instant::now(),
@@ -415,6 +422,10 @@ impl Worker {
             MpvEvent::Log { level, text } => {
                 (self.on_event)(PlayerEvent::Log(format!("{level}: {text}")));
             }
+            // mpv leaves out changes of `eof-reached` that follow each other quickly.
+            MpvEvent::PlaybackRestart if self.flags.ended && self.check_due.is_none() => {
+                self.check_jump();
+            }
             MpvEvent::PlaybackRestart | MpvEvent::Closed => {}
         }
     }
@@ -478,6 +489,9 @@ impl Worker {
             {
                 return false;
             }
+            if seek.repeats > 0 {
+                seek.target += REPEAT_STEP;
+            }
             seek.repeats += 1;
             seek.at = Instant::now();
             (seek.target, *paused)
@@ -487,7 +501,7 @@ impl Worker {
         true
     }
 
-    /// Events of a repeated jump may be missing or late, so this asks mpv for its state.
+    /// Events of a jump may be missing or late, so this asks mpv for its state.
     fn check_jump(&mut self) {
         let Some(mpv) = self.mpv.upgrade() else {
             return;

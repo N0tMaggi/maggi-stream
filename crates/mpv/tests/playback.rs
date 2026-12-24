@@ -392,7 +392,13 @@ fn converted(name: &str) -> PathBuf {
         .current_dir(&dir)
         .args(["-v", "error", "-y", "-i"])
         .arg(clip())
-        .args(["-map", "0:v", "-map", "0:a:0", "-c", "copy"])
+        // With this sound and no B-frames the sound starts a little before the picture,
+        // which makes the jump to the very beginning a special case.
+        .args(["-map", "0:v", "-map", "0:a:0"])
+        .args(["-c:a", "aac", "-ac", "2", "-ar", "48000"])
+        .args(["-c:v", "libx264", "-preset", "ultrafast", "-b:v", "1M"])
+        .args(["-force_key_frames", "expr:gte(t,n_forced*3)"])
+        .args(["-sc_threshold", "0", "-hls_time", "3"])
         // What `maggi-jellyfin` asks the server for.
         .args(["-f", "hls", "-hls_segment_type", SEGMENTS])
         .args(["-hls_playlist_type", "vod", "main.m3u8"])
@@ -459,7 +465,8 @@ fn jumps_back_in_a_converted_film() {
         wait_for(&player, "the wanted status", |p| p.state().status == status);
         while events.try_recv().is_ok() {}
         // As fast as someone who holds the key down.
-        for target in [20.0, 10.0, 5.0, 1.0] {
+        let last = if round % 2 == 0 { 0.0 } else { 1.0 };
+        for target in [20.0, 10.0, 5.0, last] {
             player.seek(target).unwrap();
             thread::sleep(Duration::from_millis(30));
         }

@@ -11,6 +11,7 @@ mod update;
 mod updates;
 mod welcome;
 
+use std::borrow::Cow;
 use std::rc::Rc;
 use std::sync::Arc;
 use std::sync::mpsc::{self, Receiver};
@@ -122,7 +123,7 @@ pub struct App {
     video_pressed: bool,
     drag: Option<Drag>,
     focus: Option<Spot>,
-    tip: Option<(&'static str, Rect)>,
+    tip: Option<(Cow<'static, str>, Rect)>,
     quitting: bool,
 }
 
@@ -250,8 +251,8 @@ impl App {
         for level in 0..self.menus.len() {
             wanted.push((PaneId::Menu(level), self.menu_rect(level)));
         }
-        if let Some((text, anchor)) = self.tip {
-            wanted.push((PaneId::Tip, pages::tip_rect(self, text, anchor)));
+        if let Some((text, anchor)) = &self.tip {
+            wanted.push((PaneId::Tip, pages::tip_rect(self, text, *anchor)));
         }
         wanted
     }
@@ -421,8 +422,8 @@ impl App {
         Some(output)
     }
 
-    pub fn tip_text(&self) -> Option<&'static str> {
-        self.tip.map(|(text, _)| text)
+    pub fn tip_text(&self) -> Option<&str> {
+        self.tip.as_ref().map(|(text, _)| text.as_ref())
     }
 
     pub fn draw_logo(&self, frame: &Frame<'_>, rect: Rect) {

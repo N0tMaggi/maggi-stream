@@ -8,6 +8,7 @@ use crate::app::{Action, App, Slider};
 use crate::gfx::{Align, Icon, Rect, Style, Weight};
 use crate::menu::Menu;
 use crate::picture;
+use crate::player::view::picture_size;
 use crate::text::ControlText;
 use crate::ui::{CONTROL_HEIGHT, Frame, theme};
 
@@ -53,7 +54,14 @@ fn draw_group(
 
     let mut place = at;
     let heading = Style::new(16.0, theme::TEXT).weight(Weight::Semibold);
-    place.y += frame.canvas.text(label, place, heading) + 2.0;
+    let height = frame.canvas.text(label, place, heading);
+    let size = app.player.as_ref().and_then(|player| player.state.picture);
+    if let Some(size) = size.filter(|_| id == "scaling") {
+        let mut line = Rect { h: height, ..place };
+        line.take_left(frame.canvas.gfx.measure(label, &heading, line.w).0 + 12.0);
+        picture_size(frame, line, &size);
+    }
+    place.y += height + 2.0;
     place.y += frame.canvas.text(help, place, DESCRIPTION);
     if let Some(problem) = shared {
         place.y += 2.0;

@@ -1,3 +1,5 @@
+use std::borrow::Cow;
+
 use crate::app::{Action, Slider};
 use crate::gfx::{Canvas, Rect};
 use crate::images::Images;
@@ -40,7 +42,7 @@ impl Drag {
 pub struct Hit {
     pub rect: Rect,
     pub target: Target,
-    pub tip: Option<&'static str>,
+    pub tip: Option<Cow<'static, str>>,
 }
 
 /// What a paint leaves behind.
@@ -128,9 +130,21 @@ impl<'a> Frame<'a> {
         self.output.hits.push(Hit {
             rect: visible,
             target,
-            tip,
+            tip: tip.map(Cow::Borrowed),
         });
         self.hovered(rect)
+    }
+
+    /// Explains what is shown in `rect` to the pointer.
+    pub fn explain(&mut self, rect: Rect, tip: String) {
+        let visible = self.visible(rect);
+        if !visible.is_empty() {
+            self.output.hits.push(Hit {
+                rect: visible,
+                target: Target::Nothing,
+                tip: Some(Cow::Owned(tip)),
+            });
+        }
     }
 
     pub fn click(&mut self, rect: Rect, action: Action) -> bool {

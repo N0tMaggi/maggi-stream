@@ -2,7 +2,7 @@
 
 use maggi_jellyfin::ImageKind;
 use maggi_mpv::Status;
-use maggi_mpv::enhance::Engine;
+use maggi_mpv::enhance::{Engine, PictureSize};
 
 use super::shortcuts::{self, Shortcut};
 use super::{Phase, PlayerScreen};
@@ -11,6 +11,7 @@ use crate::format;
 use crate::gfx::{Align, Icon, Rect, Style, Weight};
 use crate::menu::Menu;
 use crate::pages::{TITLE_BAR, WINDOW_BUTTONS, picture_controls, window_buttons};
+use crate::picture;
 use crate::ui::{ButtonKind, CONTROL_HEIGHT, Drag, Frame, ScrollId, Target, theme};
 
 pub const BAR: f32 = 84.0;
@@ -238,6 +239,24 @@ fn bar(app: &App, player: &PlayerScreen, frame: &mut Frame<'_>, mut rect: Rect) 
     let total = format!(" / {}", format::time(player.state.duration_seconds));
     line.take_left(width + 4.0);
     frame.canvas.label(&total, line, MUTED);
+    line.take_left(frame.canvas.gfx.measure(&total, &MUTED, line.w).0 + 16.0);
+    line.take_right(10.0);
+    // Where there is no room, the picture panel shows it too.
+    if let Some(size) = &player.state.picture {
+        picture_size(frame, line, size);
+    }
+}
+
+/// What the picture is calculated to, at the right end of `line` if it fits.
+pub fn picture_size(frame: &mut Frame<'_>, mut line: Rect, size: &PictureSize) {
+    let (short, long) = picture::size_texts(size, frame.text);
+    let style = Style::new(12.0, theme::MUTED);
+    let width = frame.canvas.gfx.measure(&short, &style, f32::MAX).0.ceil();
+    if width <= line.w {
+        let place = line.take_right(width);
+        frame.canvas.label(&short, place, style);
+        frame.explain(place, long);
+    }
 }
 
 fn seek_bar(player: &PlayerScreen, frame: &mut Frame<'_>, rect: Rect) {

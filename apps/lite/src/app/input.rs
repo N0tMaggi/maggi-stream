@@ -41,7 +41,7 @@ impl App {
                     self.arrange_video(true);
                 } else {
                     self.menus.clear();
-                    self.set_tip(None);
+                    self.hide_tip();
                 }
                 self.redraw();
             }
@@ -183,20 +183,23 @@ impl App {
         }
         self.hover = hover;
         set_cursor(self.cursor());
-        self.set_tip(None);
-        if hover.and_then(|spot| self.hit(spot)?.tip).is_some() {
+        self.hide_tip();
+        if hover
+            .and_then(|spot| self.hit(spot))
+            .is_some_and(|hit| hit.tip.is_some())
+        {
             self.window.set_timer(Timer::Tip, TIP_DELAY);
         }
     }
 
-    fn set_tip(&mut self, tip: Option<(&'static str, Rect)>) {
+    fn hide_tip(&mut self) {
         self.window.stop_timer(Timer::Tip);
-        self.tip = tip;
+        self.tip = None;
     }
 
     fn pointer_down(&mut self, point: (f32, f32)) {
         self.pointer = Some(point);
-        self.set_tip(None);
+        self.hide_tip();
         self.wake_controls();
         let spot = self.spot_at(point);
         if !self.menus.is_empty() && !matches!(spot, Some((PaneId::Menu(_), _))) {
@@ -452,7 +455,7 @@ impl App {
                 self.tip = self
                     .hover
                     .and_then(|spot| self.hit(spot))
-                    .and_then(|hit| Some((hit.tip?, hit.rect)));
+                    .and_then(|hit| Some((hit.tip.clone()?, hit.rect)));
             }
             Timer::Updates => self.refresh_updates(),
             Timer::Idle => self.hide_controls(),

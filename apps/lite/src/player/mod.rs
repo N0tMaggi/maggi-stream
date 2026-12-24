@@ -521,8 +521,15 @@ impl App {
                 player.report(report);
                 if player.state.status != before.status {
                     self.status_changed();
-                } else if player.controls_shown {
-                    self.redraw_pane(PaneId::Bar);
+                } else {
+                    let resized = player.state.picture != before.picture;
+                    let controls_shown = player.controls_shown;
+                    if controls_shown {
+                        self.redraw_pane(PaneId::Bar);
+                    }
+                    if resized {
+                        self.redraw_pane(PaneId::Panel);
+                    }
                 }
             }
             PlayerEvent::Log(text) => {

@@ -1,4 +1,4 @@
-import { BUILT_IN_PRESETS, DEFAULT_ENHANCE, presetSettings, type EnhancePreset } from "@maggi-stream/core";
+import { BUILT_IN_PRESETS, DEFAULT_ENHANCE, presetSettings, type EnhancePreset, type PictureSize } from "@maggi-stream/core";
 import { clsx } from "clsx";
 import { Columns2, Copy, Download, Pencil, RotateCcw, Save, Trash2, X } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
@@ -10,12 +10,15 @@ import { ControlRow } from "./ControlRow.tsx";
 import { compareReason, customEngineProblem, disabledReason, sharedReason, visibleGroups } from "./controls.ts";
 import { ImportPresetsButton } from "./ImportPresetsButton.tsx";
 import { changePreset, useOwnPresets, type PictureScope } from "./pictureStore.ts";
+import { PictureSizeText } from "./PictureSizeText.tsx";
 import { PresetDialogs, type PresetTask } from "./PresetDialogs.tsx";
 import { downloadPresets } from "./presetFile.ts";
 import type { PictureControls } from "./usePicture.ts";
 
 interface Props {
   picture: PictureControls;
+  /** What the picture is calculated to, `null` without one. */
+  size: PictureSize | null;
   comparing: boolean;
   onCompare(on: boolean): void;
   onCopy(): void;
@@ -23,7 +26,7 @@ interface Props {
   onClose(): void;
 }
 
-export function PicturePanel({ picture, comparing, onCompare, onCopy, onReset, onClose }: Props) {
+export function PicturePanel({ picture, size, comparing, onCompare, onCopy, onReset, onClose }: Props) {
   const { t, pictureText } = useLocale();
   const [task, setTask] = useState<PresetTask | null>(null);
   const { settings, capabilities } = picture;
@@ -67,7 +70,10 @@ export function PicturePanel({ picture, comparing, onCompare, onCopy, onReset, o
           const { label } = pictureText.group(group.id);
           return (
             <section key={group.id} aria-label={label} className="border-t border-line pt-4 pb-2">
-              <h3 className="text-sm font-semibold">{label}</h3>
+              <div className="flex items-baseline justify-between gap-3">
+                <h3 className="text-sm font-semibold">{label}</h3>
+                {group.id === "scaling" && size && <PictureSizeText picture={size} />}
+              </div>
               {reason && <p className="mt-1 text-xs text-muted">{t.picture.reasons[reason]}</p>}
               {group.controls.map((control) => {
                 const problem = disabledReason(control.key, settings, capabilities);

@@ -60,7 +60,7 @@ Decides who works on the picture: your graphics driver or maggi-stream.
 
 Who improves the picture. Default Driver.
 
-This is the main switch. All settings in the groups below only work with Custom. Picture format works with both. Everything runs live on your own graphics card, the file on the server is never changed.
+This is the main switch. Most settings in the groups below only work with Custom. Picture format works with both, and Target resolution also works with RTX Super Resolution. Everything runs live on your own graphics card, the file on the server is never changed.
 
 - **Driver**: Your graphics driver shows the picture. maggi-stream only applies the picture format, and the driver can add its own upscaling, such as RTX Video. Needs the least power.
 - **Custom**: maggi-stream improves every frame live on your graphics card, with all the settings below. Needs more power.
@@ -69,7 +69,7 @@ This is the main switch. All settings in the groups below only work with Custom.
 
 Needs an RTX card and Super Resolution switched on in the NVIDIA app. On or off, default off.
 
-NVIDIA's own AI upscaling. It enlarges the picture and smooths compression damage. It works with both engines: with Custom it runs first and the settings below refine its result. It has no effect when the film already fills the screen in its own resolution.
+NVIDIA's own AI upscaling. It enlarges the picture and smooths compression damage. It works with both engines: with Custom it runs first and the settings below refine its result. It has no effect when the film already has the target resolution.
 
 ### RTX HDR (desktop app only)
 
@@ -79,7 +79,18 @@ Makes normal films use the brightness and colors of an HDR screen. The result is
 
 ## Upscaling
 
-Enlarges the film to the size of your screen.
+Enlarges the film. The target resolution decides how far.
+
+### Target resolution
+
+How finely the picture is calculated. Default Automatic.
+
+Automatic calculates exactly as many pixels as the film takes up on your screen. A screen cannot show more pixels than it has: a higher target is calculated larger and then reduced, which gives smoother edges but no extra detail. A lower target saves graphics power and looks softer. The picture keeps its shape and is fitted into the target, and only the part you see counts. Works with the Custom engine and with RTX Super Resolution. The website lowers it by itself if your graphics card cannot keep up.
+
+- **Automatic**: Exactly the size on your screen. The best choice for most people.
+- **1080p**: 1920 × 1080. Needs the least power. Softer on larger screens.
+- **1440p**: 2560 × 1440. Needs almost twice the graphics power of 1080p.
+- **4K**: 3840 × 2160. Needs about four times the graphics power of 1080p. On a smaller screen it only smooths edges.
 
 ### Upscaler
 
@@ -91,12 +102,6 @@ A 720p film has far fewer pixels than your screen. The upscaler decides how the 
 - **Lanczos**: Proven all-round method. Neutral and clean.
 - **Edge adaptive**: Follows edges, so lines look sharper than with Lanczos. Good for most films.
 - **Edge directed**: Analyzes the direction of every line and redraws it. Sharpest, best for anime and drawings, needs the most power. Not a neural network.
-
-### Render scale
-
-Above 1 renders larger than the display and scales down (supersampling). Range 0.5 to 2 ×, default 1.
-
-At 1 the picture is calculated in exactly the size it is shown. At 2 it is calculated twice as wide and high, then reduced, which gives smoother edges but needs about four times the graphics power. Below 1 saves power and looks softer. The website lowers it by itself if your graphics card cannot keep up.
 
 ### Anti-ringing
 

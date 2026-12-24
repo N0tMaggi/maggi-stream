@@ -11,7 +11,7 @@ use serde_json::{Value, json};
 
 use crate::client::{Mpv, MpvEvent, Stats, TrackKind};
 use crate::config::MpvConfig;
-use crate::enhance::{EnhancePlan, EnhanceSettings, RenderContext, SourceInfo, plan};
+use crate::enhance::{EnhancePlan, EnhanceSettings, PictureSize, RenderContext, SourceInfo, plan};
 use crate::error::Result;
 
 /// Position updates are sent at most this often, everything else at once.
@@ -58,6 +58,8 @@ pub struct PlayerState {
     pub volume: f64,
     pub muted: bool,
     pub rate: f64,
+    /// `None` until the first frame is known.
+    pub picture: Option<PictureSize>,
 }
 
 impl Default for PlayerState {
@@ -71,6 +73,7 @@ impl Default for PlayerState {
             volume: 1.0,
             muted: false,
             rate: 1.0,
+            picture: None,
         }
     }
 }
@@ -382,6 +385,8 @@ impl Worker {
                 self.context.source = source_info(value);
                 if self.context.source.is_some() {
                     self.schedule_enhance(Duration::ZERO);
+                } else {
+                    self.update(|state| state.picture = None);
                 }
                 return;
             }
@@ -452,6 +457,9 @@ impl Worker {
         };
         let next = plan(&self.settings, &self.context);
         let result = self.apply(&mpv, &next);
+        if result.is_ok() {
+            self.update(|state| state.picture = next.picture);
+        }
         // Remembered even after a failure, otherwise every resize would repeat it.
         self.applied = next;
         self.report(result);

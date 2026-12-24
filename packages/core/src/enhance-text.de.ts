@@ -22,7 +22,7 @@ export const PICTURE_TEXT_DE: PictureText = {
   groups: {
     frame: { label: "Bildformat", help: "Legt fest, wie der Film auf deinem Bildschirm sitzt. Wirkt mit beiden Engines. Presets lassen es, wie es ist." },
     engine: { label: "Engine", help: "Legt fest, wer das Bild bearbeitet: dein Grafiktreiber oder maggi-stream." },
-    scaling: { label: "Hochskalieren", help: "Vergrößert den Film auf die Größe deines Bildschirms." },
+    scaling: { label: "Hochskalieren", help: "Vergrößert den Film. Die Zielauflösung legt fest, wie weit." },
     cleanup: { label: "Bereinigen", help: "Entfernt Schäden durch Komprimierung, bevor das Bild vergrößert wird." },
     detail: { label: "Details", help: "Lässt das vergrößerte Bild knackiger wirken." },
     grain: { label: "Filmkorn", help: "Fügt die feine, bewegte Struktur von echtem Film hinzu." },
@@ -47,27 +47,27 @@ export const PICTURE_TEXT_DE: PictureText = {
     engine: {
       label: "Engine",
       description: "Wer das Bild verbessert.",
-      help: "Das ist der Hauptschalter. Alle Einstellungen in den Gruppen darunter wirken nur mit „Eigene“. „Bildformat“ wirkt mit beiden. Alles läuft live auf deiner Grafikkarte, die Datei auf dem Server wird nie verändert.",
+      help: "Das ist der Hauptschalter. Die meisten Einstellungen in den Gruppen darunter wirken nur mit „Eigene“. „Bildformat“ wirkt mit beiden, „Zielauflösung“ auch mit RTX Super Resolution. Alles läuft live auf deiner Grafikkarte, die Datei auf dem Server wird nie verändert.",
     },
     rtxSuperResolution: {
       label: "RTX Super Resolution",
       description: "Braucht eine RTX-Karte und eingeschaltete Super Resolution in der NVIDIA App.",
-      help: "Das KI-Upscaling von NVIDIA. Es vergrößert das Bild und glättet Schäden durch Komprimierung. Es wirkt mit beiden Engines: Mit „Eigene“ läuft es zuerst, und die Einstellungen darunter verfeinern das Ergebnis. Es bewirkt nichts, wenn der Film den Bildschirm schon in seiner eigenen Auflösung füllt.",
+      help: "Das KI-Upscaling von NVIDIA. Es vergrößert das Bild und glättet Schäden durch Komprimierung. Es wirkt mit beiden Engines: Mit „Eigene“ läuft es zuerst, und die Einstellungen darunter verfeinern das Ergebnis. Es bewirkt nichts, wenn der Film schon die Zielauflösung hat.",
     },
     rtxHdr: {
       label: "RTX HDR",
       description: "Wandelt SDR in HDR um. Braucht einen HDR-Bildschirm und eingeschaltetes HDR in Windows.",
       help: "Normale Filme nutzen damit Helligkeit und Farben eines HDR-Bildschirms. Das Ergebnis ist geschätzt und kann kräftiger aussehen, als es gedacht war. Filme, die schon HDR haben, bleiben unverändert.",
     },
+    targetResolution: {
+      label: "Zielauflösung",
+      description: "Wie fein das Bild berechnet wird.",
+      help: "„Automatisch“ berechnet genau so viele Pixel, wie der Film auf deinem Bildschirm einnimmt. Ein Bildschirm kann nicht mehr Pixel zeigen, als er hat: Ein höheres Ziel wird größer berechnet und dann verkleinert. Das glättet Kanten, bringt aber keine zusätzlichen Details. Ein niedrigeres Ziel spart Grafikleistung und wirkt weicher. Das Bild behält seine Form und wird in das Ziel eingepasst, und nur der sichtbare Teil zählt. Wirkt mit der Engine „Eigene“ und mit RTX Super Resolution. Die Website senkt den Wert selbst, wenn deine Grafikkarte nicht hinterherkommt.",
+    },
     upscaler: {
       label: "Upscaler",
       description: "Wie fehlende Pixel ergänzt werden.",
       help: "Ein Film in 720p hat viel weniger Pixel als dein Bildschirm. Der Upscaler bestimmt, wie die fehlenden berechnet werden. Er bewirkt nichts, wenn der Film nicht vergrößert wird.",
-    },
-    renderScale: {
-      label: "Renderskalierung",
-      description: "Über 1 wird größer berechnet als angezeigt und dann verkleinert (Supersampling).",
-      help: "Bei 1 wird das Bild genau in der angezeigten Größe berechnet. Bei 2 wird es doppelt so breit und hoch berechnet und dann verkleinert. Das glättet Kanten, braucht aber etwa viermal so viel Grafikleistung. Unter 1 spart Leistung und wirkt weicher. Die Website senkt den Wert selbst, wenn deine Grafikkarte nicht hinterherkommt.",
     },
     antiRinging: {
       label: "Anti-Ringing",
@@ -172,6 +172,12 @@ export const PICTURE_TEXT_DE: PictureText = {
     engine: {
       native: { label: "Treiber", help: "Dein Grafiktreiber zeigt das Bild. maggi-stream wendet nur das Bildformat an, der Treiber kann selbst hochskalieren, etwa mit RTX Video. Braucht am wenigsten Leistung." },
       custom: { label: "Eigene", help: "maggi-stream verbessert jedes Bild live auf deiner Grafikkarte, mit allen Einstellungen darunter. Braucht mehr Leistung." },
+    },
+    targetResolution: {
+      "auto": { label: "Automatisch", help: "Genau die Größe auf deinem Bildschirm. Für die meisten die beste Wahl." },
+      "1080p": { label: "1080p", help: "1920 × 1080. Braucht am wenigsten Leistung. Auf größeren Bildschirmen weicher." },
+      "1440p": { label: "1440p", help: "2560 × 1440. Braucht fast doppelt so viel Grafikleistung wie 1080p." },
+      "4k": { label: "4K", help: "3840 × 2160. Braucht etwa viermal so viel Grafikleistung wie 1080p. Auf einem kleineren Bildschirm glättet es nur Kanten." },
     },
     upscaler: {
       bilinear: { label: "Bilinear", help: "Mischt einfach benachbarte Pixel. Am schnellsten und am weichsten." },

@@ -60,7 +60,7 @@ Legt fest, wer das Bild bearbeitet: dein Grafiktreiber oder maggi-stream.
 
 Wer das Bild verbessert. Standard „Treiber“.
 
-Das ist der Hauptschalter. Alle Einstellungen in den Gruppen darunter wirken nur mit „Eigene“. „Bildformat“ wirkt mit beiden. Alles läuft live auf deiner Grafikkarte, die Datei auf dem Server wird nie verändert.
+Das ist der Hauptschalter. Die meisten Einstellungen in den Gruppen darunter wirken nur mit „Eigene“. „Bildformat“ wirkt mit beiden, „Zielauflösung“ auch mit RTX Super Resolution. Alles läuft live auf deiner Grafikkarte, die Datei auf dem Server wird nie verändert.
 
 - **Treiber**: Dein Grafiktreiber zeigt das Bild. maggi-stream wendet nur das Bildformat an, der Treiber kann selbst hochskalieren, etwa mit RTX Video. Braucht am wenigsten Leistung.
 - **Eigene**: maggi-stream verbessert jedes Bild live auf deiner Grafikkarte, mit allen Einstellungen darunter. Braucht mehr Leistung.
@@ -69,7 +69,7 @@ Das ist der Hauptschalter. Alle Einstellungen in den Gruppen darunter wirken nur
 
 Braucht eine RTX-Karte und eingeschaltete Super Resolution in der NVIDIA App. An oder aus, Standard aus.
 
-Das KI-Upscaling von NVIDIA. Es vergrößert das Bild und glättet Schäden durch Komprimierung. Es wirkt mit beiden Engines: Mit „Eigene“ läuft es zuerst, und die Einstellungen darunter verfeinern das Ergebnis. Es bewirkt nichts, wenn der Film den Bildschirm schon in seiner eigenen Auflösung füllt.
+Das KI-Upscaling von NVIDIA. Es vergrößert das Bild und glättet Schäden durch Komprimierung. Es wirkt mit beiden Engines: Mit „Eigene“ läuft es zuerst, und die Einstellungen darunter verfeinern das Ergebnis. Es bewirkt nichts, wenn der Film schon die Zielauflösung hat.
 
 ### RTX HDR (nur in der Desktop-App)
 
@@ -79,7 +79,18 @@ Normale Filme nutzen damit Helligkeit und Farben eines HDR-Bildschirms. Das Erge
 
 ## Hochskalieren
 
-Vergrößert den Film auf die Größe deines Bildschirms.
+Vergrößert den Film. Die Zielauflösung legt fest, wie weit.
+
+### Zielauflösung
+
+Wie fein das Bild berechnet wird. Standard „Automatisch“.
+
+„Automatisch“ berechnet genau so viele Pixel, wie der Film auf deinem Bildschirm einnimmt. Ein Bildschirm kann nicht mehr Pixel zeigen, als er hat: Ein höheres Ziel wird größer berechnet und dann verkleinert. Das glättet Kanten, bringt aber keine zusätzlichen Details. Ein niedrigeres Ziel spart Grafikleistung und wirkt weicher. Das Bild behält seine Form und wird in das Ziel eingepasst, und nur der sichtbare Teil zählt. Wirkt mit der Engine „Eigene“ und mit RTX Super Resolution. Die Website senkt den Wert selbst, wenn deine Grafikkarte nicht hinterherkommt.
+
+- **Automatisch**: Genau die Größe auf deinem Bildschirm. Für die meisten die beste Wahl.
+- **1080p**: 1920 × 1080. Braucht am wenigsten Leistung. Auf größeren Bildschirmen weicher.
+- **1440p**: 2560 × 1440. Braucht fast doppelt so viel Grafikleistung wie 1080p.
+- **4K**: 3840 × 2160. Braucht etwa viermal so viel Grafikleistung wie 1080p. Auf einem kleineren Bildschirm glättet es nur Kanten.
 
 ### Upscaler
 
@@ -91,12 +102,6 @@ Ein Film in 720p hat viel weniger Pixel als dein Bildschirm. Der Upscaler bestim
 - **Lanczos**: Bewährtes Verfahren für alles. Neutral und sauber.
 - **Kantenadaptiv**: Folgt den Kanten, dadurch wirken Linien schärfer als bei Lanczos. Gut für die meisten Filme.
 - **Kantengerichtet**: Erkennt die Richtung jeder Linie und zeichnet sie nach. Am schärfsten, ideal für Anime und Zeichnungen, braucht am meisten Leistung. Kein neuronales Netz.
-
-### Renderskalierung
-
-Über 1 wird größer berechnet als angezeigt und dann verkleinert (Supersampling). Bereich 0,5 bis 2 ×, Standard 1.
-
-Bei 1 wird das Bild genau in der angezeigten Größe berechnet. Bei 2 wird es doppelt so breit und hoch berechnet und dann verkleinert. Das glättet Kanten, braucht aber etwa viermal so viel Grafikleistung. Unter 1 spart Leistung und wirkt weicher. Die Website senkt den Wert selbst, wenn deine Grafikkarte nicht hinterherkommt.
 
 ### Anti-Ringing
 

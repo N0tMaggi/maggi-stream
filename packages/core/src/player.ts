@@ -1,4 +1,5 @@
 import type { EnhanceSettings, EnhanceTarget } from "./enhance.ts";
+import type { Size } from "./framing.ts";
 import type { PlaybackSource } from "./media.ts";
 
 /** Why a video cannot be played. The UI has a text for every code. */
@@ -12,6 +13,16 @@ export type PipelineProblem =
   | "needs-https" | "no-webgpu" | "no-video-textures" | "no-frame-callback" | "no-graphics-card" | "software-rendering"
   | "foreign-video" | "hdr-video" | "video-too-large" | "graphics-failed";
 
+/** What comes in and what it is calculated to. */
+export interface PictureSize {
+  /** The film with square pixels. */
+  source: Size;
+  /** The part on screen. `null` when maggi-stream leaves the size to the browser or the output. */
+  calculated: Size | null;
+  /** Calculated pixels per film pixel. */
+  scale: number;
+}
+
 export interface PlayerState {
   status: "idle" | "loading" | "playing" | "paused" | "buffering" | "ended" | "error";
   error: PlaybackProblem | null;
@@ -22,6 +33,8 @@ export interface PlayerState {
   volume: number;
   muted: boolean;
   rate: number;
+  /** `null` until the first frame is known. */
+  picture: PictureSize | null;
 }
 
 export interface PlayerCapabilities {

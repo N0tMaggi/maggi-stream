@@ -144,9 +144,17 @@ pub static TEXT: Text = Text {
     compare: "Geteilter Vergleich",
     original: "Original",
     enhanced: "Verbessert",
+    original_size: |film| format!("{film}, Originalgröße"),
+    original_size_help: |film| {
+        format!("Der Film kommt in {film} an. maggi-stream skaliert ihn nicht hoch.")
+    },
+    calculated_size_help: |film, target| {
+        format!("Der Film kommt in {film} an und wird in {target} berechnet.")
+    },
     reset_picture: "Bild zurücksetzen",
     explain: "Erklären",
     needs_custom: "Wirkt mit der Engine „Eigene“.",
+    needs_custom_or_rtx: "Wirkt mit der Engine „Eigene“ oder mit RTX Super Resolution.",
     needs_sharpen: "Wirkt, sobald „Schärfen“ über 0 steht.",
     needs_grain: "Wirkt, sobald „Stärke“ über 0 steht.",
     no_rtx: "RTX Super Resolution braucht eine NVIDIA RTX-Karte.",

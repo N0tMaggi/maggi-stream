@@ -28,9 +28,9 @@ export interface EnhanceSettings extends FrameSettings {
   rtxSuperResolution: boolean;
   /** Desktop only: RTX Video HDR (SDR to HDR). */
   rtxHdr: boolean;
+  /** What the picture is calculated in, `auto` for its size on screen. */
+  targetResolution: "auto" | "1080p" | "1440p" | "4k";
   upscaler: "bilinear" | "lanczos" | "fsr" | "ai";
-  /** Render size relative to the display area. Above 1 is supersampling. */
-  renderScale: number;
   deblock: number;
   denoise: number;
   deband: number;
@@ -133,6 +133,16 @@ export const ENHANCE_CONTROLS: readonly EnhanceControl[] = [
     description: "Converts SDR to HDR. Needs an HDR display with HDR enabled in Windows.",
   },
   {
+    type: "select", key: "targetResolution", group: "scaling", label: "Target resolution", targets: BOTH,
+    description: "How finely the picture is calculated.",
+    options: [
+      { value: "auto", label: "Automatic" },
+      { value: "1080p", label: "1080p" },
+      { value: "1440p", label: "1440p" },
+      { value: "4k", label: "4K" },
+    ],
+  },
+  {
     type: "select", key: "upscaler", group: "scaling", label: "Upscaler", targets: BOTH,
     description: "How missing pixels are filled in.",
     options: [
@@ -142,7 +152,6 @@ export const ENHANCE_CONTROLS: readonly EnhanceControl[] = [
       { value: "ai", label: "Edge directed" },
     ],
   },
-  range("renderScale", "scaling", "Render scale", "Above 1 renders larger than the display and scales down (supersampling).", [0.5, 2, 0.25], "×"),
   range("antiRinging", "scaling", "Anti-ringing", "Suppresses halos next to hard edges."),
   range("deblock", "cleanup", "Deblock", "Smooths the square blocks left by heavy compression."),
   range("denoise", "cleanup", "Denoise", "Removes noise. High values soften fine texture."),
@@ -169,8 +178,8 @@ export const DEFAULT_ENHANCE: Readonly<EnhanceSettings> = Object.freeze({
   engine: "native",
   rtxSuperResolution: false,
   rtxHdr: false,
+  targetResolution: "auto",
   upscaler: "lanczos",
-  renderScale: 1,
   deblock: 0,
   denoise: 0,
   deband: 0,
@@ -227,11 +236,11 @@ export const BUILT_IN_PRESETS: readonly EnhancePreset[] = [
     engine: "custom", rtxSuperResolution: true, upscaler: "fsr", deblock: 25, deband: 20, sharpen: 30, clarity: 10,
   }),
   preset("sharp", "Sharp", "Supersampled and clearly sharper.", {
-    engine: "custom", rtxSuperResolution: true, upscaler: "fsr", renderScale: 1.5, deblock: 25, deband: 20,
+    engine: "custom", rtxSuperResolution: true, targetResolution: "4k", upscaler: "fsr", deblock: 25, deband: 20,
     sharpen: 60, sharpenRadius: 1.4, clarity: 25,
   }),
   preset("extreme", "Extreme", "Maximum sharpening with grain on top.", {
-    engine: "custom", rtxSuperResolution: true, upscaler: "ai", renderScale: 2, deblock: 40, deband: 35,
+    engine: "custom", rtxSuperResolution: true, targetResolution: "4k", upscaler: "ai", deblock: 40, deband: 35,
     sharpen: 90, sharpenRadius: 1.6, clarity: 45, grain: 22,
   }),
   preset("rescue", "Low bitrate rescue", "For blocky, heavily compressed files.", {
@@ -246,10 +255,17 @@ export const BUILT_IN_PRESETS: readonly EnhancePreset[] = [
   }),
 ];
 
+/** Up to 0.2 the size was a factor of the size on screen, named `renderScale`. */
+function targetOfRenderScale(scale: number): EnhanceSettings["targetResolution"] {
+  if (scale < 1) return "1080p";
+  return scale < 1.5 ? "auto" : "4k";
+}
+
 /** Turns untrusted input (storage, imported file) into valid settings. */
 export function sanitizeEnhance(input: unknown): EnhanceSettings {
   const source = (typeof input === "object" && input !== null ? input : {}) as Record<string, unknown>;
   const result: Record<string, unknown> = { ...DEFAULT_ENHANCE };
+  if (typeof source.renderScale === "number") result.targetResolution = targetOfRenderScale(source.renderScale);
   for (const control of ENHANCE_CONTROLS) {
     const value = source[control.key];
     if (control.type === "range" && typeof value === "number" && Number.isFinite(value)) {

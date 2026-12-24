@@ -1,4 +1,4 @@
-import { BUILT_IN_PRESETS, DEFAULT_ENHANCE, type EnhanceSettings, type Size } from "@maggi-stream/core";
+import { BUILT_IN_PRESETS, DEFAULT_ENHANCE, targetScale, type EnhanceSettings, type Size } from "@maggi-stream/core";
 import { describe, expect, it } from "vitest";
 import { renderSize, type Layout } from "./geometry.ts";
 import { PASSES } from "./passes/index.ts";
@@ -44,7 +44,7 @@ describe("buildPlan", () => {
   });
 
   it("scales a supersampled picture down to the display", () => {
-    const steps = buildPlan({ ...DEFAULT_ENHANCE, upscaler: "fsr", renderScale: 2 }, layoutFor(HD, QHD, 2));
+    const steps = buildPlan({ ...DEFAULT_ENHANCE, upscaler: "fsr" }, layoutFor(HD, QHD, 2));
     expect(steps.map((step) => step.pass)).toEqual(["import", "edge-adaptive", "lanczos-h", "lanczos-v", "present"]);
     expect(steps[1]?.size).toEqual({ width: 5120, height: 2880 });
     expect(steps[3]?.size).toEqual(QHD);
@@ -52,7 +52,7 @@ describe("buildPlan", () => {
 });
 
 describe.each(BUILT_IN_PRESETS)("preset $id", ({ settings }) => {
-  const steps = buildPlan(settings, layoutFor(HD, QHD, settings.renderScale));
+  const steps = buildPlan(settings, layoutFor(HD, QHD, targetScale(QHD, settings.targetResolution)));
 
   it("gives every pass the inputs its shader declares", () => {
     for (const step of steps) {

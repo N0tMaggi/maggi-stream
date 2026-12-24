@@ -2,7 +2,7 @@
 //! written and which steps a menu offers.
 
 use maggi_mpv::enhance::{
-    Control, ControlKind, Engine, EnhanceSettings, Fit, built_in_presets, controls,
+    Control, ControlKind, Engine, EnhanceSettings, Fit, PictureSize, built_in_presets, controls,
 };
 use serde_json::{Value, json};
 
@@ -89,12 +89,33 @@ pub fn problem(
         "aspect" => (settings.fit == Fit::Stretch).then_some(text.stretched),
         "rtxSuperResolution" => (!can.rtx).then_some(text.no_rtx),
         "rtxHdr" => (!can.rtx || !can.hdr).then_some(text.no_hdr),
+        "targetResolution" if can.rtx => (settings.engine == Engine::Native
+            && !settings.rtx_super_resolution)
+            .then_some(text.needs_custom_or_rtx),
         _ if settings.engine == Engine::Native => Some(text.needs_custom),
         "sharpenRadius" => (settings.sharpen == 0.0).then_some(text.needs_sharpen),
         "grainSize" | "grainColor" | "grainShadows" => {
             (settings.grain == 0.0).then_some(text.needs_grain)
         }
         _ => None,
+    }
+}
+
+/// `720p → 1440p`, or that nothing is upscaled, and the same as a sentence.
+pub fn size_texts(size: &PictureSize, text: &Text) -> (String, String) {
+    let film = format::resolution(size.source);
+    match size.calculated {
+        Some(calculated) if (size.scale - 1.0).abs() >= 0.01 => {
+            let target = format::resolution(calculated);
+            (
+                format!("{film} → {target}"),
+                (text.calculated_size_help)(&film, &target),
+            )
+        }
+        _ => (
+            (text.original_size)(&film),
+            (text.original_size_help)(&film),
+        ),
     }
 }
 
@@ -174,6 +195,8 @@ fn decimals(step: f64) -> usize {
 
 #[cfg(test)]
 mod tests {
+    use maggi_mpv::enhance::Size;
+
     use super::*;
     use crate::settings::Settings;
     use crate::text::Language;
@@ -244,6 +267,41 @@ mod tests {
     }
 
     #[test]
+    fn the_target_also_works_with_rtx_alone() {
+        let text = Language::English.text();
+        let mut settings = EnhanceSettings::default();
+        let none = Capabilities::default();
+        let key = "targetResolution";
+        assert_eq!(
+            problem(key, &settings, ALL, text),
+            Some(text.needs_custom_or_rtx)
+        );
+        settings.rtx_super_resolution = true;
+        assert_eq!(problem(key, &settings, ALL, text), None);
+        assert_eq!(problem(key, &settings, none, text), Some(text.needs_custom));
+    }
+
+    #[test]
+    fn says_what_the_picture_is_calculated_to() {
+        let german = Language::German.text();
+        let mut size = PictureSize {
+            source: Size {
+                width: 1280,
+                height: 720,
+            },
+            calculated: Some(Size {
+                width: 2560,
+                height: 1440,
+            }),
+            scale: 2.0,
+        };
+        assert_eq!(size_texts(&size, german).0, "720p → 1440p");
+        size.calculated = None;
+        size.scale = 1.0;
+        assert_eq!(size_texts(&size, german).0, "720p, Originalgröße");
+    }
+
+    #[test]
     fn explains_what_has_no_effect() {
         let text = Language::English.text();
         let mut settings = EnhanceSettings::default();
@@ -259,6 +317,7 @@ mod tests {
             Some(text.needs_grain)
         );
         assert_eq!(problem("grain", &settings, ALL, text), None);
+        assert_eq!(problem("targetResolution", &settings, ALL, text), None);
         assert!(problem("rtxHdr", &settings, Capabilities::default(), text).is_some());
     }
 }

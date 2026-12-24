@@ -1,8 +1,8 @@
 //!HOOK MAIN
 //!BIND HOOKED
-//!WIDTH OUTPUT.w @SCALE@ *
-//!HEIGHT OUTPUT.h @SCALE@ *
-//!WHEN OUTPUT.w @SCALE@ * HOOKED.w 2 + >
+//!WIDTH OUTPUT.w ms_scale *
+//!HEIGHT OUTPUT.h ms_scale *
+//!WHEN OUTPUT.w ms_scale * HOOKED.w 2 + >
 //!DESC maggi edge adaptive
 @COMMON@
 // Estimates the local edge from the four surrounding pixels and turns and

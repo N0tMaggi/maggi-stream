@@ -96,6 +96,18 @@ it("changes the picture live from the panel and saves an own preset", async () =
   expect(player.enhance.sharpen).toBe(33);
 });
 
+it("shows what the picture is calculated to and follows the target", async () => {
+  const user = userEvent.setup({ pointerEventsCheck: 0 });
+  await openPlayer();
+  expect(screen.getByText("The film comes in 720p. maggi-stream does not upscale it.")).toBeTruthy();
+  await user.keyboard("p");
+  const panel = await screen.findByRole("complementary", { name: "Picture settings" });
+  await user.click(within(panel).getByRole("button", { name: "Balanced" }));
+  expect(within(panel).getByText("720p → 1440p")).toBeTruthy();
+  await user.click(within(panel).getByRole("button", { name: "Extreme" }));
+  expect(within(panel).getByText("The film comes in 720p and is calculated in 4K.")).toBeTruthy();
+});
+
 it("changes the picture format with the Driver engine and keeps it across presets", async () => {
   const user = userEvent.setup({ pointerEventsCheck: 0 });
   const { player } = await openPlayer();

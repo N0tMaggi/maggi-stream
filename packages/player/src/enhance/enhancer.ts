@@ -1,13 +1,15 @@
-import { DEFAULT_ENHANCE, type EnhanceSettings, type PipelineProblem, type RendererInfo } from "@maggi-stream/core";
+import {
+  DEFAULT_ENHANCE, targetScale, type EnhanceSettings, type PipelineProblem, type RendererInfo, type Size,
+} from "@maggi-stream/core";
 import { RetryBudget } from "../retry-budget.ts";
 import type { Surface } from "../surface.ts";
 import { readFrameInfo, type FrameInfo } from "./frame-info.ts";
-import { layoutFor, type Layout, type RenderLimits } from "./geometry.ts";
+import { calculatedSize, layoutFor, type Layout, type RenderLimits } from "./geometry.ts";
 import { Governor } from "./governor.ts";
 import { probeGpu, requestDevice, type GpuSupport } from "./gpu.ts";
 import { Renderer } from "./renderer.ts";
 
-/** About 1440p at twice the size; more costs a lot of memory for no visible gain. */
+/** 5K. Only a screen beyond that would show more. */
 const MAX_RENDER_PIXELS = 5120 * 2880;
 const MAX_FRAMES_IN_FLIGHT = 3;
 const DEVICE_RECOVERIES = 2;
@@ -38,6 +40,7 @@ export interface EnhancerStats {
 export class Enhancer {
   readonly #surface: Surface;
   readonly #onAvailabilityChange: () => void;
+  readonly #onSizeChange: () => void;
   readonly #governor = new Governor();
   readonly #recoveries = new RetryBudget(DEVICE_RECOVERIES, RECOVERY_WINDOW_MS);
   readonly #errors = new RetryBudget(TOLERATED_ERRORS, ERROR_WINDOW_MS);
@@ -66,9 +69,10 @@ export class Enhancer {
   #frameTimeMs: number | null = null;
   #avSyncMs: number | null = null;
 
-  constructor(surface: Surface, onAvailabilityChange: () => void) {
+  constructor(surface: Surface, onAvailabilityChange: () => void, onSizeChange: () => void) {
     this.#surface = surface;
     this.#onAvailabilityChange = onAvailabilityChange;
+    this.#onSizeChange = onSizeChange;
   }
 
   /** Why the custom pipeline cannot run right now, `null` when it can. */
@@ -78,8 +82,9 @@ export class Enhancer {
   }
 
   setSettings(settings: EnhanceSettings): void {
-    const { upscaler, renderScale, engine } = this.#settings;
-    if (settings.upscaler !== upscaler || settings.renderScale !== renderScale || settings.engine !== engine) {
+    const { upscaler, targetResolution, engine } = this.#settings;
+    if (settings.upscaler !== upscaler || settings.targetResolution !== targetResolution
+      || settings.engine !== engine) {
       this.#governor.reset();
     }
     this.#settings = { ...settings };
@@ -118,6 +123,12 @@ export class Enhancer {
     } else {
       void this.#start();
     }
+  }
+
+  /** Size of the visible part of the picture as it is calculated, `null` while the plain video is on screen. */
+  calculatedSize(): { size: Size; scale: number } | null {
+    const layout = this.#active ? this.#gpu?.renderer.layout : null;
+    return layout ? calculatedSize(layout) : null;
   }
 
   stats(): EnhancerStats {
@@ -236,9 +247,11 @@ export class Enhancer {
     this.#lastMediaTime = null;
     this.#frameTimeMs = null;
     this.#avSyncMs = null;
-    this.#active = false;
-    canvas.style.display = "none";
     this.#gpu?.renderer.release();
+    canvas.style.display = "none";
+    if (!this.#active) return;
+    this.#active = false;
+    this.#onSizeChange();
   }
 
   #listen(): void {
@@ -289,7 +302,9 @@ export class Enhancer {
     if (video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) return;
     const layout = gpu && this.#layout(gpu.limits);
     if (!gpu || !layout) return;
+    let resized = false;
     try {
+      const previous = gpu.renderer.layout;
       const compiling = gpu.renderer.prepare(this.#settings, layout);
       if (compiling) {
         compiling.then(
@@ -299,6 +314,7 @@ export class Enhancer {
         if (!gpu.renderer.layout) return;
       }
       gpu.renderer.render(video, this.#settings, { frame: this.#frameIndex, split: this.#split });
+      resized = gpu.renderer.layout !== previous;
     } catch (error) {
       const foreign = error instanceof DOMException && error.name === "SecurityError";
       if (foreign) this.#blockSource("foreign-video");
@@ -311,7 +327,9 @@ export class Enhancer {
     if (!this.#active) {
       this.#active = true;
       canvas.style.display = "block";
+      resized = true;
     }
+    if (resized) this.#onSizeChange();
   }
 
   #layout(limits: RenderLimits): Layout | null {
@@ -331,8 +349,9 @@ export class Enhancer {
       this.#blockSource("video-too-large");
       return null;
     }
-    const scale = this.#settings.renderScale * this.#governor.scale;
-    return layoutFor(size, info.pixels, this.#surface.framing(), scale, limits);
+    const framing = this.#surface.framing();
+    const scale = targetScale(framing.visible, this.#settings.targetResolution) * this.#governor.scale;
+    return layoutFor(size, info.pixels, framing, scale, limits);
   }
 
   #trackSubmission(gpu: Gpu): void {

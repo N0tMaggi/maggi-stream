@@ -41,6 +41,7 @@ export interface MpvPlayerOptions {
 
 const IDLE: PlayerState = {
   status: "idle", error: null, positionSeconds: 0, durationSeconds: 0, bufferedSeconds: 0, volume: 1, muted: false, rate: 1,
+  picture: null,
 };
 
 /**

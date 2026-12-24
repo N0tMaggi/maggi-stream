@@ -32,6 +32,24 @@ describe("parseSettings", () => {
     expect(ownPresets).toEqual([good]);
   });
 
+  it("converts the render scale of older versions everywhere", () => {
+    const sharp = BUILT_IN_PRESETS.find(({ id }) => id === "sharp")!;
+    const { targetResolution: _, ...old } = { ...DEFAULT_ENHANCE, ...sharp.settings, renderScale: 1.5 };
+    const parsed = parseSettings({
+      version: 1,
+      picture: { presetId: "sharp", settings: old },
+      titlePictures: { a: { presetId: null, settings: { ...old, renderScale: 0.75 } } },
+      seriesPictures: { b: { presetId: null, settings: { ...old, renderScale: 1 } } },
+      ownPresets: [{ id: "mine", name: "Mine", settings: { ...old, renderScale: 2 } }],
+    });
+    // An untouched preset stays untouched.
+    expect(parsed.picture.settings).toEqual({ ...DEFAULT_ENHANCE, ...sharp.settings });
+    expect(parsed.titlePictures["a"]?.settings.targetResolution).toBe("1080p");
+    expect(parsed.seriesPictures["b"]?.settings.targetResolution).toBe("auto");
+    expect(parsed.ownPresets[0]?.settings.targetResolution).toBe("4k");
+    expect(JSON.stringify(parsed)).not.toContain("renderScale");
+  });
+
   it("limits the number of remembered titles", () => {
     const titlePictures = Object.fromEntries(Array.from({ length: MAX_OVERRIDES + 5 }, (_, index) => [`id-${index}`, {}]));
     const parsed = parseSettings({ version: 1, titlePictures });

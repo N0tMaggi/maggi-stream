@@ -1,4 +1,4 @@
-import type { FrameSettings } from "./enhance.ts";
+import type { EnhanceSettings, FrameSettings } from "./enhance.ts";
 
 export interface Size {
   width: number;
@@ -55,4 +55,33 @@ export function framePicture(surface: Size, fileAspect: number, { fit, aspect, z
   const [x, visibleWidth] = clip(picture.x, width, surface.width);
   const [y, visibleHeight] = clip(picture.y, height, surface.height);
   return { picture, visible: { x, y, width: visibleWidth, height: visibleHeight } };
+}
+
+const TARGET_SIZES: Readonly<Record<Exclude<EnhanceSettings["targetResolution"], "auto">, Size>> = {
+  "1080p": { width: 1920, height: 1080 },
+  "1440p": { width: 2560, height: 1440 },
+  "4k": { width: 3840, height: 2160 },
+};
+
+/**
+ * Factor from the size on screen to the target resolution. The visible part of
+ * the picture is fitted into the target, so zooming in never costs more.
+ */
+export function targetScale(visible: Size, target: EnhanceSettings["targetResolution"]): number {
+  if (target === "auto") return 1;
+  const { width, height } = TARGET_SIZES[target];
+  return Math.min(width / visible.width, height / visible.height);
+}
+
+/**
+ * `1080p` or `4K`. A film counts by the 16:9 picture it fits into, so 1920 x 800
+ * is 1080p too. Slightly cropped sizes get the usual name.
+ */
+export function resolutionName({ width, height }: Size): string {
+  const lines = Math.max(height, (width * 9) / 16);
+  // Cinema 4K is 4096 pixels wide.
+  if (lines > 2130 && lines <= 2304) return "4K";
+  const usual = [480, 576, 720, 1080, 1440, 4320].find((name) => Math.abs(lines - name) <= name * 0.01);
+  if (usual === 4320) return "8K";
+  return `${usual ?? Math.round(lines)}p`;
 }

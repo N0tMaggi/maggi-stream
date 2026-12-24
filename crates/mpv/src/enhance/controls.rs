@@ -125,6 +125,20 @@ pub const fn controls() -> &'static [Control] {
                 ControlKind::Toggle,
             ),
             control(
+                "targetResolution",
+                "scaling",
+                "Target resolution",
+                "How finely the picture is calculated.",
+                ControlKind::Select {
+                    options: &[
+                        ("auto", "Automatic"),
+                        ("1080p", "1080p"),
+                        ("1440p", "1440p"),
+                        ("4k", "4K"),
+                    ],
+                },
+            ),
+            control(
                 "upscaler",
                 "scaling",
                 "Upscaler",
@@ -137,13 +151,6 @@ pub const fn controls() -> &'static [Control] {
                         ("ai", "Edge directed"),
                     ],
                 },
-            ),
-            control(
-                "renderScale",
-                "scaling",
-                "Render scale",
-                "Above 1 renders larger than the display and scales down (supersampling).",
-                range(0.5, 2.0, 0.25, "×"),
             ),
             control(
                 "antiRinging",

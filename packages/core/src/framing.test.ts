@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_ENHANCE, type FrameSettings } from "./enhance.ts";
-import { framePicture } from "./framing.ts";
+import { framePicture, resolutionName, targetScale } from "./framing.ts";
 
 const HD = { width: 1920, height: 1080 };
 const PHONE = { width: 1080, height: 2400 };
@@ -75,4 +75,19 @@ describe("zoom", () => {
   it("applies to stretched pictures as well", () => {
     expect(frame(HD, 1, { fit: "stretch", zoom: 1.5 }).picture).toEqual({ x: -480, y: -270, width: 2880, height: 1620 });
   });
+});
+
+it("fits the visible part into the target", () => {
+  expect(targetScale({ width: 2560, height: 1440 }, "auto")).toBe(1);
+  expect(targetScale({ width: 2560, height: 1440 }, "4k")).toBe(1.5);
+  expect(targetScale({ width: 1920, height: 1440 }, "1080p")).toBe(0.75);
+  expect(targetScale({ width: 2560, height: 1071 }, "1080p")).toBe(0.75);
+});
+
+it.each([
+  [1920, 1080, "1080p"], [1920, 800, "1080p"], [1440, 1080, "1080p"], [1916, 1072, "1080p"],
+  [1280, 534, "720p"], [1024, 576, "576p"], [853, 480, "480p"], [2560, 1440, "1440p"],
+  [3840, 1607, "4K"], [4096, 1716, "4K"], [3840, 2160, "4K"], [7680, 4320, "8K"], [1725, 970, "970p"],
+])("calls %i x %i %s", (width, height, name) => {
+  expect(resolutionName({ width, height })).toBe(name);
 });

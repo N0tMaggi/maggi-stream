@@ -310,6 +310,7 @@ export const de: Texts = {
       "graphics-failed": "Die Grafikkarte hat einen Fehler gemeldet.",
       stretched: "Wirkt nicht, solange „Einpassung“ auf „Strecken“ steht.",
       "needs-custom": "Wirkt mit der Engine „Eigene“.",
+      "needs-custom-or-rtx": "Wirkt mit der Engine „Eigene“ oder mit RTX Super Resolution.",
       "no-custom": "Die Engine „Eigene“ läuft auf diesem Gerät nicht.",
       "needs-sharpen": "Wirkt, sobald „Schärfen“ über 0 steht.",
       "needs-grain": "Wirkt, sobald „Stärke“ über 0 steht.",
@@ -317,6 +318,10 @@ export const de: Texts = {
       "no-hdr": "RTX HDR ist auf diesem Gerät oder Bildschirm nicht verfügbar.",
       "no-compare": "Der Vergleich ist auf diesem Gerät nicht verfügbar.",
     },
+    calculatedSize: (film, target) => `${film} → ${target}`,
+    calculatedSizeHelp: (film, target) => `Der Film kommt in ${film} an und wird in ${target} berechnet.`,
+    originalSize: (film) => `${film}, Originalgröße`,
+    originalSizeHelp: (film) => `Der Film kommt in ${film} an. maggi-stream skaliert ihn nicht hoch.`,
     onlyFormat: (reason) => `${reason} Nur das Bildformat wirkt noch.`,
     driverNoticeWeb:
       "Mit der Engine „Treiber“ läuft RTX Video nur, wenn du es in der NVIDIA App einschaltest. Ob es aktiv ist, kann diese Website nicht erkennen.",

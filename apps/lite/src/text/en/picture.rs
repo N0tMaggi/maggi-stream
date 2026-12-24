@@ -15,7 +15,7 @@ pub const PICTURE: PictureText = PictureText {
         GroupText {
             id: "scaling",
             label: "Upscaling",
-            help: "Enlarges the film to the size of your screen.",
+            help: "Enlarges the film. The target resolution decides how far.",
         },
         GroupText {
             id: "cleanup",
@@ -111,7 +111,7 @@ pub const PICTURE: PictureText = PictureText {
             key: "engine",
             label: "Engine",
             description: "Who improves the picture.",
-            help: "This is the main switch. All settings in the groups below only work with Custom. Picture format works with both. Everything runs live on your own graphics card, the file on the server is never changed.",
+            help: "This is the main switch. Most settings in the groups below only work with Custom. Picture format works with both, and Target resolution also works with RTX Super Resolution. Everything runs live on your own graphics card, the file on the server is never changed.",
             options: &[
                 OptionText {
                     value: "native",
@@ -129,7 +129,7 @@ pub const PICTURE: PictureText = PictureText {
             key: "rtxSuperResolution",
             label: "RTX Super Resolution",
             description: "Needs an RTX card and Super Resolution switched on in the NVIDIA app.",
-            help: "NVIDIA's own AI upscaling. It enlarges the picture and smooths compression damage. It works with both engines: with Custom it runs first and the settings below refine its result. It has no effect when the film already fills the screen in its own resolution.",
+            help: "NVIDIA's own AI upscaling. It enlarges the picture and smooths compression damage. It works with both engines: with Custom it runs first and the settings below refine its result. It has no effect when the film already has the target resolution.",
             options: &[],
         },
         ControlText {
@@ -138,6 +138,34 @@ pub const PICTURE: PictureText = PictureText {
             description: "Converts SDR to HDR. Needs an HDR display with HDR enabled in Windows.",
             help: "Makes normal films use the brightness and colors of an HDR screen. The result is an estimate and can look stronger than the director intended. Films that are already HDR stay as they are.",
             options: &[],
+        },
+        ControlText {
+            key: "targetResolution",
+            label: "Target resolution",
+            description: "How finely the picture is calculated.",
+            help: "Automatic calculates exactly as many pixels as the film takes up on your screen. A screen cannot show more pixels than it has: a higher target is calculated larger and then reduced, which gives smoother edges but no extra detail. A lower target saves graphics power and looks softer. The picture keeps its shape and is fitted into the target, and only the part you see counts. Works with the Custom engine and with RTX Super Resolution.",
+            options: &[
+                OptionText {
+                    value: "auto",
+                    label: "Automatic",
+                    help: "Exactly the size on your screen. The best choice for most people.",
+                },
+                OptionText {
+                    value: "1080p",
+                    label: "1080p",
+                    help: "1920 × 1080. Needs the least power. Softer on larger screens.",
+                },
+                OptionText {
+                    value: "1440p",
+                    label: "1440p",
+                    help: "2560 × 1440. Needs almost twice the graphics power of 1080p.",
+                },
+                OptionText {
+                    value: "4k",
+                    label: "4K",
+                    help: "3840 × 2160. Needs about four times the graphics power of 1080p. On a smaller screen it only smooths edges.",
+                },
+            ],
         },
         ControlText {
             key: "upscaler",
@@ -166,13 +194,6 @@ pub const PICTURE: PictureText = PictureText {
                     help: "Analyzes the direction of every line and redraws it. Sharpest, best for anime and drawings, needs the most power. Not a neural network.",
                 },
             ],
-        },
-        ControlText {
-            key: "renderScale",
-            label: "Render scale",
-            description: "Above 1 renders larger than the display and scales down (supersampling).",
-            help: "At 1 the picture is calculated in exactly the size it is shown. At 2 it is calculated twice as wide and high, then reduced, which gives smoother edges but needs about four times the graphics power. Below 1 saves power and looks softer.",
-            options: &[],
         },
         ControlText {
             key: "antiRinging",

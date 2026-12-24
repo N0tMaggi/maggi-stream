@@ -27,7 +27,7 @@ macro_rules! shader {
 }
 
 impl Pass {
-    fn source(self, render_scale: &str) -> String {
+    fn source(self) -> String {
         let lanczos = |scale: &str| {
             shader!("scale_lanczos")
                 .replace("@LANCZOS@", shader!("lanczos"))
@@ -44,7 +44,7 @@ impl Pass {
             Self::Color => shader!("color"),
             Self::Grain => shader!("grain"),
             Self::Compare => shader!("compare"),
-            Self::Resolve => return lanczos("1.00"),
+            Self::Resolve => return lanczos("1"),
             Self::Upscale(upscaler) => {
                 let enlarge = match upscaler {
                     Upscaler::Bilinear => shader!("scale_bilinear"),
@@ -53,11 +53,7 @@ impl Pass {
                     Upscaler::Ai => shader!("scale_directed"),
                 };
                 // The others only enlarge. Lanczos also covers shrinking.
-                return format!(
-                    "{}\n{}",
-                    enlarge.replace("@SCALE@", render_scale),
-                    lanczos(render_scale)
-                );
+                return format!("{enlarge}\n{}", lanczos("ms_scale"));
             }
         };
         text.to_owned()
@@ -73,12 +69,11 @@ pub struct ShaderFile {
 }
 
 impl ShaderFile {
-    pub(super) fn build(passes: &[Pass], render_scale: f64) -> Self {
-        let scale = format!("{render_scale:.2}");
+    pub(super) fn build(passes: &[Pass]) -> Self {
         let mut source = String::from(shader!("parameters"));
         for pass in passes {
             source.push('\n');
-            source.push_str(&pass.source(&scale));
+            source.push_str(&pass.source());
         }
         for (marker, text) in [
             ("@COMMON@", shader!("common")),
@@ -105,11 +100,10 @@ mod tests {
 
     #[test]
     fn name_follows_content() {
-        let a = ShaderFile::build(&[Pass::Sharpen], 1.0);
-        assert_eq!(a, ShaderFile::build(&[Pass::Sharpen], 1.0));
-        assert_ne!(a.name, ShaderFile::build(&[Pass::Grain], 1.0).name);
-        let scaled = |s| ShaderFile::build(&[Pass::Upscale(Upscaler::Fsr)], s);
-        assert_ne!(scaled(1.0).name, scaled(1.5).name);
-        assert!(!scaled(1.5).source.contains('@'));
+        let a = ShaderFile::build(&[Pass::Sharpen]);
+        assert_eq!(a, ShaderFile::build(&[Pass::Sharpen]));
+        assert_ne!(a.name, ShaderFile::build(&[Pass::Grain]).name);
+        let upscale = ShaderFile::build(&[Pass::Upscale(Upscaler::Fsr), Pass::Resolve]);
+        assert!(!upscale.source.contains('@'));
     }
 }

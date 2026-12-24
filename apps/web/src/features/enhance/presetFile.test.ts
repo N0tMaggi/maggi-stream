@@ -17,6 +17,13 @@ it("clamps values, ignores unknown keys and shortens names", () => {
   expect(preset?.name).toHaveLength(40);
 });
 
+it("converts the render scale in files of older versions", () => {
+  const targets = parsePresetFile(file([
+    { name: "A", settings: { engine: "custom", renderScale: 2 } }, { name: "B", settings: { renderScale: 0.5 } },
+  ])).map(({ settings }) => settings.targetResolution);
+  expect(targets).toEqual(["4k", "1080p"]);
+});
+
 it("neither writes nor reads the framing", () => {
   const settings = { ...DEFAULT_ENHANCE, zoom: 1.5 };
   expect(serializePresets([{ name: "Mine", settings }])).not.toContain("zoom");

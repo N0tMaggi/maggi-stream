@@ -1,5 +1,5 @@
 import type {
-  EnhanceSettings, PlaybackProblem, PlaybackSource, PlayerBackend, PlayerCapabilities, PlayerState, PlayerStats,
+  EnhanceSettings, PictureSize, PlaybackProblem, PlaybackSource, PlayerBackend, PlayerCapabilities, PlayerState, PlayerStats,
 } from "@maggi-stream/core";
 import { Enhancer } from "./enhance/enhancer.ts";
 import type { AttachContext } from "./playback/attachment.ts";
@@ -25,8 +25,11 @@ const clamp = (value: number, min: number, max: number): number => Math.min(max,
 
 const isDomError = (error: unknown, name: string): boolean => error instanceof DOMException && error.name === name;
 
+const samePicture = (a: PictureSize | null, b: PictureSize | null): boolean => JSON.stringify(a) === JSON.stringify(b);
+
 const sameState = (a: PlayerState, b: PlayerState): boolean =>
-  (Object.keys(a) as (keyof PlayerState)[]).every((key) => a[key] === b[key]);
+  (Object.keys(a) as (keyof PlayerState)[]).every((key) => key === "picture" || a[key] === b[key])
+  && samePicture(a.picture, b.picture);
 
 export class WebPlayer implements PlayerBackend {
   readonly kind = "web";
@@ -42,7 +45,7 @@ export class WebPlayer implements PlayerBackend {
 
   constructor({ onCapabilitiesChange }: WebPlayerOptions = {}) {
     this.#surface = new Surface(() => this.#enhancer.update());
-    this.#enhancer = new Enhancer(this.#surface, () => onCapabilitiesChange?.());
+    this.#enhancer = new Enhancer(this.#surface, () => onCapabilitiesChange?.(), () => this.#publish());
     this.#subtitles = new SubtitleOverlay(this.#video, this.#surface.subtitles);
     this.#state = this.#snapshot();
     const { signal } = this.#lifetime;
@@ -290,7 +293,15 @@ export class WebPlayer implements PlayerBackend {
       volume: video.volume,
       muted: video.muted,
       rate: this.#rate,
+      picture: hasFrame ? this.#picture() : null,
     };
+  }
+
+  #picture(): PictureSize | null {
+    const { videoWidth: width, videoHeight: height } = this.#video;
+    if (width === 0 || height === 0) return null;
+    const calculated = this.#enhancer.calculatedSize();
+    return { source: { width, height }, calculated: calculated?.size ?? null, scale: calculated?.scale ?? 1 };
   }
 }
 

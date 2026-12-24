@@ -1,4 +1,4 @@
-use super::settings::{Engine, EnhanceSettings, Upscaler};
+use super::settings::{Engine, EnhanceSettings, TargetResolution, Upscaler};
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Preset {
@@ -56,8 +56,8 @@ pub fn built_in_presets() -> Vec<Preset> {
             "Sharp",
             "Supersampled and clearly sharper.",
             EnhanceSettings {
+                target_resolution: TargetResolution::Uhd,
                 upscaler: Upscaler::Fsr,
-                render_scale: 1.5,
                 deblock: 25.0,
                 deband: 20.0,
                 sharpen: 60.0,
@@ -71,8 +71,8 @@ pub fn built_in_presets() -> Vec<Preset> {
             "Extreme",
             "Maximum sharpening with grain on top.",
             EnhanceSettings {
+                target_resolution: TargetResolution::Uhd,
                 upscaler: Upscaler::Ai,
-                render_scale: 2.0,
                 deblock: 40.0,
                 deband: 35.0,
                 sharpen: 90.0,

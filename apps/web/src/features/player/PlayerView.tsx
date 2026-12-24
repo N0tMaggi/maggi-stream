@@ -49,6 +49,8 @@ export function PlayerView({ item, player: { controller, capabilities }, surface
   const source = usePlayback(controller, (snapshot) => snapshot.source);
   const fallback = usePlayback(controller, (snapshot) => snapshot.fallback);
 
+  const size = usePlayback(controller, ({ player }) => player.picture);
+
   const aspect = useAspect(controller);
   const picture = usePicture({ itemId: item.id, seriesId: item.seriesId }, capabilities);
   const [split, setSplit] = useState(0.5);
@@ -216,6 +218,7 @@ export function PlayerView({ item, player: { controller, capabilities }, surface
       {panelOpen && (
         <PicturePanel
           picture={picture}
+          size={size}
           comparing={comparing}
           onCompare={setComparing}
           onCopy={copy}

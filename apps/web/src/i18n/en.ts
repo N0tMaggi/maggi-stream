@@ -325,6 +325,7 @@ export const en = {
       ...pipelineProblems,
       stretched: "Has no effect while Framing is set to Stretch.",
       "needs-custom": "Works with the Custom engine.",
+      "needs-custom-or-rtx": "Works with the Custom engine or with RTX Super Resolution.",
       "no-custom": "The Custom engine cannot run on this device.",
       "needs-sharpen": "Has an effect once Sharpen is above 0.",
       "needs-grain": "Has an effect once Amount is above 0.",
@@ -332,6 +333,10 @@ export const en = {
       "no-hdr": "RTX HDR is not available on this device or display.",
       "no-compare": "Compare is not available on this device.",
     } satisfies Record<DisabledReason, string>,
+    calculatedSize: (film: string, target: string) => `${film} → ${target}`,
+    calculatedSizeHelp: (film: string, target: string) => `The film comes in ${film} and is calculated in ${target}.`,
+    originalSize: (film: string) => `${film}, original size`,
+    originalSizeHelp: (film: string) => `The film comes in ${film}. maggi-stream does not upscale it.`,
     onlyFormat: (reason: string) => `${reason} Only the picture format still applies.`,
     driverNoticeWeb:
       "In Driver mode, RTX Video works only if you switch it on in the NVIDIA app, and this site cannot detect whether it is active.",

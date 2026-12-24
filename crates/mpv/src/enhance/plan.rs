@@ -1,3 +1,5 @@
+use serde::Serialize;
+
 use super::framing;
 use super::settings::{Engine, EnhanceSettings, Upscaler};
 use super::shader::{Pass, ShaderFile};
@@ -9,6 +11,9 @@ const MAX_RTX_WIDTH: f64 = 3840.0;
 const MAX_RTX_HEIGHT: f64 = 2160.0;
 /// Below this the filter costs GPU time without visible gain.
 const MIN_RTX_FACTOR: f64 = 1.02;
+/// The limits of `ms_scale` in `parameters.glsl`, reached by tiny windows only.
+const MIN_TARGET_SCALE: f64 = 0.05;
+const MAX_TARGET_SCALE: f64 = 32.0;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SourceInfo {
@@ -31,6 +36,24 @@ pub struct RenderContext {
     pub hdr_display: bool,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub struct Size {
+    pub width: u32,
+    pub height: u32,
+}
+
+/// What comes in and what it is calculated to. Same shape as `PictureSize` in
+/// `packages/core/src/player.ts`.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+pub struct PictureSize {
+    /// The film with square pixels.
+    pub source: Size,
+    /// The part on screen. `None` when nothing but the output scales it.
+    pub calculated: Option<Size>,
+    /// Calculated pixels per film pixel.
+    pub scale: f64,
+}
+
 /// What has to be set in mpv.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct EnhancePlan {
@@ -42,6 +65,8 @@ pub struct EnhancePlan {
     pub parameters: Vec<(&'static str, f64)>,
     /// Further mpv properties.
     pub options: Vec<(&'static str, String)>,
+    /// What all of this makes of the picture. `None` without a film.
+    pub picture: Option<PictureSize>,
 }
 
 impl EnhancePlan {
@@ -69,7 +94,7 @@ pub fn plan(settings: &EnhanceSettings, context: &RenderContext) -> EnhancePlan 
     } else {
         Vec::new()
     };
-    let shader = (!passes.is_empty()).then(|| ShaderFile::build(&passes, settings.render_scale));
+    let shader = (!passes.is_empty()).then(|| ShaderFile::build(&passes));
     let mut options = vec![
         (
             "scale",
@@ -96,6 +121,7 @@ pub fn plan(settings: &EnhanceSettings, context: &RenderContext) -> EnhancePlan 
         },
         shader,
         options,
+        picture: calculated_size(settings, context, rtx_factor),
     }
 }
 
@@ -114,25 +140,74 @@ fn filters(rtx_factor: Option<f64>, rtx_hdr: bool) -> String {
     }
 }
 
-/// Factor that gives the picture its size on screen, times the render scale.
+/// Factor that gives the picture its target resolution.
 fn rtx_factor(settings: &EnhanceSettings, context: &RenderContext) -> Option<f64> {
     if !settings.rtx_super_resolution || !context.rtx_available {
         return None;
     }
     let (source_width, source_height) = source_size(context)?;
-    let render_scale = if settings.engine == Engine::Custom {
-        settings.render_scale
-    } else {
-        1.0
-    };
-    let (width, height) = picture_size(settings, context)?;
-    // Films without square pixels or with a changed shape grow differently in
-    // both directions. The larger one counts, so that no detail is lost.
-    let enlargement = (width / source_width).max(height / source_height);
-    let factor = (enlargement * render_scale)
+    let factor = (enlargement(settings, context)? * target_scale(settings, context))
         .min(MAX_RTX_FACTOR)
         .min((MAX_RTX_WIDTH / source_width).min(MAX_RTX_HEIGHT / source_height));
     (factor >= MIN_RTX_FACTOR).then_some(factor)
+}
+
+/// How much larger than its source the picture is on screen. Films without square
+/// pixels or with a changed shape grow differently in both directions. The larger
+/// one counts, so that no detail is lost.
+fn enlargement(settings: &EnhanceSettings, context: &RenderContext) -> Option<f64> {
+    let (source_width, source_height) = source_size(context)?;
+    let (width, height) = picture_size(settings, context)?;
+    Some((width / source_width).max(height / source_height))
+}
+
+/// Size of the part of the picture that is on screen.
+fn visible_size(settings: &EnhanceSettings, context: &RenderContext) -> Option<(f64, f64)> {
+    let picture = picture_size(settings, context)?;
+    let surface = surface_size(context)?;
+    Some((picture.0.min(surface.0), picture.1.min(surface.1)))
+}
+
+/// Factor from the size on screen to the target resolution. The visible part
+/// counts, so zooming in never costs more.
+fn target_scale(settings: &EnhanceSettings, context: &RenderContext) -> f64 {
+    settings
+        .target_resolution
+        .size()
+        .zip(visible_size(settings, context))
+        .map_or(1.0, |(target, visible)| {
+            (target.0 / visible.0)
+                .min(target.1 / visible.1)
+                .clamp(MIN_TARGET_SCALE, MAX_TARGET_SCALE)
+        })
+}
+
+fn calculated_size(
+    settings: &EnhanceSettings,
+    context: &RenderContext,
+    rtx_factor: Option<f64>,
+) -> Option<PictureSize> {
+    let (source_width, source_height) = context.source?.display;
+    let (width, height) = visible_size(settings, context)?;
+    let on_screen = match (settings.engine, rtx_factor) {
+        (Engine::Custom, _) => Some(target_scale(settings, context)),
+        (Engine::Native, Some(factor)) => Some(factor / enlargement(settings, context)?),
+        (Engine::Native, None) => None,
+    };
+    let picture = picture_size(settings, context)?;
+    let film_pixel =
+        (picture.0 / f64::from(source_width)).min(picture.1 / f64::from(source_height));
+    Some(PictureSize {
+        source: Size {
+            width: source_width,
+            height: source_height,
+        },
+        calculated: on_screen.map(|scale| Size {
+            width: (width * scale).round() as u32,
+            height: (height * scale).round() as u32,
+        }),
+        scale: on_screen.map_or(1.0, |scale| scale * film_pixel),
+    })
 }
 
 fn source_size(context: &RenderContext) -> Option<(f64, f64)> {
@@ -214,6 +289,7 @@ fn parameters(settings: &EnhanceSettings, context: &RenderContext) -> Vec<(&'sta
         ("ms_source_h", height),
         ("ms_visible_w", visible_width),
         ("ms_visible_h", visible_height),
+        ("ms_scale", target_scale(settings, context)),
         ("ms_deblock", settings.deblock / 100.0),
         ("ms_denoise", settings.denoise / 100.0),
         ("ms_deband", settings.deband / 100.0),
@@ -242,7 +318,7 @@ fn parameters(settings: &EnhanceSettings, context: &RenderContext) -> Vec<(&'sta
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::enhance::{Aspect, Fit, built_in_presets};
+    use crate::enhance::{Aspect, Fit, TargetResolution, built_in_presets};
 
     fn context(source: (u32, u32), surface: (u32, u32)) -> RenderContext {
         RenderContext {
@@ -283,7 +359,6 @@ mod tests {
     fn native_engine_ignores_the_custom_pipeline() {
         let settings = EnhanceSettings {
             sharpen: 80.0,
-            render_scale: 2.0,
             ..preset("rtx")
         };
         let plan = plan(&settings, &context((1920, 1080), (2560, 1440)));
@@ -292,12 +367,12 @@ mod tests {
     }
 
     #[test]
-    fn rtx_factor_follows_surface_and_render_scale() {
+    fn rtx_factor_follows_surface_and_target() {
         let filters =
             |id: &str, source, surface| plan(&preset(id), &context(source, surface)).filters;
         assert_eq!(
             filters("sharp", (1280, 720), (1920, 1080)),
-            "d3d11vpp=scale=2.2500:scaling-mode=nvidia"
+            "d3d11vpp=scale=3.0000:scaling-mode=nvidia"
         );
         // Cinema format: the width decides.
         assert_eq!(
@@ -316,6 +391,114 @@ mod tests {
         // Nothing to enlarge.
         assert_eq!(filters("rtx", (3840, 2160), (2560, 1440)), "");
         assert_eq!(filters("rtx", (1920, 1080), (0, 0)), "");
+    }
+
+    #[test]
+    fn the_target_is_fitted_and_counts_the_visible_part() {
+        let calculated = |target, fit, zoom, source, surface| {
+            let settings = EnhanceSettings {
+                engine: Engine::Custom,
+                target_resolution: target,
+                fit,
+                zoom,
+                ..Default::default()
+            };
+            let context = context(source, surface);
+            let plan = plan(&settings, &context);
+            let Size { width, height } = plan.picture.unwrap().calculated.unwrap();
+            let on_screen = visible_size(&settings, &context).unwrap();
+            let shader = on_screen.0 * parameter(&plan, "ms_scale");
+            assert_eq!(shader.round() as u32, width);
+            (width, height)
+        };
+        use TargetResolution::{Auto, FullHd, Qhd, Uhd};
+        let (hd, qhd) = ((1280, 720), (2560, 1440));
+        assert_eq!(calculated(Auto, Fit::Fit, 1.0, hd, qhd), (2560, 1440));
+        assert_eq!(calculated(FullHd, Fit::Fit, 1.0, hd, qhd), (1920, 1080));
+        assert_eq!(calculated(Uhd, Fit::Fit, 1.0, hd, qhd), (3840, 2160));
+        // Neither the window nor the zoom changes the cost of a fixed target.
+        assert_eq!(calculated(Qhd, Fit::Fit, 1.0, hd, (801, 700)), (2560, 1440));
+        assert_eq!(calculated(Uhd, Fit::Fit, 2.0, hd, qhd), (3840, 2160));
+        assert_eq!(
+            calculated(Uhd, Fit::Fill, 1.0, (960, 720), qhd),
+            (3840, 2160)
+        );
+        assert_eq!(
+            calculated(Uhd, Fit::Fit, 1.0, (960, 720), qhd),
+            (2880, 2160)
+        );
+        assert_eq!(
+            calculated(FullHd, Fit::Fit, 1.0, (1920, 800), qhd),
+            (1920, 800)
+        );
+        assert_eq!(
+            calculated(FullHd, Fit::Fit, 1.0, (608, 1080), qhd),
+            (608, 1080)
+        );
+    }
+
+    #[test]
+    fn reports_what_the_picture_is_calculated_to() {
+        let picture = |settings: EnhanceSettings, context: &RenderContext| {
+            let picture = plan(&settings, context).picture.unwrap();
+            let size = picture.calculated.map(|s| (s.width, s.height));
+            (size, (picture.scale * 1000.0).round() / 1000.0)
+        };
+        let hd = context((1280, 720), (2560, 1440));
+        assert_eq!(picture(preset("original"), &hd), (None, 1.0));
+        assert_eq!(picture(preset("rtx"), &hd), (Some((2560, 1440)), 2.0));
+        assert_eq!(picture(preset("balanced"), &hd), (Some((2560, 1440)), 2.0));
+        let rtx_4k = EnhanceSettings {
+            target_resolution: TargetResolution::Uhd,
+            ..preset("rtx")
+        };
+        assert_eq!(picture(rtx_4k, &hd), (Some((3840, 2160)), 3.0));
+        // The driver stops at factor 4, the shaders go on.
+        let small = context((320, 180), (2560, 1440));
+        assert_eq!(picture(preset("rtx"), &small), (Some((1280, 720)), 4.0));
+        assert_eq!(
+            picture(preset("balanced"), &small),
+            (Some((2560, 1440)), 8.0)
+        );
+        // Nothing to enlarge.
+        let same = context((2560, 1440), (2560, 1440));
+        assert_eq!(picture(preset("rtx"), &same), (None, 1.0));
+        assert_eq!(
+            picture(preset("balanced"), &same),
+            (Some((2560, 1440)), 1.0)
+        );
+        let zoomed = EnhanceSettings {
+            zoom: 2.0,
+            ..preset("balanced")
+        };
+        assert_eq!(picture(zoomed, &same), (Some((2560, 1440)), 2.0));
+        // A DVD is stored with 720 columns and shown with 1024.
+        let mut dvd = context((720, 576), (1920, 1080));
+        dvd.source = dvd.source.map(|source| SourceInfo {
+            display: (1024, 576),
+            ..source
+        });
+        assert_eq!(picture(preset("rtx"), &dvd), (Some((1920, 1080)), 1.875));
+        let mut nothing = hd;
+        nothing.source = None;
+        assert_eq!(plan(&preset("rtx"), &nothing).picture, None);
+    }
+
+    #[test]
+    fn a_target_keeps_the_shader_file() {
+        let context = context((1280, 720), (2560, 1440));
+        let with_target = |target_resolution| {
+            let settings = EnhanceSettings {
+                target_resolution,
+                ..preset("balanced")
+            };
+            plan(&settings, &context)
+        };
+        let auto = with_target(TargetResolution::Auto);
+        let uhd = with_target(TargetResolution::Uhd);
+        assert_eq!(auto.shader, uhd.shader);
+        assert_eq!(parameter(&auto, "ms_scale"), 1.0);
+        assert_eq!(parameter(&uhd, "ms_scale"), 1.5);
     }
 
     #[test]

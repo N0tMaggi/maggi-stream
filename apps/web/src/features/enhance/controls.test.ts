@@ -1,4 +1,6 @@
-import { DEFAULT_ENHANCE, ENHANCE_CONTROLS, type RangeControl } from "@maggi-stream/core";
+import {
+  DEFAULT_ENHANCE, ENHANCE_CONTROLS, type EnhanceSettings, type PlayerCapabilities, type RangeControl,
+} from "@maggi-stream/core";
 import { describe, expect, it } from "vitest";
 import { WEB_CAPABILITIES } from "../../dev/fakePlayer.ts";
 import { compareReason, disabledReason, rangeStops, snap, visibleGroups } from "./controls.ts";
@@ -20,6 +22,17 @@ describe("availability", () => {
     expect(disabledReason("grainSize", CUSTOM, WEB_CAPABILITIES)).toBe("needs-grain");
     expect(compareReason(WEB_CAPABILITIES)).toBeNull();
     expect(compareReason({ ...WEB_CAPABILITIES, compare: false })).toBe("no-compare");
+  });
+
+  it("offers the target resolution wherever something is calculated", () => {
+    const rtx = { ...WEB_CAPABILITIES, target: "mpv" as const, rtxSuperResolution: true };
+    const reason = (settings: Partial<EnhanceSettings>, capabilities: PlayerCapabilities) =>
+      disabledReason("targetResolution", { ...DEFAULT_ENHANCE, ...settings }, capabilities);
+    expect(reason({ engine: "custom" }, WEB_CAPABILITIES)).toBeNull();
+    expect(reason({ rtxSuperResolution: true }, WEB_CAPABILITIES)).toBe("needs-custom");
+    expect(reason({ rtxSuperResolution: true }, rtx)).toBeNull();
+    expect(reason({ engine: "custom" }, rtx)).toBeNull();
+    expect(reason({}, rtx)).toBe("needs-custom-or-rtx");
   });
 
   it("keeps the picture format available with every engine", () => {

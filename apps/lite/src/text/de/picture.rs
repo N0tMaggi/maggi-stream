@@ -15,7 +15,7 @@ pub const PICTURE: PictureText = PictureText {
         GroupText {
             id: "scaling",
             label: "Hochskalieren",
-            help: "Vergrößert den Film auf die Größe deines Bildschirms.",
+            help: "Vergrößert den Film. Die Zielauflösung legt fest, wie weit.",
         },
         GroupText {
             id: "cleanup",
@@ -111,7 +111,7 @@ pub const PICTURE: PictureText = PictureText {
             key: "engine",
             label: "Engine",
             description: "Wer das Bild verbessert.",
-            help: "Das ist der Hauptschalter. Alle Einstellungen in den Gruppen darunter wirken nur mit „Eigene“. „Bildformat“ wirkt mit beiden. Alles läuft live auf deiner Grafikkarte, die Datei auf dem Server wird nie verändert.",
+            help: "Das ist der Hauptschalter. Die meisten Einstellungen in den Gruppen darunter wirken nur mit „Eigene“. „Bildformat“ wirkt mit beiden, „Zielauflösung“ auch mit RTX Super Resolution. Alles läuft live auf deiner Grafikkarte, die Datei auf dem Server wird nie verändert.",
             options: &[
                 OptionText {
                     value: "native",
@@ -129,7 +129,7 @@ pub const PICTURE: PictureText = PictureText {
             key: "rtxSuperResolution",
             label: "RTX Super Resolution",
             description: "Braucht eine RTX-Karte und eingeschaltete Super Resolution in der NVIDIA App.",
-            help: "Das KI-Upscaling von NVIDIA. Es vergrößert das Bild und glättet Schäden durch Komprimierung. Es wirkt mit beiden Engines: Mit „Eigene“ läuft es zuerst, und die Einstellungen darunter verfeinern das Ergebnis. Es bewirkt nichts, wenn der Film den Bildschirm schon in seiner eigenen Auflösung füllt.",
+            help: "Das KI-Upscaling von NVIDIA. Es vergrößert das Bild und glättet Schäden durch Komprimierung. Es wirkt mit beiden Engines: Mit „Eigene“ läuft es zuerst, und die Einstellungen darunter verfeinern das Ergebnis. Es bewirkt nichts, wenn der Film schon die Zielauflösung hat.",
             options: &[],
         },
         ControlText {
@@ -138,6 +138,34 @@ pub const PICTURE: PictureText = PictureText {
             description: "Wandelt SDR in HDR um. Braucht einen HDR-Bildschirm und eingeschaltetes HDR in Windows.",
             help: "Normale Filme nutzen damit Helligkeit und Farben eines HDR-Bildschirms. Das Ergebnis ist geschätzt und kann kräftiger aussehen, als es gedacht war. Filme, die schon HDR haben, bleiben unverändert.",
             options: &[],
+        },
+        ControlText {
+            key: "targetResolution",
+            label: "Zielauflösung",
+            description: "Wie fein das Bild berechnet wird.",
+            help: "„Automatisch“ berechnet genau so viele Pixel, wie der Film auf deinem Bildschirm einnimmt. Ein Bildschirm kann nicht mehr Pixel zeigen, als er hat: Ein höheres Ziel wird größer berechnet und dann verkleinert. Das glättet Kanten, bringt aber keine zusätzlichen Details. Ein niedrigeres Ziel spart Grafikleistung und wirkt weicher. Das Bild behält seine Form und wird in das Ziel eingepasst, und nur der sichtbare Teil zählt. Wirkt mit der Engine „Eigene“ und mit RTX Super Resolution.",
+            options: &[
+                OptionText {
+                    value: "auto",
+                    label: "Automatisch",
+                    help: "Genau die Größe auf deinem Bildschirm. Für die meisten die beste Wahl.",
+                },
+                OptionText {
+                    value: "1080p",
+                    label: "1080p",
+                    help: "1920 × 1080. Braucht am wenigsten Leistung. Auf größeren Bildschirmen weicher.",
+                },
+                OptionText {
+                    value: "1440p",
+                    label: "1440p",
+                    help: "2560 × 1440. Braucht fast doppelt so viel Grafikleistung wie 1080p.",
+                },
+                OptionText {
+                    value: "4k",
+                    label: "4K",
+                    help: "3840 × 2160. Braucht etwa viermal so viel Grafikleistung wie 1080p. Auf einem kleineren Bildschirm glättet es nur Kanten.",
+                },
+            ],
         },
         ControlText {
             key: "upscaler",
@@ -166,13 +194,6 @@ pub const PICTURE: PictureText = PictureText {
                     help: "Erkennt die Richtung jeder Linie und zeichnet sie nach. Am schärfsten, ideal für Anime und Zeichnungen, braucht am meisten Leistung. Kein neuronales Netz.",
                 },
             ],
-        },
-        ControlText {
-            key: "renderScale",
-            label: "Renderskalierung",
-            description: "Über 1 wird größer berechnet als angezeigt und dann verkleinert (Supersampling).",
-            help: "Bei 1 wird das Bild genau in der angezeigten Größe berechnet. Bei 2 wird es doppelt so breit und hoch berechnet und dann verkleinert. Das glättet Kanten, braucht aber etwa viermal so viel Grafikleistung. Unter 1 spart Leistung und wirkt weicher.",
-            options: &[],
         },
         ControlText {
             key: "antiRinging",

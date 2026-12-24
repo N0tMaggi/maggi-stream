@@ -32,7 +32,7 @@ export function serializePresets(presets: readonly NamedSettings[]): string {
 }
 
 const hasKnownSetting = (settings: Record<string, unknown>) =>
-  ENHANCE_CONTROLS.some(({ key }) => !isFrameKey(key) && key in settings);
+  ENHANCE_CONTROLS.some(({ key }) => !isFrameKey(key) && key in settings) || "renderScale" in settings;
 
 /** Throws a `PresetFileError`. */
 export function parsePresetFile(text: string): EnhancePreset[] {

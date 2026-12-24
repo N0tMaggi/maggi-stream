@@ -1,7 +1,7 @@
 //!HOOK MAIN
 //!BIND HOOKED
 //!SAVE MS_TENSOR
-//!WHEN OUTPUT.w @SCALE@ * HOOKED.w 2 + >
+//!WHEN OUTPUT.w ms_scale * HOOKED.w 2 + >
 //!DESC maggi edge tensor
 @COMMON@
 // The strongest upscaler. It contains no neural network and no trained weights:
@@ -25,7 +25,7 @@ vec4 hook() {
 //!BIND HOOKED
 //!BIND MS_TENSOR
 //!SAVE MS_FIELD
-//!WHEN OUTPUT.w @SCALE@ * HOOKED.w 2 + >
+//!WHEN OUTPUT.w ms_scale * HOOKED.w 2 + >
 //!DESC maggi edge field
 @COMMON@
 // xy: doubled angle of the gradient scaled by coherence, so it can be interpolated.
@@ -43,9 +43,9 @@ vec4 hook() {
 //!BIND HOOKED
 //!BIND MS_FIELD
 //!SAVE MS_ENLARGED
-//!WIDTH OUTPUT.w @SCALE@ *
-//!HEIGHT OUTPUT.h @SCALE@ *
-//!WHEN OUTPUT.w @SCALE@ * HOOKED.w 2 + >
+//!WIDTH OUTPUT.w ms_scale *
+//!HEIGHT OUTPUT.h ms_scale *
+//!WHEN OUTPUT.w ms_scale * HOOKED.w 2 + >
 //!DESC maggi edge upscale
 @COMMON@
 @EDGE@
@@ -82,7 +82,7 @@ vec4 hook() {
 //!BIND HOOKED
 //!BIND MS_ENLARGED
 //!SAVE MS_RESIDUAL
-//!WHEN OUTPUT.w @SCALE@ * HOOKED.w 2 + >
+//!WHEN OUTPUT.w ms_scale * HOOKED.w 2 + >
 //!DESC maggi edge residual
 @COMMON@
 vec4 hook() {
@@ -102,9 +102,9 @@ vec4 hook() {
 //!BIND MS_ENLARGED
 //!BIND MS_RESIDUAL
 //!SAVE MS_REFINED
-//!WIDTH OUTPUT.w @SCALE@ *
-//!HEIGHT OUTPUT.h @SCALE@ *
-//!WHEN OUTPUT.w @SCALE@ * HOOKED.w 2 + >
+//!WIDTH OUTPUT.w ms_scale *
+//!HEIGHT OUTPUT.h ms_scale *
+//!WHEN OUTPUT.w ms_scale * HOOKED.w 2 + >
 //!DESC maggi edge refine
 @COMMON@
 vec4 hook() {
@@ -122,9 +122,9 @@ vec4 hook() {
 //!BIND HOOKED
 //!BIND MS_FIELD
 //!BIND MS_REFINED
-//!WIDTH OUTPUT.w @SCALE@ *
-//!HEIGHT OUTPUT.h @SCALE@ *
-//!WHEN OUTPUT.w @SCALE@ * HOOKED.w 2 + >
+//!WIDTH OUTPUT.w ms_scale *
+//!HEIGHT OUTPUT.h ms_scale *
+//!WHEN OUTPUT.w ms_scale * HOOKED.w 2 + >
 //!DESC maggi edge crispen
 @COMMON@
 @EDGE@

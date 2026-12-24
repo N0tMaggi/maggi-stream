@@ -140,6 +140,7 @@ pub fn folder() -> PathBuf {
 
 #[cfg(test)]
 mod tests {
+    use maggi_mpv::enhance::TargetResolution;
     use serde_json::json;
 
     use super::*;
@@ -176,6 +177,26 @@ mod tests {
         assert_eq!(settings.max_bitrate, None);
         assert_eq!(settings.subtitle_language, SubtitlePreference::File);
         assert_eq!(Settings::parse(&json!(null)), default);
+    }
+
+    #[test]
+    fn converts_the_render_scale_of_older_versions() {
+        let read = |values| {
+            Settings::parse(&json!({ "picture": { "preset": "sharp", "values": values } })).picture
+        };
+        let mut old = serde_json::to_value({
+            let mut picture = Picture::default();
+            picture.apply_preset("sharp");
+            picture.values
+        })
+        .unwrap();
+        old.as_object_mut().unwrap().remove("targetResolution");
+        old["renderScale"] = json!(1.5);
+        assert!(!read(old.clone()).is_changed());
+        old["renderScale"] = json!(0.5);
+        let picture = read(old);
+        assert_eq!(picture.values.target_resolution, TargetResolution::FullHd);
+        assert_eq!(picture.values.sharpen, 60.0);
     }
 
     #[test]

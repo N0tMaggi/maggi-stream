@@ -16,7 +16,7 @@ export function visibleGroups({ target }: PlayerCapabilities) {
 
 /** Why something has no effect right now. The UI has a text for every reason. */
 export type DisabledReason =
-  | PipelineProblem | "needs-custom" | "stretched" | "no-custom" | "needs-sharpen" | "needs-grain" | "no-rtx" | "no-hdr" | "no-compare";
+  | PipelineProblem | "needs-custom" | "needs-custom-or-rtx" | "stretched" | "no-custom" | "needs-sharpen" | "needs-grain" | "no-rtx" | "no-hdr" | "no-compare";
 
 /** Why the custom pipeline cannot run, or `null` if it can. */
 export function customEngineProblem(capabilities: PlayerCapabilities): DisabledReason | null {
@@ -37,6 +37,9 @@ export function disabledReason(
       return capabilities.rtxSuperResolution ? null : "no-rtx";
     case "rtxHdr":
       return capabilities.rtxHdr ? null : "no-hdr";
+    case "targetResolution":
+      if (!capabilities.rtxSuperResolution) break;
+      return settings.engine === "custom" || settings.rtxSuperResolution ? null : "needs-custom-or-rtx";
   }
   const problem = customEngineProblem(capabilities) ?? (settings.engine === "native" ? "needs-custom" : null);
   if (problem) return problem;

@@ -1,6 +1,6 @@
-import { DEFAULT_ENHANCE, framePicture, type FrameSettings, type Size } from "@maggi-stream/core";
+import { DEFAULT_ENHANCE, framePicture, targetScale, type FrameSettings, type Size } from "@maggi-stream/core";
 import { describe, expect, it } from "vitest";
-import { layoutFor, renderSize, type Layout } from "./geometry.ts";
+import { calculatedSize, layoutFor, renderSize, type Layout } from "./geometry.ts";
 
 const LIMITS = { maxDimension: 16384, maxPixels: 1e9 };
 
@@ -59,6 +59,27 @@ describe("layoutFor", () => {
         }
       }
     }
+  });
+});
+
+describe("calculatedSize", () => {
+  const calculated = (frame: Size, change: Partial<FrameSettings>, target: "auto" | "1080p" | "4k", governor = 1) => {
+    const canvas = { width: 2560, height: 1440 };
+    const framing = framePicture(canvas, frame.width / frame.height, { ...DEFAULT_ENHANCE, ...change });
+    return calculatedSize(layoutFor(canvas, frame, framing, targetScale(framing.visible, target) * governor, LIMITS));
+  };
+  const HD = { width: 1280, height: 720 };
+
+  it("is the target for the part on screen", () => {
+    expect(calculated(HD, {}, "auto")).toEqual({ size: { width: 2560, height: 1440 }, scale: 2 });
+    expect(calculated(HD, {}, "4k")).toEqual({ size: { width: 3840, height: 2160 }, scale: 3 });
+    expect(calculated({ width: 1920, height: 800 }, {}, "1080p").size).toEqual({ width: 1920, height: 800 });
+    const { size } = calculated({ width: 960, height: 720 }, { fit: "fill", zoom: 1.3 }, "4k");
+    expect(Math.abs(size.width - 3840) + Math.abs(size.height - 2160)).toBeLessThanOrEqual(4);
+  });
+
+  it("shows when the graphics card cannot keep up", () => {
+    expect(calculated(HD, {}, "4k", 0.5).size).toEqual({ width: 1920, height: 1080 });
   });
 });
 

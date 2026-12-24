@@ -1,6 +1,7 @@
 //! Times, sizes and names as they are shown.
 
 use maggi_jellyfin::{ItemKind, MediaItem};
+use maggi_mpv::enhance::Size;
 
 /// `1:02:03`, or `2:03` below an hour.
 pub fn time(seconds: f64) -> String {
@@ -51,6 +52,22 @@ pub fn number(value: f64, decimals: usize, separator: char) -> String {
     text.replace('.', &separator.to_string())
 }
 
+/// `1080p` or `4K`, by the same rule as `resolutionName` in `packages/core`.
+pub fn resolution(size: Size) -> String {
+    let lines = f64::from(size.height).max(f64::from(size.width) * 9.0 / 16.0);
+    // Cinema 4K is 4096 pixels wide.
+    if lines > 2130.0 && lines <= 2304.0 {
+        return "4K".to_owned();
+    }
+    let usual = [480.0, 576.0, 720.0, 1080.0, 1440.0, 4320.0]
+        .into_iter()
+        .find(|name| (lines - name).abs() <= name * 0.01);
+    match usual {
+        Some(4320.0) => "8K".to_owned(),
+        _ => format!("{}p", usual.unwrap_or(lines).round()),
+    }
+}
+
 pub fn bitrate(bits_per_second: u64, separator: char) -> String {
     let rate = number(bits_per_second as f64 / 1e6, 1, separator);
     format!("{rate} Mbit/s")
@@ -70,6 +87,26 @@ mod tests {
         assert_eq!(runtime(20.0), "1 min");
         assert_eq!(runtime(3600.0), "1 h");
         assert_eq!(runtime(8040.0), "2 h 14 min");
+    }
+
+    #[test]
+    fn resolutions_have_their_usual_names() {
+        for (width, height, name) in [
+            (1920, 1080, "1080p"),
+            (1920, 800, "1080p"),
+            (1440, 1080, "1080p"),
+            (1916, 1072, "1080p"),
+            (1280, 534, "720p"),
+            (1024, 576, "576p"),
+            (853, 480, "480p"),
+            (2560, 1440, "1440p"),
+            (3840, 1607, "4K"),
+            (4096, 1716, "4K"),
+            (7680, 4320, "8K"),
+            (1725, 970, "970p"),
+        ] {
+            assert_eq!(resolution(Size { width, height }), name);
+        }
     }
 
     #[test]

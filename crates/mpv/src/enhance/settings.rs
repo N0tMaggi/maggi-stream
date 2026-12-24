@@ -19,6 +19,43 @@ pub enum Upscaler {
     Ai,
 }
 
+/// What the picture is calculated in.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum TargetResolution {
+    /// Its size on screen.
+    #[serde(rename = "auto")]
+    Auto,
+    #[serde(rename = "1080p")]
+    FullHd,
+    #[serde(rename = "1440p")]
+    Qhd,
+    #[serde(rename = "4k")]
+    Uhd,
+}
+
+impl TargetResolution {
+    /// The size the visible part of the picture is fitted into.
+    pub const fn size(self) -> Option<(f64, f64)> {
+        Some(match self {
+            Self::Auto => return None,
+            Self::FullHd => (1920.0, 1080.0),
+            Self::Qhd => (2560.0, 1440.0),
+            Self::Uhd => (3840.0, 2160.0),
+        })
+    }
+
+    /// Up to 0.2 the size was a factor of the size on screen, named `renderScale`.
+    fn of_render_scale(scale: f64) -> Self {
+        if scale < 1.0 {
+            Self::FullHd
+        } else if scale < 1.5 {
+            Self::Auto
+        } else {
+            Self::Uhd
+        }
+    }
+}
+
 /// What happens when film and surface have different shapes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -82,8 +119,8 @@ pub struct EnhanceSettings {
     pub engine: Engine,
     pub rtx_super_resolution: bool,
     pub rtx_hdr: bool,
+    pub target_resolution: TargetResolution,
     pub upscaler: Upscaler,
-    pub render_scale: f64,
     pub deblock: f64,
     pub denoise: f64,
     pub deband: f64,
@@ -112,8 +149,8 @@ impl Default for EnhanceSettings {
             engine: Engine::Native,
             rtx_super_resolution: false,
             rtx_hdr: false,
+            target_resolution: TargetResolution::Auto,
             upscaler: Upscaler::Lanczos,
-            render_scale: 1.0,
             deblock: 0.0,
             denoise: 0.0,
             deband: 0.0,
@@ -151,7 +188,13 @@ impl EnhanceSettings {
     /// Turns untrusted input into valid settings: unknown keys are ignored,
     /// numbers are clamped, everything unusable falls back to the default.
     pub fn sanitize(input: &Value) -> Self {
-        let Ok(mut result) = serde_json::to_value(Self::default()) else {
+        let old_scale = input.get("renderScale").and_then(Value::as_f64);
+        let base = Self {
+            target_resolution: old_scale
+                .map_or(TargetResolution::Auto, TargetResolution::of_render_scale),
+            ..Self::default()
+        };
+        let Ok(mut result) = serde_json::to_value(base) else {
             return Self::default();
         };
         for control in controls() {
@@ -185,7 +228,7 @@ mod tests {
     #[test]
     fn clamps_and_ignores_invalid_values() {
         let settings = EnhanceSettings::sanitize(&json!({
-            "engine": "custom", "upscaler": "magic", "renderScale": 9, "sharpen": -4,
+            "engine": "custom", "upscaler": "magic", "targetResolution": "8k", "sharpen": -4,
             "grain": "50", "gamma": null, "rtxHdr": "yes", "rtxSuperResolution": true,
             "brightness": -500, "unknown": 1, "fit": "crop", "aspect": "2.39:1", "zoom": 0.2,
         }));
@@ -194,7 +237,6 @@ mod tests {
             EnhanceSettings {
                 engine: Engine::Custom,
                 rtx_super_resolution: true,
-                render_scale: 2.0,
                 brightness: -50.0,
                 aspect: Aspect::Scope,
                 ..Default::default()
@@ -232,6 +274,27 @@ mod tests {
                 sharpen: 60.0,
                 ..current
             }
+        );
+    }
+
+    #[test]
+    fn converts_the_render_scale_of_older_versions() {
+        let target = |input| EnhanceSettings::sanitize(&input).target_resolution;
+        for (scale, expected) in [
+            (0.5, TargetResolution::FullHd),
+            (0.75, TargetResolution::FullHd),
+            (1.0, TargetResolution::Auto),
+            (1.25, TargetResolution::Auto),
+            (1.5, TargetResolution::Uhd),
+            (2.0, TargetResolution::Uhd),
+        ] {
+            assert_eq!(target(json!({ "renderScale": scale })), expected, "{scale}");
+        }
+        let both = json!({ "renderScale": 2, "targetResolution": "1440p" });
+        assert_eq!(target(both), TargetResolution::Qhd);
+        assert_eq!(
+            target(json!({ "renderScale": "2" })),
+            TargetResolution::Auto
         );
     }
 

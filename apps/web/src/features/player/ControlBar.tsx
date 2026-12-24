@@ -2,6 +2,7 @@ import type { MediaItem, MediaVersion } from "@maggi-stream/core";
 import {
   Maximize, Minimize, Pause, PictureInPicture2, Play, RotateCcw, RotateCw, SkipForward, SlidersHorizontal, Volume1, Volume2, VolumeX,
 } from "lucide-react";
+import { PictureSizeText } from "../enhance/PictureSizeText.tsx";
 import { useLocale } from "../../i18n/locale.ts";
 import { formatTime } from "../../lib/format.ts";
 import { IconButton } from "../../ui/Button.tsx";
@@ -31,11 +32,12 @@ export function ControlBar({
   const { t } = useLocale();
   const status = usePlayback(controller, ({ player }) => player.status);
   const source = usePlayback(controller, (snapshot) => snapshot.source);
+  const size = usePlayback(controller, ({ player }) => player.picture);
   const fullscreen = useFullscreen();
   const active = status === "playing" || status === "buffering";
 
   return (
-    <div className="bg-bg/85 px-3 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:px-5">
+    <div className="@container bg-bg/85 px-3 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:px-5">
       <SeekBar controller={controller} />
       <div className="mt-1 flex items-center sm:gap-1">
         <IconButton label={active ? t.player.pause : t.player.play} onClick={() => controller.togglePlay()}>
@@ -47,6 +49,8 @@ export function ControlBar({
         <Volume controller={controller} />
         <Time controller={controller} />
         <div className="flex-1" />
+        {/* Where there is no room, the picture panel shows it too. */}
+        {size && <div className="mr-2 @max-2xl:hidden"><PictureSizeText picture={size} /></div>}
         {source && <TracksMenu controller={controller} source={source} onOpenChange={onMenuOpenChange} />}
         {source && <PlaybackMenu controller={controller} source={source} versions={versions} onOpenChange={onMenuOpenChange} />}
         <IconButton label={t.picture.settings} active={pictureOpen} onClick={onPicture}><SlidersHorizontal /></IconButton>

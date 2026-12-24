@@ -1,5 +1,5 @@
 import {
-  DEFAULT_ENHANCE, type EnhanceSettings, type PlaybackSource, type PlayerBackend, type PlayerCapabilities,
+  DEFAULT_ENHANCE, targetScale, type EnhanceSettings, type PictureSize, type PlaybackSource, type PlayerBackend, type PlayerCapabilities,
   type PlayerState, type SubtitleStyle,
 } from "@maggi-stream/core";
 
@@ -33,6 +33,7 @@ export class FakePlayer implements PlayerBackend {
   private timer: ReturnType<typeof setInterval> | undefined;
   private state: PlayerState = {
     status: "idle", error: null, positionSeconds: 0, durationSeconds: 0, bufferedSeconds: 0, volume: 1, muted: false, rate: 1,
+    picture: null,
   };
 
   constructor(info: PlayerCapabilities = WEB_CAPABILITIES) {
@@ -59,6 +60,7 @@ export class FakePlayer implements PlayerBackend {
     this.set({
       status: "playing", error: null, positionSeconds: source.startSeconds,
       durationSeconds: source.durationSeconds ?? 0, bufferedSeconds: source.startSeconds + 90,
+      picture: this.picture(),
     });
   }
 
@@ -70,7 +72,7 @@ export class FakePlayer implements PlayerBackend {
   setRate = (rate: number) => this.set({ rate });
   setEnhance = (settings: EnhanceSettings) => {
     this.enhance = settings;
-    this.draw();
+    this.set(this.state.picture ? { picture: this.picture() } : {});
   };
   setCompare = (split: number | null) => {
     this.compare = split;
@@ -85,7 +87,7 @@ export class FakePlayer implements PlayerBackend {
     return () => void this.listeners.delete(listener);
   };
   stats = async () => ({
-    sourceWidth: 1920, sourceHeight: 1080, outputWidth: 2560, outputHeight: 1440, droppedFrames: 2,
+    sourceWidth: WIDTH, sourceHeight: HEIGHT, outputWidth: 2560, outputHeight: 1440, droppedFrames: 2,
     totalFrames: Math.round(this.state.positionSeconds * 24),
     frameTimeMs: this.enhance.engine === "custom" ? 4.2 : null, avSyncMs: 3, renderer: { kind: "browser" as const, problem: null },
   });
@@ -95,6 +97,15 @@ export class FakePlayer implements PlayerBackend {
     this.listeners.clear();
     this.destroyed = true;
   };
+
+  /** A 720p film on a 1440p screen. */
+  private picture(): PictureSize {
+    const { engine, targetResolution } = this.enhance;
+    const source = { width: WIDTH, height: HEIGHT };
+    if (engine === "native") return { source, calculated: null, scale: 1 };
+    const scale = 2 * targetScale({ width: 2 * WIDTH, height: 2 * HEIGHT }, targetResolution);
+    return { source, calculated: { width: WIDTH * scale, height: HEIGHT * scale }, scale };
+  }
 
   private set(change: Partial<PlayerState>) {
     this.state = { ...this.state, ...change };

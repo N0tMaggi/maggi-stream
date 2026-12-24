@@ -73,6 +73,17 @@ export function renderSize(image: Size, scale: number, limits: RenderLimits): Si
   };
 }
 
+/** What a layout makes of the visible part of the picture. `scale` is calculated pixels per frame pixel. */
+export function calculatedSize({ display, source, image, render }: Layout): { size: Size; scale: number } {
+  return {
+    size: {
+      width: Math.round((display.width * render.width) / image.width),
+      height: Math.round((display.height * render.height) / image.height),
+    },
+    scale: Math.min(render.width / source.width, render.height / source.height),
+  };
+}
+
 export const sameSize = (a: Size, b: Size): boolean => a.width === b.width && a.height === b.height;
 
 export const sizeOf = ({ width, height }: Size): Size => ({ width, height });

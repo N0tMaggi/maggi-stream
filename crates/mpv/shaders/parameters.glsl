@@ -22,6 +22,12 @@
 //!MAXIMUM 1
 1
 
+//!PARAM ms_scale
+//!TYPE DYNAMIC float
+//!MINIMUM 0.05
+//!MAXIMUM 32
+1
+
 //!PARAM ms_deblock
 //!TYPE DYNAMIC float
 //!MINIMUM 0

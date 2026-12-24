@@ -147,9 +147,17 @@ pub static TEXT: Text = Text {
     compare: "Compare split view",
     original: "Original",
     enhanced: "Enhanced",
+    original_size: |film| format!("{film}, original size"),
+    original_size_help: |film| {
+        format!("The film comes in {film}. maggi-stream does not upscale it.")
+    },
+    calculated_size_help: |film, target| {
+        format!("The film comes in {film} and is calculated in {target}.")
+    },
     reset_picture: "Reset picture",
     explain: "Explain",
     needs_custom: "Works with the Custom engine.",
+    needs_custom_or_rtx: "Works with the Custom engine or with RTX Super Resolution.",
     needs_sharpen: "Has an effect once Sharpen is above 0.",
     needs_grain: "Has an effect once Amount is above 0.",
     no_rtx: "RTX Super Resolution needs an NVIDIA RTX card.",

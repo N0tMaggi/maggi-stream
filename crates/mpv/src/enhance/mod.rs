@@ -11,7 +11,7 @@ mod settings;
 mod shader;
 
 pub use controls::{Control, ControlKind, controls, groups};
-pub use plan::{EnhancePlan, RenderContext, SourceInfo, plan};
+pub use plan::{EnhancePlan, PictureSize, RenderContext, Size, SourceInfo, plan};
 pub use presets::{Preset, built_in_presets};
-pub use settings::{Aspect, Engine, EnhanceSettings, Fit, Upscaler};
+pub use settings::{Aspect, Engine, EnhanceSettings, Fit, TargetResolution, Upscaler};
 pub use shader::ShaderFile;

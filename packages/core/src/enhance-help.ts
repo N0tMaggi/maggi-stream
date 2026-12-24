@@ -7,7 +7,7 @@ type ChoiceKey = { [K in EnhanceKey]: EnhanceSettings[K] extends string ? K : ne
 export const GROUP_HELP: Readonly<Record<EnhanceGroup, string>> = {
   frame: "Decides how the film sits on your screen. Works with both engines. Presets leave it as it is.",
   engine: "Decides who works on the picture: your graphics driver or maggi-stream.",
-  scaling: "Enlarges the film to the size of your screen.",
+  scaling: "Enlarges the film. The target resolution decides how far.",
   cleanup: "Removes damage from compression before the picture is enlarged.",
   detail: "Makes the enlarged picture look crisper.",
   grain: "Adds the fine, moving texture of real film.",
@@ -23,15 +23,15 @@ export const ENHANCE_HELP: Readonly<Record<EnhanceKey, string>> = {
   zoom:
     "Some files contain black bars as part of the picture. Raise the zoom until they are gone. The picture grows evenly from the center, and whatever leaves the screen is cut off. A 2.39:1 film inside a 16:9 file needs about 1.35 on an equally wide screen. Subtitles that the player draws itself always stay fully visible.",
   engine:
-    "This is the main switch. All settings in the groups below only work with Custom. Picture format works with both. Everything runs live on your own graphics card, the file on the server is never changed.",
+    "This is the main switch. Most settings in the groups below only work with Custom. Picture format works with both, and Target resolution also works with RTX Super Resolution. Everything runs live on your own graphics card, the file on the server is never changed.",
   rtxSuperResolution:
-    "NVIDIA's own AI upscaling. It enlarges the picture and smooths compression damage. It works with both engines: with Custom it runs first and the settings below refine its result. It has no effect when the film already fills the screen in its own resolution.",
+    "NVIDIA's own AI upscaling. It enlarges the picture and smooths compression damage. It works with both engines: with Custom it runs first and the settings below refine its result. It has no effect when the film already has the target resolution.",
   rtxHdr:
     "Makes normal films use the brightness and colors of an HDR screen. The result is an estimate and can look stronger than the director intended. Films that are already HDR stay as they are.",
+  targetResolution:
+    "Automatic calculates exactly as many pixels as the film takes up on your screen. A screen cannot show more pixels than it has: a higher target is calculated larger and then reduced, which gives smoother edges but no extra detail. A lower target saves graphics power and looks softer. The picture keeps its shape and is fitted into the target, and only the part you see counts. Works with the Custom engine and with RTX Super Resolution. The website lowers it by itself if your graphics card cannot keep up.",
   upscaler:
     "A 720p film has far fewer pixels than your screen. The upscaler decides how the missing ones are calculated. It has no effect when the film is not enlarged.",
-  renderScale:
-    "At 1 the picture is calculated in exactly the size it is shown. At 2 it is calculated twice as wide and high, then reduced, which gives smoother edges but needs about four times the graphics power. Below 1 saves power and looks softer. The website lowers it by itself if your graphics card cannot keep up.",
   antiRinging:
     "Upscaling and sharpening can leave thin bright or dark outlines next to hard edges, for example around subtitles in the picture. Higher values suppress them, lower values look a little crisper. It has no effect on the Bilinear upscaler itself.",
   deblock:
@@ -86,6 +86,12 @@ export const OPTION_HELP: { readonly [K in ChoiceKey]: Readonly<Record<EnhanceSe
   engine: {
     native: "Your graphics driver shows the picture. maggi-stream only applies the picture format, and the driver can add its own upscaling, such as RTX Video. Needs the least power.",
     custom: "maggi-stream improves every frame live on your graphics card, with all the settings below. Needs more power.",
+  },
+  targetResolution: {
+    "auto": "Exactly the size on your screen. The best choice for most people.",
+    "1080p": "1920 × 1080. Needs the least power. Softer on larger screens.",
+    "1440p": "2560 × 1440. Needs almost twice the graphics power of 1080p.",
+    "4k": "3840 × 2160. Needs about four times the graphics power of 1080p. On a smaller screen it only smooths edges.",
   },
   upscaler: {
     bilinear: "Simple blending of neighboring pixels. Fastest and softest.",

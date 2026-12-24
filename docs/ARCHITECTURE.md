@@ -16,6 +16,7 @@ and never stores enhanced files.
 | `apps/lite` | Native Rust app without a webview, for minimal memory use |
 | `crates/mpv` | Starts and controls mpv, maps picture settings to mpv filters and shaders |
 | `crates/jellyfin` | Jellyfin client and credential storage for the Rust apps |
+| `crates/captions` | Subtitles from the sound of a film, only in the standard Windows app |
 | `crates/updates` | Finds, downloads and starts updates, for both desktop editions |
 | `tools/mock-jellyfin` | Fake Jellyfin server for development and tests |
 
@@ -46,6 +47,37 @@ Jellyfin searches and downloads through the providers installed in it, such as t
 OpenSubtitles plugin. maggi-stream never sees the account at the provider. Jellyfin
 answers a failed search with an empty list and a failed download with success, so
 only a new track in the playback info proves that a download worked.
+
+## Subtitles from sound
+
+`crates/captions` makes subtitles on the PC. While they are on, the app runs a second
+time as a helper process (`--captions-worker`) with low priority:
+
+1. A second mpv without picture reads the original file from Jellyfin and writes the
+   sound into a named pipe. For films with a center channel it is only that one, because
+   it holds the dialogue. Never the converted stream: a second one costs the server much.
+2. Silero VAD finds speech, `phrases.rs` puts it together to phrases of up to 8 seconds.
+3. Canary writes down or translates each phrase. When the file does not name the
+   language, a small model tells German from English.
+4. `cues.rs` splits the text into subtitles. Canary gives no times, so they are spread
+   over the stretches in which somebody speaks.
+
+The helper works up to 5 minutes ahead of the film and starts over at the new place after
+a jump. Its job comes over standard input, because it contains the token. `host.rs` in
+the app collects the answers, writes an SRT file and lets mpv read it again. Finished
+subtitles stay in the local data folder of the app, for the last 300 films.
+
+The model files are named with revision and checksum in `model.rs`. A new model needs new
+values there, and an entry in `THIRD_PARTY.md`. The engine is compiled from source with
+CMake, `.cargo/config.toml` sets AVX2 as its baseline.
+
+The test with a real film needs the model and is left out without these variables:
+
+```powershell
+$env:MAGGI_CAPTIONS_MODEL = "folder with the model files"
+$env:MAGGI_CAPTIONS_FILM = "film with English speech, at least 7 minutes"
+cargo test -p maggi-captions --test film -- --nocapture
+```
 
 ## Picture settings
 

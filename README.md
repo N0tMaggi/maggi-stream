@@ -22,6 +22,15 @@ The PC apps ask GitHub at most once a day whether there is a newer release. You 
 switch this off in the settings. An installed app can update itself, but only when
 you click "Update now". A portable copy opens the download page instead.
 
+## Subtitles from sound
+
+The standard app on Windows can write German and English subtitles itself, from films in
+German or English. Pick "German (AI)" or "English (AI)" in the subtitle menu. The first
+time, the app asks before it downloads a language model (1.1 GB). After that, everything
+happens on the processor of your PC, a few minutes ahead of the film. It needs a
+processor with AVX2, like most PCs since 2015. The subtitles contain mistakes,
+above all with loud music and many voices at once.
+
 ## Linux
 
 Both editions also run on Linux (x86_64), with mpv 0.37 or newer from your distribution.

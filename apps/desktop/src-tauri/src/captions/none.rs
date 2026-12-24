@@ -15,8 +15,9 @@ pub enum Language {
     En,
 }
 
-/// Never exists.
-pub enum Captions {}
+/// Never made here. Holds the player like the real one, so it is dropped the same way.
+#[allow(dead_code)]
+pub struct Captions(Arc<Player>);
 
 pub struct CaptionHost;
 

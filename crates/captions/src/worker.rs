@@ -3,7 +3,7 @@
 use std::io::{self, BufRead, BufReader, Write};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, TryRecvError};
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use crate::cues::cues;
 use crate::engine::{Listener, RATE};
@@ -27,6 +27,9 @@ const LEAD: f64 = 1.0;
 const KEEP: usize = RATE / 2;
 /// The end of the film as the server states it is only roughly right.
 const END: f64 = 2.0;
+/// Attempts after a lost connection, and the seconds between them.
+const ATTEMPTS: u32 = 5;
+const REST: u64 = 5;
 /// An end this many seconds before the end is doubtful.
 const TOO_EARLY: f64 = 60.0;
 
@@ -73,6 +76,10 @@ struct Worker {
     positions: Receiver<f64>,
     position: f64,
     center: bool,
+    /// Sound has arrived at least once, so the choice of the channel is right.
+    heard: bool,
+    /// Lost connections since then.
+    failures: u32,
     /// The app is gone.
     closed: bool,
     job: Job,
@@ -94,6 +101,8 @@ impl Worker {
             positions,
             position: job.position,
             center: job.center,
+            heard: false,
+            failures: 0,
             closed: false,
             job,
         })
@@ -111,7 +120,15 @@ impl Worker {
                 continue;
             }
             wanted = AHEAD;
-            if let Stop::End = self.stretch(start)? {
+            let stop = match self.stretch(start) {
+                Err(Error::Sound(_)) if self.failures < ATTEMPTS => {
+                    self.failures += 1;
+                    self.rest();
+                    continue;
+                }
+                stop => stop?,
+            };
+            if let Stop::End = stop {
                 let reached = self.progress.next_gap(start);
                 let early = self.job.duration - reached > TOO_EARLY;
                 // A lost connection looks like the end as well. Only when nothing more
@@ -138,6 +155,15 @@ impl Worker {
         }
     }
 
+    /// Gives the server a moment.
+    fn rest(&mut self) {
+        let end = Instant::now() + Duration::from_secs(REST);
+        while !self.closed && Instant::now() < end {
+            thread::sleep(Duration::from_millis(100));
+            self.update();
+        }
+    }
+
     fn wait(&mut self) {
         match self.positions.recv_timeout(Duration::from_secs(5)) {
             Ok(position) => self.position = position,
@@ -155,8 +181,14 @@ impl Worker {
         let mut step = FIRST_STEP;
         loop {
             let more = match sound.read(&mut buffer, step) {
-                Ok(more) => more,
-                Err(_) if self.center => {
+                Ok(more) => {
+                    if !buffer.is_empty() {
+                        self.heard = true;
+                        self.failures = 0;
+                    }
+                    more
+                }
+                Err(_) if self.center && !self.heard => {
                     // Perhaps this file has no center channel after all.
                     self.center = false;
                     return Ok(Stop::Elsewhere);

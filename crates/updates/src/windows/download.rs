@@ -11,8 +11,8 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use ureq::http::{Response, header};
 use ureq::{Agent, Body};
 
+use super::setup::{Folder, Setup};
 use crate::github::{Patience, agent, unreachable};
-use crate::setup::{Folder, Setup};
 use crate::{Error, Result, Version};
 
 pub const FOLDER_PREFIX: &str = "update-";

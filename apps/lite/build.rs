@@ -1,4 +1,7 @@
 fn main() -> Result<(), Box<dyn std::error::Error>> {
+    if std::env::var_os("CARGO_CFG_WINDOWS").is_none() {
+        return Ok(());
+    }
     for file in ["app.rc", "app.manifest", "assets/icon.ico"] {
         println!("cargo::rerun-if-changed={file}");
     }

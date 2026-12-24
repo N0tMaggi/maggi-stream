@@ -5,7 +5,7 @@ use std::sync::mpsc::{self, Sender};
 use std::thread;
 
 use crate::app::App;
-use crate::ui::window;
+use crate::ui::wake;
 
 pub type Job = Box<dyn FnOnce(&mut App) + Send>;
 
@@ -27,7 +27,7 @@ impl Remote {
     pub fn post(&self, job: impl FnOnce(&mut App) + Send + 'static) {
         // Fails only while the app ends.
         if self.jobs.send(Box::new(job)).is_ok() {
-            window::wake(self.window);
+            wake(self.window);
         }
     }
 

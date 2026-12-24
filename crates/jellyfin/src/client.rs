@@ -34,6 +34,22 @@ impl Device {
         getrandom::fill(&mut bytes).map_err(|e| Error::Unexpected(e.to_string()))?;
         Ok(bytes.iter().map(|b| format!("{b:02x}")).collect())
     }
+
+    /// What the user calls this computer, for [`Self::name`].
+    #[cfg(windows)]
+    pub fn computer_name() -> String {
+        std::env::var("COMPUTERNAME").unwrap_or_else(|_| "Windows".into())
+    }
+
+    /// What the user calls this computer, for [`Self::name`].
+    #[cfg(target_os = "linux")]
+    pub fn computer_name() -> String {
+        std::fs::read_to_string("/proc/sys/kernel/hostname")
+            .ok()
+            .map(|name| name.trim().to_owned())
+            .filter(|name| !name.is_empty())
+            .unwrap_or_else(|| "Linux".into())
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

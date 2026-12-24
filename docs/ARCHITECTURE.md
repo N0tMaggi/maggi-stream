@@ -88,6 +88,49 @@ Servers, players and Rust know no languages. They report stable codes such as
 
 Both are published as separate downloads in the GitHub releases.
 
+## Linux
+
+Both editions are X11 programs, on Wayland desktops they run through XWayland. Only X11
+lets the window of mpv sit inside a window of the app. `crates/mpv` uses the mpv of the
+system, 0.37 or newer: the one in `MAGGI_MPV`, then `/usr/bin` and `/usr/local/bin`, then
+`PATH`. It asks that mpv for its options and leaves out newer ones that are not needed. If
+one that protects the user is missing, it refuses to start.
+
+- mpv inherits one end of a pair of sockets as its control connection. There is no socket
+  file, and mpv ends with the app, even after a crash.
+- The video is drawn with Vulkan, otherwise with OpenGL, and without a graphics driver on
+  the CPU. The first film finds out which one works.
+- A film that Jellyfin has to convert arrives as TS, not as MP4 like on Windows. With
+  FFmpeg 6.1, as in Ubuntu 24.04, mpv cannot start or seek inside a playlist of MP4 files.
+- The mpv of Ubuntu 24.04 and 26.04 can report the end of a converted film right after a
+  jump back. `maggi-mpv` notices that such an end is impossible and repeats the jump.
+- RTX Video and HDR do not exist there.
+- The app asks the desktop over D-Bus to keep the screen on while a film runs.
+
+X11 does not blend windows inside a window. In the standard edition the X server therefore
+draws video and page into memory (XComposite), and
+`apps/desktop/src-tauri/src/surface/linux` puts them together in a third window on a thread
+of its own. For the desktop everything is one window, so it moves and resizes as one. This
+needs no compositor. Without one the picture may tear, because nothing waits for the screen.
+While no film is open, none of this exists.
+
+`tools/try-linux.ts` uses the built app like a person would. The `Linux` workflow runs it.
+
+Lite draws its pages itself. What a system has to offer lies behind the same names in
+`src/gfx/{windows,linux}` (shapes, text, pictures) and `src/ui/{windows,linux}` (window,
+text fields, layers above the film), so pages and player know no system. On Linux it is
+an X11 client without a toolkit and runs through XWayland on Wayland: its own small
+rasteriser draws into memory, `cosmic-text` lays out the text with the built-in font
+Inter, and fontconfig finds a font of the system for everything Inter cannot write.
+X11 blends only windows of the screen, not children, so each group of controls over the
+film is a small window of its own that follows the main window. Without a compositor it
+gets the outline of its content.
+
+`crates/jellyfin` stores the sign-in in the Credential Manager of Windows. On Linux it goes
+into the Secret Service (GNOME Keyring, KWallet) if there is one and it is unlocked.
+Otherwise the token lies unencrypted in `$XDG_DATA_HOME`, readable for the user only.
+`tools/try-lite-linux.sh` uses the Linux version of Lite like a person would.
+
 ## New versions
 
 `crates/updates` asks the GitHub API for the latest release a few seconds after
@@ -104,7 +147,7 @@ Nothing is downloaded or installed without a click. After it, an installed copy
 
 A version that is not newer is refused, and an update never interrupts a film. A copy
 that was not installed by the setup, such as the portable one, only opens the release
-page.
+page. So does every copy on Linux, where a new package is installed by hand.
 
 This is as trustworthy as downloading the setup from the release page by hand, not
 more: the checksum comes from the same release, and the files are not signed. It

@@ -1,4 +1,4 @@
-//! `http://media.localhost/<Jellyfin path>`: loads images with the token added
+//! `http://media.localhost/<Jellyfin path>`, on Linux `media://localhost/...`: loads images with the token added
 //! in Rust, so that neither the page nor its URLs contain credentials.
 
 use tauri::http::{Request, Response, StatusCode, header};
@@ -6,12 +6,11 @@ use tauri::{Manager, Runtime, UriSchemeContext, UriSchemeResponder};
 
 use maggi_jellyfin::Method;
 
+use crate::platform::MEDIA_ORIGIN as ORIGIN;
 use crate::routes::{RouteKind, allowed};
 use crate::session::SessionState;
 
 pub const SCHEME: &str = "media";
-/// Form in which WebView2 shows custom schemes.
-const ORIGIN: &str = "http://media.localhost";
 
 /// Splits a URL made by the page into Jellyfin path and query.
 pub fn parse(url: &str) -> Option<(String, Vec<(String, String)>)> {
@@ -94,14 +93,14 @@ mod tests {
     #[test]
     fn parses_only_its_own_urls() {
         assert_eq!(
-            parse("http://media.localhost/Items/1?Tag=a%20b&x=%C3%A4"),
+            parse(&format!("{ORIGIN}/Items/1?Tag=a%20b&x=%C3%A4")),
             Some((
                 "/Items/1".into(),
                 vec![("Tag".into(), "a b".into()), ("x".into(), "ä".into())]
             ))
         );
-        assert_eq!(parse("http://media.localhost.evil.example/x"), None);
+        assert_eq!(parse(&format!("{ORIGIN}.evil.example/x")), None);
         assert_eq!(parse("http://evil.example/x"), None);
-        assert_eq!(parse("http://media.localhost/x?a=%zz"), None);
+        assert_eq!(parse(&format!("{ORIGIN}/x?a=%zz")), None);
     }
 }

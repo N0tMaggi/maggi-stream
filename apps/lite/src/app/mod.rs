@@ -18,16 +18,13 @@ use std::sync::mpsc::{self, Receiver};
 
 use maggi_mpv::display::{self, NvidiaAdapter};
 use maggi_updates::{Edition, Updates};
-use windows::Win32::Foundation::RECT;
-use windows::Win32::Graphics::Gdi::{DIB_RGB_COLORS, HDC, SetDIBitsToDevice};
-use windows::Win32::System::Memory::{GetProcessHeap, HEAP_FLAGS, HeapCompact};
-use windows::core::Result;
 
 pub use action::{Action, PlayerAction, Slider};
 pub use browse::Browse;
 pub use updates::{Check, Step, Update};
 pub use welcome::Welcome;
 
+use crate::Result;
 use crate::gfx::{Buffer, Canvas, Gfx, Rect, decode_cover};
 use crate::images::Images;
 use crate::jobs::{Job, Remote};
@@ -38,8 +35,8 @@ use crate::session::Session;
 use crate::settings::{self, Settings, Store};
 use crate::text::{Language, Text};
 use crate::ui::{
-    Drag, Field, Fields, Frame, Layer, Output, Place, ScrollId, Scrolls, Surface, Timer, Window,
-    theme,
+    Drag, Field, Fields, Frame, Layer, Output, Painter, Place, ScrollId, Scrolls, Surface, Timer,
+    Window, theme, trim_memory,
 };
 
 const LOGO: &[u8] = include_bytes!("../../assets/logo.png");
@@ -131,20 +128,21 @@ impl App {
     pub fn new(window: Window) -> Result<Self> {
         let (sender, jobs) = mpsc::channel();
         let store = Store::open(settings::folder());
-        let language = store.settings.language.unwrap_or_else(Language::of_windows);
+        let language = store.settings.language.unwrap_or_else(Language::of_system);
         let scale = window.scale();
         let updates = Updates::load(store.folder().join("updates.json"), Edition::Lite);
+        let gfx = Rc::new(Gfx::new()?);
         let mut app = Self {
             window,
-            remote: Remote::new(sender, window.handle().0 as isize),
+            remote: Remote::new(sender, window.id()),
             jobs,
-            gfx: Rc::new(Gfx::new()?),
+            fields: Fields::new(window, &gfx, scale),
+            gfx,
             text: language.text(),
             store,
             session: Session::load(),
             images: Images::default(),
             scrolls: Scrolls::default(),
-            fields: Fields::new(window.handle(), scale),
             welcome: Welcome::default(),
             server_name: String::new(),
             notice: None,
@@ -156,7 +154,7 @@ impl App {
             players: 0,
             closing: Vec::new(),
             adapter: display::nvidia_adapter(),
-            hdr: display::hdr_active(window.handle().0 as isize),
+            hdr: display::hdr_active(window.id()),
             reporters: 0,
             menus: Vec::new(),
             explained: None,
@@ -212,16 +210,8 @@ impl App {
     }
 
     fn redraw_page(&self, area: Option<Rect>) {
-        self.window.invalidate(area.map(|area| {
-            let area = area.inset(-4.0, -4.0);
-            let place = self.place(area);
-            RECT {
-                left: place.x,
-                top: place.y,
-                right: place.x + place.width,
-                bottom: place.y + place.height,
-            }
-        }));
+        self.window
+            .invalidate(area.map(|area| self.place(area.inset(-4.0, -4.0))));
     }
 
     /// From device independent to physical pixels, rounded outwards.
@@ -267,7 +257,7 @@ impl App {
             let place = self.place(rect);
             let index = self.panes.iter().position(|pane| pane.id == id);
             let index = index.or_else(|| {
-                let layer = Layer::create(self.window.handle()).ok()?;
+                let layer = Layer::create(self.window).ok()?;
                 self.panes.push(Pane {
                     id,
                     rect,
@@ -333,21 +323,21 @@ impl App {
         }
     }
 
-    /// Paints the main window. Returns false if that was not possible now.
-    pub fn paint_page(&mut self, context: HDC, area: RECT) -> bool {
-        let (width, height) = (area.right - area.left, area.bottom - area.top);
+    /// Paints a part of the main window.
+    pub fn paint_page(&mut self, painter: &Painter, area: Place) {
+        let (width, height) = (area.width, area.height);
         if width <= 0 || height <= 0 || self.player.is_some() {
-            return true;
+            return;
         }
         let gfx = Rc::clone(&self.gfx);
         let size = (width as u32, height as u32);
         let buffer = self.buffer.take().filter(|b| b.fits(size.0, size.1));
         let Some(buffer) = buffer.or_else(|| Buffer::new(&gfx, size.0, size.1).ok()) else {
-            return true;
+            return;
         };
         let dirty = Rect::new(
-            area.left as f32 / self.scale,
-            area.top as f32 / self.scale,
+            area.x as f32 / self.scale,
+            area.y as f32 / self.scale,
             width as f32 / self.scale,
             height as f32 / self.scale,
         );
@@ -356,27 +346,7 @@ impl App {
             pages::draw(app, frame, PaneId::Page, app.full());
         });
         if let Some(output) = output {
-            let info = crate::ui::bitmap_info(width, height);
-            // Without memory the old content stays.
-            let _ = buffer.read(|rows| {
-                // SAFETY: `rows` are as many as `info` announces.
-                unsafe {
-                    SetDIBitsToDevice(
-                        context,
-                        area.left,
-                        area.top,
-                        size.0,
-                        size.1,
-                        0,
-                        0,
-                        0,
-                        size.1,
-                        rows.as_ptr().cast(),
-                        &info,
-                        DIB_RGB_COLORS,
-                    )
-                };
-            });
+            painter.show(area, &buffer);
             self.fields.arrange(&output.fields);
             if let Some(address) = self.pending_address.take() {
                 self.fields.set_text(Field::Address, &address);
@@ -389,7 +359,6 @@ impl App {
         }
         self.buffer = Some(buffer);
         self.window.set_timer(Timer::Rest, REST_AFTER);
-        true
     }
 
     fn draw(
@@ -456,15 +425,11 @@ impl App {
             .map(|pane| &pane.output)
     }
 
-    /// Nothing has been painted for a while: gives memory back to Windows.
+    /// Nothing has been painted for a while: gives memory back to the system.
     pub fn rest(&mut self) {
         self.buffer = None;
-        // SAFETY: the heap of the process always exists.
-        unsafe {
-            if let Ok(heap) = GetProcessHeap() {
-                HeapCompact(heap, HEAP_FLAGS(0));
-            }
-        }
+        self.gfx.rest();
+        trim_memory();
     }
 
     /// Gives back what only painting the page needs.

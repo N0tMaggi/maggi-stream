@@ -112,14 +112,17 @@ export function clipCommand(clip: Clip, output: string): string[] {
 export const SEGMENT_SECONDS = 3;
 
 /** Writes `-1.mp4` (header) and `0.mp4`, `1.mp4`, ... just like Jellyfin names them. */
-export function hlsCommand(clip: Clip, input: string, audioOrdinal: number, videoBitrate: number): string[] {
+export type SegmentContainer = "mp4" | "ts";
+
+export function hlsCommand(clip: Clip, input: string, audioOrdinal: number, videoBitrate: number, container: SegmentContainer): string[] {
   return [
     "-i", input, "-map", "0:v:0", "-map", `0:a:${audioOrdinal}`,
     "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p",
     "-b:v", String(videoBitrate), "-maxrate", String(videoBitrate), "-bufsize", String(videoBitrate * 2),
     "-force_key_frames", `expr:gte(t,n_forced*${SEGMENT_SECONDS})`, "-sc_threshold", "0",
     "-c:a", "aac", "-ac", "2",
-    "-f", "hls", "-hls_time", String(SEGMENT_SECONDS), "-hls_playlist_type", "vod", "-hls_segment_type", "fmp4",
-    "-hls_fmp4_init_filename", "-1.mp4", "-hls_segment_filename", "%d.mp4", "index.m3u8",
+    "-f", "hls", "-hls_time", String(SEGMENT_SECONDS), "-hls_playlist_type", "vod", 
+    ...(container === "mp4" ? ["-hls_segment_type", "fmp4", "-hls_fmp4_init_filename", "-1.mp4"] : []),
+    "-hls_segment_filename", `%d.${container}`, "index.m3u8",
   ];
 }

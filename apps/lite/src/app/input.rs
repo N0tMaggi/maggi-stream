@@ -1,15 +1,12 @@
 //! Turns events of the window into actions.
 
-use windows::Win32::UI::Input::KeyboardAndMouse::{
-    VK_BACK, VK_DOWN, VK_END, VK_ESCAPE, VK_F, VK_F4, VK_F5, VK_HOME, VK_LEFT, VK_NEXT, VK_PRIOR,
-    VK_RETURN, VK_RIGHT, VK_SPACE, VK_TAB, VK_UP,
-};
-
 use super::{Action, App, PaneId, PlayerAction, Slider, Spot};
 use crate::gfx::Rect;
 use crate::menu::Menu;
-use crate::ui::window::set_cursor;
-use crate::ui::{Cursor, Drag, Field, FieldEvent, Hit, Input, Key, ScrollId, Target, Timer, Zone};
+use crate::ui::{
+    Cursor, Drag, Field, FieldEvent, Hit, Input, Key, KeyCode, ScrollId, Target, Timer, Zone,
+    set_cursor,
+};
 
 const WHEEL_STEP: f32 = 110.0;
 const TIP_DELAY: u32 = 550;
@@ -152,7 +149,7 @@ impl App {
     }
 
     fn pointer_moved(&mut self, point: (f32, f32)) {
-        // Windows repeats the last position whenever a window below it changes.
+        // The system repeats the last position whenever a window below it changes.
         if self.pointer == Some(point) {
             return;
         }
@@ -280,12 +277,11 @@ impl App {
     // --- Keyboard ---
 
     fn key(&mut self, key: Key) {
-        let is =
-            |code: windows::Win32::UI::Input::KeyboardAndMouse::VIRTUAL_KEY| key.code == code.0;
+        let is = |code| key.code == code;
         if key.alt {
-            if is(VK_LEFT) {
+            if is(KeyCode::Left) {
                 self.perform(Action::Back);
-            } else if is(VK_F4) {
+            } else if is(KeyCode::F4) {
                 self.perform(Action::Close);
             }
             return;
@@ -293,18 +289,18 @@ impl App {
         if !self.menus.is_empty() {
             return self.menu_key(key);
         }
-        if is(VK_TAB) {
+        if is(KeyCode::Tab) {
             return self.move_focus(key.shift);
         }
         if self.focus.is_some() {
-            if is(VK_RETURN) || is(VK_SPACE) {
+            if is(KeyCode::Return) || is(KeyCode::Space) {
                 return self.activate(self.focus);
             }
-            if is(VK_ESCAPE) {
+            if is(KeyCode::Escape) {
                 self.focus = None;
                 return self.redraw();
             }
-            if (is(VK_LEFT) || is(VK_RIGHT)) && self.nudge(is(VK_RIGHT)) {
+            if (is(KeyCode::Left) || is(KeyCode::Right)) && self.nudge(is(KeyCode::Right)) {
                 return;
             }
         }
@@ -312,23 +308,23 @@ impl App {
             return self.player_key(key.code);
         }
         let page = self.size.1 * 0.8;
-        if is(VK_UP) {
+        if is(KeyCode::Up) {
             self.scrolls.by(ScrollId::Page, -WHEEL_STEP);
-        } else if is(VK_DOWN) {
+        } else if is(KeyCode::Down) {
             self.scrolls.by(ScrollId::Page, WHEEL_STEP);
-        } else if is(VK_PRIOR) {
+        } else if is(KeyCode::PageUp) {
             self.scrolls.by(ScrollId::Page, -page);
-        } else if is(VK_NEXT) || is(VK_SPACE) {
+        } else if is(KeyCode::PageDown) || is(KeyCode::Space) {
             self.scrolls.by(ScrollId::Page, page);
-        } else if is(VK_HOME) {
+        } else if is(KeyCode::Home) {
             self.scrolls.by(ScrollId::Page, f32::MIN);
-        } else if is(VK_END) {
+        } else if is(KeyCode::End) {
             self.scrolls.by(ScrollId::Page, f32::MAX);
-        } else if is(VK_F5) {
+        } else if is(KeyCode::F5) {
             self.perform(Action::Reload);
-        } else if is(VK_BACK) || is(VK_ESCAPE) {
+        } else if is(KeyCode::Back) || is(KeyCode::Escape) {
             self.perform(Action::Back);
-        } else if key.control && is(VK_F) {
+        } else if key.control && is(KeyCode::F) {
             self.fields.focus(Field::Search);
         }
     }

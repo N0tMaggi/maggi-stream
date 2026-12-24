@@ -10,7 +10,8 @@ mod picture;
 
 pub use errors::{address_error, address_warning, connect_error, server_error, sign_in_error};
 use serde::{Deserialize, Serialize};
-use windows::Win32::Globalization::GetUserDefaultUILanguage;
+
+use crate::ui::speaks_german;
 
 pub use picture::{ControlText, PictureText};
 
@@ -24,11 +25,8 @@ pub enum Language {
 }
 
 impl Language {
-    pub fn of_windows() -> Self {
-        const PRIMARY_LANGUAGE: u16 = 0x3ff;
-        const GERMAN: u16 = 0x07;
-        // SAFETY: takes no arguments and cannot fail.
-        if unsafe { GetUserDefaultUILanguage() } & PRIMARY_LANGUAGE == GERMAN {
+    pub fn of_system() -> Self {
+        if speaks_german() {
             Self::German
         } else {
             Self::English

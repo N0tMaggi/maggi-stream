@@ -1,0 +1,29 @@
+# Maintainer: maggi.dev <maggi@maggi.dev>
+pkgname=maggi-stream
+pkgver=0.2.0
+pkgrel=1
+pkgdesc="Jellyfin player with live picture enhancement"
+arch=(x86_64)
+url="https://github.com/N0tMaggi/maggi-stream"
+license=(custom)
+depends=(ca-certificates dbus glibc gtk3 libgcc mpv openssl webkit2gtk-4.1)
+makedepends=(cargo nodejs npm)
+optdepends=("vulkan-driver: calculates the picture on the graphics card"
+            "xorg-xwayland: needed on Wayland desktops"
+            "xdg-utils: opens the release page in the browser")
+options=(!debug !lto)
+source=("$url/releases/download/v$pkgver/maggi-stream-$pkgver-source.tar.gz")
+# Fits nothing on purpose: tools/package-source.sh writes the real one for each release.
+sha256sums=(0000000000000000000000000000000000000000000000000000000000000000)
+
+build() {
+  cd "maggi-stream-$pkgver"
+  export CARGO_HOME="$srcdir/cargo" CARGO_TARGET_DIR="$PWD/target"
+  npm ci --cache "$srcdir/npm"
+  npm run build -w @maggi-stream/desktop -- --no-bundle -- --locked
+}
+
+package() {
+  cd "maggi-stream-$pkgver"
+  packaging/linux/stage.sh "$pkgname" "target/release/$pkgname" "$pkgdir/usr"
+}

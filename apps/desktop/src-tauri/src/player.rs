@@ -2,7 +2,6 @@
 //! about the window.
 
 use std::collections::BTreeMap;
-use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError, mpsc};
 
@@ -10,9 +9,10 @@ use maggi_mpv::display::{self, NvidiaAdapter};
 use maggi_mpv::{MpvConfig, Player, PlayerEvent, PlayerState};
 use serde::Serialize;
 use tauri::ipc::Channel;
-use tauri::{AppHandle, Manager, WebviewWindow};
+use tauri::{Manager, WebviewWindow};
 
 use crate::error::{CommandError, Result};
+use crate::platform;
 use crate::surface::{self, Insets, Surface};
 
 #[derive(Debug, Clone, Serialize)]
@@ -85,12 +85,13 @@ impl PlayerHost {
     /// Replaces a player that is still open.
     pub fn open(&self, window: &WebviewWindow, events: Channel<PageEvent>) -> Result<u32> {
         self.close(window, None);
-        let parent = window_handle(window)?;
         let scale = window.scale_factor()?;
-        let (surface, size) = on_main_thread(window, move || {
+        let owner = window.as_ref().window();
+        let (parent, surface, size) = on_main_thread(window, move || {
+            let parent = platform::window_id(&owner)?;
             let mut surface = Surface::create(parent)?;
             let size = surface.arrange(scale);
-            Some((surface, size))
+            Some((parent, surface, size))
         })?
         .ok_or_else(|| CommandError::new("unknown", "The video surface could not be created."))?;
 
@@ -164,7 +165,7 @@ impl PlayerHost {
 
     /// Follows size, scale and monitor of the window. Call on the main thread.
     pub fn window_changed(&self, window: &tauri::Window, recheck_display: bool) {
-        let Ok(parent) = window.hwnd().map(|h| h.0 as isize) else {
+        let Some(parent) = platform::window_id(window) else {
             return;
         };
         let scale = window.scale_factor().unwrap_or(1.0);
@@ -217,7 +218,8 @@ impl PlayerHost {
         on_event: impl Fn(PlayerEvent) + Send + 'static,
     ) -> Result<Player> {
         let app = window.app_handle();
-        let mut config = MpvConfig::new(executable(app)?, app.path().app_cache_dir()?.join("mpv"));
+        let mut config =
+            MpvConfig::new(platform::mpv(app)?, app.path().app_cache_dir()?.join("mpv"));
         config.window = Some(surface);
         config.adapter = self.adapter.as_ref().map(|a| a.name.clone());
         let rtx = self.adapter.as_ref().is_some_and(|a| a.rtx);
@@ -232,25 +234,6 @@ impl PlayerHost {
 /// The headers mpv needs for the signed-in server.
 pub fn headers(client: &maggi_jellyfin::Client) -> BTreeMap<String, String> {
     BTreeMap::from([("Authorization".to_owned(), client.authorization())])
-}
-
-fn executable(app: &AppHandle) -> Result<PathBuf> {
-    let path = app.path().resource_dir()?.join("mpv.exe");
-    if !path.is_file() {
-        return Err(CommandError::new(
-            "unknown",
-            "mpv.exe is missing. Reinstall maggi-stream.",
-        ));
-    }
-    // Tauri returns a verbatim path (\\?\C:\...), which is not needed here.
-    let text = path.to_string_lossy();
-    Ok(text
-        .strip_prefix(r"\\?\")
-        .map_or_else(|| path.clone(), PathBuf::from))
-}
-
-fn window_handle(window: &WebviewWindow) -> Result<isize> {
-    Ok(window.hwnd()?.0 as isize)
 }
 
 /// Windows belong to the thread that creates them, which must run a message loop.

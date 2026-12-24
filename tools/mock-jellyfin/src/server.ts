@@ -188,12 +188,13 @@ export function createMockServer(media: MediaStore): Server {
   }));
   route("GET", "/Videos/{id}/main.m3u8", withItem((item, { response, search, parameters }) => {
     const clip = clipOf(item, parameters);
-    return clip ? text(response, PLAYLIST_TYPE, mainPlaylist(clip, search)) : empty(response, 404);
+    return clip ? text(response, PLAYLIST_TYPE, mainPlaylist(clip, search, parameters.get("SegmentContainer") === "ts" ? "ts" : "mp4")) : empty(response, 404);
   }));
-  open("GET", "/Videos/{id}/hls1/main/{index}\\.mp4", withItem(async (item, { request, response, path, parameters }) => {
+  open("GET", "/Videos/{id}/hls1/main/{index}\\.(mp4|ts)", withItem(async (item, { request, response, path, parameters }) => {
     const clip = clipOf(item, parameters);
-    const file = clip && await segmentPath(media, clip, path[1] ?? "", parameters);
-    return file ? sendFile(request, response, file, "video/mp4") : empty(response, 404);
+    const container = path[2] === "ts" ? "ts" : "mp4";
+    const file = clip && await segmentPath(media, clip, path[1] ?? "", container, parameters);
+    return file ? sendFile(request, response, file, container === "ts" ? "video/mp2t" : "video/mp4") : empty(response, 404);
   }));
   route("GET", "/Videos/{id}/{id}/Subtitles/{index}(?:/\\d+)?/Stream\\.vtt", withItem((item, { response, path }) => {
     const clip = item.versions.find(({ id }) => id === path[1])?.clip;

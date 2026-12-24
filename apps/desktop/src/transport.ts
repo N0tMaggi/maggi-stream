@@ -1,8 +1,9 @@
 import type { Query, RequestOptions, SessionUser, Transport } from "@maggi-stream/core";
+import { convertFileSrc } from "@tauri-apps/api/core";
 import { call } from "./ipc.ts";
 
-/** Answered in Rust, which adds the access token. Has to match `media_protocol.rs`. */
-const MEDIA_ORIGIN = "http://media.localhost";
+/** `media_protocol.rs` answers there and adds the access token. The form of the address depends on the system. */
+const mediaOrigin = (): string => convertFileSrc("", "media").replace(/\/$/, "");
 
 function toStrings(query: Query = {}): Record<string, string> {
   return Object.fromEntries(
@@ -20,7 +21,7 @@ export class TauriTransport implements Transport {
 
   url(path: string, query?: Query): string {
     const search = new URLSearchParams(toStrings(query)).toString();
-    return `${MEDIA_ORIGIN}${path}${search && `?${search}`}`;
+    return `${mediaOrigin()}${path}${search && `?${search}`}`;
   }
 
   session(): Promise<SessionUser | null> {

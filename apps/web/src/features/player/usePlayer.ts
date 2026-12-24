@@ -1,6 +1,6 @@
 import type { PlayerBackend, PlayerCapabilities } from "@maggi-stream/core";
 import { useEffect, useState, useSyncExternalStore, type RefObject } from "react";
-import { usePlatform } from "../../platform/platform.ts";
+import { PlayerStartError, usePlatform, type PlayerStartProblem } from "../../platform/platform.ts";
 import { settingsStore } from "../settings/store.ts";
 import { PlaybackController, type PlaybackSnapshot } from "./controller.ts";
 
@@ -10,10 +10,10 @@ export interface ReadyPlayer {
 }
 
 /** Creates a player inside `host` and removes it again with the component. */
-export function usePlayer(host: RefObject<HTMLElement | null>): { player: ReadyPlayer | null; failed: boolean } {
+export function usePlayer(host: RefObject<HTMLElement | null>): { player: ReadyPlayer | null; failed: PlayerStartProblem | null } {
   const platform = usePlatform();
   const [player, setPlayer] = useState<ReadyPlayer | null>(null);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<PlayerStartProblem | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -37,8 +37,8 @@ export function usePlayer(host: RefObject<HTMLElement | null>): { player: ReadyP
       controller = new PlaybackController(platform.api, backend);
       setPlayer({ controller, capabilities });
     };
-    start().catch(() => {
-      if (!cancelled) setFailed(true);
+    start().catch((error: unknown) => {
+      if (!cancelled) setFailed(error instanceof PlayerStartError ? error.problem : "unknown");
     });
 
     return () => {

@@ -1,8 +1,6 @@
 //! Keyboard shortcuts of the player, the same as in `apps/web`.
 
-use windows::Win32::UI::Input::KeyboardAndMouse::{
-    VK_DOWN, VK_F11, VK_LEFT, VK_RIGHT, VK_SPACE, VK_UP,
-};
+use crate::ui::KeyCode;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Shortcut {
@@ -56,17 +54,17 @@ pub fn by_character(character: char) -> Option<Shortcut> {
         .map(|(shortcut, _)| *shortcut)
 }
 
-pub fn by_key(code: u16) -> Option<Shortcut> {
+pub fn by_key(code: KeyCode) -> Option<Shortcut> {
     [
-        (VK_SPACE, Shortcut::Play),
-        (VK_LEFT, Shortcut::Back),
-        (VK_RIGHT, Shortcut::Forward),
-        (VK_UP, Shortcut::Louder),
-        (VK_DOWN, Shortcut::Quieter),
-        (VK_F11, Shortcut::Fullscreen),
+        (KeyCode::Space, Shortcut::Play),
+        (KeyCode::Left, Shortcut::Back),
+        (KeyCode::Right, Shortcut::Forward),
+        (KeyCode::Up, Shortcut::Louder),
+        (KeyCode::Down, Shortcut::Quieter),
+        (KeyCode::F11, Shortcut::Fullscreen),
     ]
     .into_iter()
-    .find(|(key, _)| key.0 == code)
+    .find(|(key, _)| *key == code)
     .map(|(_, shortcut)| shortcut)
 }
 
@@ -80,6 +78,6 @@ mod tests {
         assert_eq!(by_character('K'), Some(Shortcut::Play));
         assert_eq!(by_character('?'), Some(Shortcut::Help));
         assert_eq!(by_character(' '), None);
-        assert_eq!(by_key(VK_SPACE.0), Some(Shortcut::Play));
+        assert_eq!(by_key(KeyCode::Space), Some(Shortcut::Play));
     }
 }

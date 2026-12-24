@@ -1,18 +1,24 @@
-//! Drawing with Direct2D's software rasteriser into plain memory.
+//! Drawing into plain memory without the GPU.
 //!
 //! The GPU stays with mpv: a Direct3D device in this process alone would cost
 //! more memory than the whole interface.
 
-mod canvas;
 mod geometry;
 mod icons;
 mod image;
+#[cfg(target_os = "linux")]
+mod linux;
+#[cfg(windows)]
+mod windows;
 
-pub use canvas::{Buffer, Canvas, Gfx};
 pub use geometry::Rect;
 pub use icons::Icon;
-pub use image::{Pixels, decode_cover};
-use windows::Win32::Graphics::Direct2D::Common::D2D1_COLOR_F;
+pub use image::Pixels;
+
+#[cfg(target_os = "linux")]
+pub use self::linux::{Buffer, Canvas, Decoding, Gfx, decode_cover};
+#[cfg(windows)]
+pub use self::windows::{Buffer, Canvas, Decoding, Gfx, decode_cover};
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Color {
@@ -27,21 +33,6 @@ impl Color {
 
     pub const fn with_alpha(self, alpha: f32) -> Self {
         Self { alpha, ..self }
-    }
-
-    /// As GDI wants it, blue in the high byte.
-    pub const fn bgr(self) -> u32 {
-        self.rgb.swap_bytes() >> 8
-    }
-
-    fn d2d(self) -> D2D1_COLOR_F {
-        let channel = |shift: u32| ((self.rgb >> shift) & 0xff) as f32 / 255.0;
-        D2D1_COLOR_F {
-            r: channel(16),
-            g: channel(8),
-            b: channel(0),
-            a: self.alpha,
-        }
     }
 }
 

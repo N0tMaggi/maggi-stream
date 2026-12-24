@@ -90,7 +90,7 @@ export const en = {
       "no-answer-https": (address) =>
         `No answer from ${address}. Check the address and that Jellyfin is running. If your server has no HTTPS, put http:// in front.`,
       "not-jellyfin": (address) => `${address} answers, but it is not a Jellyfin server. Check the port.`,
-      "not-saved": () => "Windows could not store the address. Try again.",
+      "not-saved": () => "The address could not be stored. Try again.",
       unknown: () => "This address does not answer. Check it and try again.",
     } satisfies Record<AddressProblem, (address: string) => string>,
   },
@@ -347,7 +347,11 @@ export const en = {
   player: {
     title: "Player",
     startFailed: "The player could not start",
-    startFailedHint: "Reload the page. If that does not help, update your browser.",
+    startProblems: {
+      "mpv-missing": "mpv is missing. Install the package “mpv” and try again.",
+      "mpv-too-old": "This mpv does not fit. maggi-stream needs version 0.37 or newer.",
+      unknown: "Reload the page. If that does not help, update your browser.",
+    },
     loadingVideo: "Loading video",
     back: "Back",
     play: "Play",

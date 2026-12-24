@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=maggi-stream Lite
+GenericName=Jellyfin player
+GenericName[de]=Jellyfin-Player
+Comment=Jellyfin player with live picture enhancement and little memory use
+Comment[de]=Jellyfin-Player mit Bildverbesserung und wenig Speicherbedarf
+Exec=maggi-stream-lite
+Icon=maggi-stream-lite
+Categories=AudioVideo;Video;Player;
+Keywords=Jellyfin;Video;Film;Movie;Series;Upscaling;
+StartupWMClass=maggi-stream-lite

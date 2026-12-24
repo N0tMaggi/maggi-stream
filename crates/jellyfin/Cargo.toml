@@ -1,6 +1,6 @@
 [package]
 name = "maggi-jellyfin"
-description = "Small blocking Jellyfin client with session storage in the Windows Credential Manager"
+description = "Small blocking Jellyfin client with session storage in the keyring of the system"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -14,9 +14,12 @@ thiserror.workspace = true
 # The system's TLS stack and certificate store instead of a bundled one.
 ureq = { version = "3", default-features = false, features = ["gzip", "native-tls"] }
 
-[dependencies.windows-sys]
+[target.'cfg(windows)'.dependencies.windows-sys]
 workspace = true
 features = ["Win32_Foundation", "Win32_Security_Credentials"]
+
+[target.'cfg(target_os = "linux")'.dependencies]
+dbus.workspace = true
 
 [lints]
 workspace = true

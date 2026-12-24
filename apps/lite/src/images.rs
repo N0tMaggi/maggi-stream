@@ -5,10 +5,9 @@ use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 
 use maggi_jellyfin::{Client, Image, ImageKind, ItemKind, MediaItem};
-use windows::Win32::System::Com::{COINIT_MULTITHREADED, CoInitializeEx, CoUninitialize};
 
 use crate::app::App;
-use crate::gfx::{Pixels, Rect, decode_cover};
+use crate::gfx::{Decoding, Pixels, Rect, decode_cover};
 use crate::jobs::{Remote, spawn};
 use crate::ui::{Frame, theme};
 
@@ -191,10 +190,9 @@ impl Queue {
     }
 
     fn work(&self) {
-        // SAFETY: matched by `CoUninitialize` below, after the last COM object.
-        if unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) }.is_err() {
+        let Some(_decoding) = Decoding::start() else {
             return;
-        }
+        };
         while let Some(key) = self.next() {
             let image = Image {
                 item_id: key.item.clone(),
@@ -213,8 +211,6 @@ impl Queue {
                 app.redraw();
             });
         }
-        // SAFETY: see above.
-        unsafe { CoUninitialize() };
     }
 }
 

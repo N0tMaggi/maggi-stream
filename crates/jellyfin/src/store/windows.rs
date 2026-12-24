@@ -1,27 +1,17 @@
-//! Keeps server address, device id and session in the Windows Credential
-//! Manager, encrypted by Windows for the signed-in Windows user.
+//! The Windows Credential Manager, encrypted by Windows for the signed-in
+//! Windows user.
 
 use std::ptr;
 use std::slice;
 
-use serde::{Deserialize, Serialize};
 use windows_sys::Win32::Foundation::{ERROR_NOT_FOUND, GetLastError};
 use windows_sys::Win32::Security::Credentials::{
     CRED_PERSIST_LOCAL_MACHINE, CRED_TYPE_GENERIC, CREDENTIALW, CredDeleteW, CredFree, CredReadW,
     CredWriteW,
 };
 
+use super::Saved;
 use crate::error::{Error, Result};
-use crate::session::Session;
-
-/// What an app remembers between starts.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(default)]
-pub struct Saved {
-    pub server: Option<String>,
-    pub device_id: Option<String>,
-    pub session: Option<Session>,
-}
 
 #[derive(Debug, Clone)]
 pub struct SessionStore {
@@ -102,36 +92,4 @@ impl SessionStore {
 fn last_error() -> u32 {
     // SAFETY: reads the calling thread's last error.
     unsafe { GetLastError() }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::media::User;
-    use crate::session::Token;
-
-    #[test]
-    fn stores_reads_and_removes() {
-        let store = SessionStore::new(&format!("maggi-stream/test-{}", std::process::id()));
-        assert_eq!(store.load().unwrap(), Saved::default());
-        let saved = Saved {
-            server: Some("https://example.com".into()),
-            device_id: Some("abc".into()),
-            session: Some(Session {
-                token: Token::new("secret".into()),
-                user: User {
-                    id: "1".into(),
-                    name: "Ä".into(),
-                    avatar_tag: None,
-                    can_manage_subtitles: false,
-                },
-            }),
-        };
-        store.save(&saved).unwrap();
-        assert_eq!(store.load().unwrap(), saved);
-        assert!(!format!("{saved:?}").contains("secret"));
-        store.clear().unwrap();
-        store.clear().unwrap();
-        assert_eq!(store.load().unwrap(), Saved::default());
-    }
 }

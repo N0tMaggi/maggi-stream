@@ -5,6 +5,7 @@ use tauri::{App, Manager, Url, WebviewWindowBuilder, WindowEvent};
 
 use crate::commands::{jellyfin, player, updates, window};
 use crate::media_protocol;
+use crate::platform;
 use crate::player::PlayerHost;
 use crate::session::SessionState;
 
@@ -81,7 +82,7 @@ fn open_window(app: &App) -> tauri::Result<()> {
         .dev_url
         .clone()
         .filter(|_| tauri::is_dev());
-    let window = WebviewWindowBuilder::from_config(app, config)?
+    let window = platform::window_options(WebviewWindowBuilder::from_config(app, config)?)
         // The page is the only document that may ever be shown.
         .on_navigation(move |url| is_own_page(url, dev_url.as_ref()))
         .on_new_window(|_, _| NewWindowResponse::Deny)
@@ -94,11 +95,12 @@ fn open_window(app: &App) -> tauri::Result<()> {
             }
         })
         .build()?;
+    platform::prepare_window(&window)?;
     // Only the webview, the window behind it stays dark.
     window.as_ref().set_background_color(Some(TRANSPARENT))
 }
 
 fn is_own_page(url: &Url, dev_url: Option<&Url>) -> bool {
-    let is_bundled = url.scheme() == "http" && url.host_str() == Some("tauri.localhost");
-    is_bundled || dev_url.is_some_and(|dev| dev.origin() == url.origin())
+    (url.scheme(), url.host_str().unwrap_or_default()) == platform::PAGE_ORIGIN
+        || dev_url.is_some_and(|dev| dev.origin() == url.origin())
 }

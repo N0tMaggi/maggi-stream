@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "start": "node src/main.ts",
+    "prepare-media": "node src/prepare.ts",
     "typecheck": "tsc -p ."
   }
 }

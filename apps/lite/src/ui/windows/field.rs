@@ -1,6 +1,8 @@
 //! Text fields are the ones of Windows. They bring selection, clipboard, input
 //! methods and password handling along.
 
+use std::rc::Rc;
+
 use windows::Win32::Foundation::{HINSTANCE, HWND, LPARAM, LRESULT, WPARAM};
 use windows::Win32::Graphics::Gdi::{
     CLEARTYPE_QUALITY, CLIP_DEFAULT_PRECIS, CreateFontW, DEFAULT_CHARSET, DeleteObject, FW_NORMAL,
@@ -16,16 +18,10 @@ use windows::Win32::UI::WindowsAndMessaging::{
 };
 use windows::core::{HSTRING, Result, w};
 
-use super::window::{self, Input};
-use crate::gfx::Rect;
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Field {
-    Address,
-    Username,
-    Password,
-    Search,
-}
+use super::window::{Window, shift_down};
+use crate::gfx::{Gfx, Rect};
+use crate::ui::window::send;
+use crate::ui::{Field, FieldEvent, Input};
 
 const ALL: [Field; 4] = [
     Field::Address,
@@ -34,23 +30,13 @@ const ALL: [Field; 4] = [
     Field::Search,
 ];
 
-impl Field {
-    /// The control id inside the main window.
-    const fn id(self) -> usize {
-        self as usize + 1
-    }
-
-    pub fn from_id(id: usize) -> Option<Self> {
-        ALL.into_iter().find(|field| field.id() == id)
-    }
+/// The control id inside the main window.
+const fn id_of(field: Field) -> usize {
+    field as usize + 1
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum FieldEvent {
-    Changed,
-    Submitted,
-    Left { backwards: bool },
-    Cancelled,
+pub fn from_id(id: usize) -> Option<Field> {
+    ALL.into_iter().find(|field| id_of(*field) == id)
 }
 
 struct Edit {
@@ -69,9 +55,9 @@ pub struct Fields {
 }
 
 impl Fields {
-    pub fn new(parent: HWND, scale: f32) -> Self {
+    pub fn new(parent: Window, _gfx: &Rc<Gfx>, scale: f32) -> Self {
         Self {
-            parent,
+            parent: parent.handle(),
             edits: Vec::new(),
             font: font(scale),
             scale,
@@ -217,11 +203,11 @@ fn create(parent: HWND, field: Field, font: HFONT) -> Result<HWND> {
             0,
             Some(parent),
             // For child windows this is their number.
-            Some(HMENU(field.id() as *mut _)),
+            Some(HMENU(id_of(field) as *mut _)),
             None::<HINSTANCE>,
             None,
         )?;
-        let _ = SetWindowSubclass(window, Some(procedure), field.id(), 0);
+        let _ = SetWindowSubclass(window, Some(procedure), id_of(field), 0);
         set_font(window, font);
         Ok(window)
     }
@@ -278,7 +264,7 @@ extern "system" fn procedure(
     }
     if message == WM_KEYDOWN
         && leaves
-        && let Some(field) = Field::from_id(id)
+        && let Some(field) = from_id(id)
     {
         let event = if key == VK_RETURN.0 {
             FieldEvent::Submitted
@@ -286,10 +272,10 @@ extern "system" fn procedure(
             FieldEvent::Cancelled
         } else {
             FieldEvent::Left {
-                backwards: window::shift_down(),
+                backwards: shift_down(),
             }
         };
-        window::send(Input::Field(field, event));
+        send(Input::Field(field, event));
         return LRESULT(0);
     }
     // SAFETY: called with the arguments of this procedure.

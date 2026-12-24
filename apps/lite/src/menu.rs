@@ -3,9 +3,6 @@
 
 use maggi_jellyfin::SortBy;
 use maggi_mpv::enhance::{Engine, controls, groups};
-use windows::Win32::UI::Input::KeyboardAndMouse::{
-    VK_DOWN, VK_ESCAPE, VK_LEFT, VK_RETURN, VK_RIGHT, VK_SPACE, VK_UP,
-};
 
 use crate::app::browse::Page;
 use crate::app::{Action, App, PaneId, PlayerAction};
@@ -15,7 +12,7 @@ use crate::picture;
 use crate::player::tracks;
 use crate::settings::SubtitlePreference;
 use crate::text::Language;
-use crate::ui::{Frame, Key, ScrollId, Target, theme};
+use crate::ui::{Frame, Key, KeyCode, ScrollId, Target, theme};
 
 const ROW: f32 = 32.0;
 const HEADING: f32 = 28.0;
@@ -515,8 +512,7 @@ impl App {
     }
 
     pub fn menu_key(&mut self, key: Key) {
-        let is =
-            |code: windows::Win32::UI::Input::KeyboardAndMouse::VIRTUAL_KEY| key.code == code.0;
+        let is = |code| key.code == code;
         // The last menu with a chosen entry has the keyboard.
         let level = self
             .menus
@@ -525,17 +521,17 @@ impl App {
             .unwrap_or(0);
         let entries = self.menu_entries(self.menus[level].menu);
         let current = self.menus[level].current;
-        if is(VK_ESCAPE) {
+        if is(KeyCode::Escape) {
             self.menus.clear();
-        } else if is(VK_LEFT) && level > 0 {
+        } else if is(KeyCode::Left) && level > 0 {
             self.menus.truncate(level + 1);
             self.menus[level].current = None;
             self.redraw_pane(PaneId::Menu(level));
-        } else if is(VK_RIGHT) && self.menus.len() > level + 1 {
+        } else if is(KeyCode::Right) && self.menus.len() > level + 1 {
             self.step_menu(level + 1, false);
-        } else if is(VK_DOWN) || is(VK_UP) {
-            self.step_menu(level, is(VK_UP));
-        } else if (is(VK_RETURN) || is(VK_SPACE))
+        } else if is(KeyCode::Down) || is(KeyCode::Up) {
+            self.step_menu(level, is(KeyCode::Up));
+        } else if (is(KeyCode::Return) || is(KeyCode::Space))
             && let Some(Entry::Item {
                 action: Some(action),
                 ..

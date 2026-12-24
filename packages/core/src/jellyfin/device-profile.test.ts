@@ -34,6 +34,12 @@ describe("browserDeviceProfile", () => {
     expect(range(true)).toContain("HDR10");
   });
 
+  it("asks for codecs that fit into the container for mpv", () => {
+    const target = (profile: ReturnType<typeof mpvDeviceProfile>) => profile.TranscodingProfiles[0];
+    expect(target(mpvDeviceProfile())).toMatchObject({ Container: "mp4", VideoCodec: "hevc,h264,av1,vp9" });
+    expect(target(mpvDeviceProfile("ts"))).toMatchObject({ Container: "ts", VideoCodec: "hevc,h264", AudioCodec: "aac,ac3,eac3" });
+  });
+
   it("keeps bitrates within the 32 bit integers of Jellyfin", () => {
     for (const profile of [probe(/./), mpvDeviceProfile()]) expect(profile.MaxStreamingBitrate).toBeLessThan(2 ** 31);
   });

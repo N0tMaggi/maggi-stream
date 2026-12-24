@@ -6,8 +6,8 @@ pub type Result<T> = std::result::Result<T, CommandError>;
 
 /// Reaches the page as `{ code, message, detail }`, with the codes of `ApiError`
 /// or, from `connect_server`, one that starts with `address-`, or one that starts with
-/// `update-` when an update has failed. The page has the
-/// texts for the codes; `message` is only for logs.
+/// `update-` when an update has failed, or `mpv-missing` and `mpv-too-old`. The page has
+/// the texts for the codes; `message` is only for logs.
 #[derive(Debug, Clone, Serialize)]
 pub struct CommandError {
     pub code: &'static str,
@@ -40,7 +40,12 @@ impl From<maggi_jellyfin::Error> for CommandError {
 
 impl From<maggi_mpv::Error> for CommandError {
     fn from(error: maggi_mpv::Error) -> Self {
-        Self::new("unknown", error.to_string())
+        let code = match error {
+            maggi_mpv::Error::Missing => "mpv-missing",
+            maggi_mpv::Error::TooOld(_) => "mpv-too-old",
+            _ => "unknown",
+        };
+        Self::new(code, error.to_string())
     }
 }
 

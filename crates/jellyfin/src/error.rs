@@ -16,7 +16,7 @@ pub enum Error {
     Redirected(String),
     #[error("The server sent an unexpected answer ({0}).")]
     Unexpected(String),
-    #[error("The Windows Credential Manager reported error {0}.")]
+    #[error("The sign-in could not be stored, error {0}.")]
     CredentialStore(u32),
 }
 

@@ -21,3 +21,61 @@ For Windows there are two editions, each as an installer and as a portable ZIP:
 The PC apps ask GitHub at most once a day whether there is a newer release. You can
 switch this off in the settings. An installed app can update itself, but only when
 you click "Update now". A portable copy opens the download page instead.
+
+## Linux
+
+Both editions also run on Linux (x86_64), with mpv 0.37 or newer from your distribution.
+The files are on the page of the
+[latest release](https://github.com/N0tMaggi/maggi-stream/releases/latest). Run the
+commands in the folder of the download. For the Lite edition write `maggi-stream-lite`
+in place of `maggi-stream`. `sha256sum --check --ignore-missing SHA256SUMS.txt` tells you
+whether a download is complete and unchanged.
+
+**NixOS and Nix** (with flakes):
+
+```sh
+nix run github:N0tMaggi/maggi-stream                              # try it
+nix run github:N0tMaggi/maggi-stream#maggi-stream-lite
+nix profile install github:N0tMaggi/maggi-stream#maggi-stream     # keep it
+```
+
+In a NixOS configuration add the flake as an input and
+`inputs.maggi-stream.packages.x86_64-linux.maggi-stream` to `environment.systemPackages`.
+On other systems than NixOS, start it through
+[nixGL](https://github.com/nix-community/nixGL) so that it finds the graphics driver.
+
+**Ubuntu 24.04 or newer, Debian 13 or newer** (`.deb`):
+
+```sh
+sudo apt install ./maggi-stream-[0-9]*-linux-x64.deb
+```
+
+**Fedora** (`.rpm`):
+
+```sh
+sudo dnf install ./maggi-stream-[0-9]*-linux-x64.rpm
+```
+
+Fedora ships its media libraries without some patented codecs. If a film does not
+play, install the full FFmpeg from [RPM Fusion](https://rpmfusion.org/Howto/Multimedia).
+
+**Arch Linux** (`-arch.tar.gz`, builds from the source of the release):
+
+```sh
+sudo pacman -S --needed base-devel
+tar -xzf maggi-stream-*-arch.tar.gz
+cd maggi-stream-*-arch/maggi-stream
+makepkg -si
+```
+
+**Everything else:** `-linux-x64.tar.gz` contains both editions and a `README.txt` that lists
+what has to be installed.
+
+What to know:
+
+- Both are X11 programs. On Wayland desktops they run through XWayland.
+- Upscaling works with the graphics driver of AMD, Intel and NVIDIA, best with Vulkan.
+  RTX Video Super Resolution and RTX HDR only exist on Windows.
+- The app tells you about new versions. Install them the same way as the first one.
+- Nix, Arch and the downloads need access to this repository, so for others they only
+  work once it is public.

@@ -70,8 +70,9 @@ export function playbackInfo(
     ];
 
     const target = profile.TranscodingProfiles?.[0];
+    const container = target?.Container ?? "mp4";
     const transcodingUrl = `/videos/${item.id}/master.m3u8?&DeviceId=${deviceId}&MediaSourceId=${source.Id}&VideoCodec=${target?.VideoCodec ?? "h264"}`
-      + `&AudioCodec=${target?.AudioCodec ?? "aac"}&AudioStreamIndex=${audioIndex}&VideoBitrate=${limit}&SegmentContainer=mp4`
+      + `&AudioCodec=${target?.AudioCodec ?? "aac"}&AudioStreamIndex=${audioIndex}&VideoBitrate=${limit}&SegmentContainer=${container}`
       + (subtitle && deliveryOf(subtitle) === "Encode" ? `&SubtitleStreamIndex=${subtitle.Index}&SubtitleMethod=Encode` : "")
       + `&PlaySessionId=${playSessionId}&ApiKey=${token}&TranscodeReasons=${reasons.join(",")}`;
 
@@ -86,7 +87,7 @@ export function playbackInfo(
       DefaultAudioStreamIndex: audioIndex,
       SupportsDirectPlay: reasons.length === 0,
       SupportsDirectStream: reasons.length === 0,
-      ...(reasons.length > 0 && { TranscodingUrl: transcodingUrl, TranscodingSubProtocol: "hls", TranscodingContainer: "mp4" }),
+      ...(reasons.length > 0 && { TranscodingUrl: transcodingUrl, TranscodingSubProtocol: "hls", TranscodingContainer: container }),
     };
   });
   return { MediaSources: sources, PlaySessionId: playSessionId };

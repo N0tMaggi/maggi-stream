@@ -3,6 +3,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { AddressError, type AddressProblem, type Platform, type ServerAddress } from "../../web/src/platform/platform.ts";
 import { call } from "./ipc.ts";
 import { MpvPlayer } from "./mpvPlayer.ts";
+import { isLinux } from "./system.ts";
 import { TauriTransport } from "./transport.ts";
 import { updates } from "./updates.ts";
 import { createWindowControls } from "./windowControls.ts";
@@ -44,7 +45,7 @@ export async function createDesktopPlatform(): Promise<Platform> {
   const serverAddress = await loadServerAddress();
   return {
     kind: "desktop",
-    api: new JellyfinApi(new TauriTransport(), mpvDeviceProfile()),
+    api: new JellyfinApi(new TauriTransport(), mpvDeviceProfile(isLinux() ? "ts" : "mp4")),
     serverAddress,
     windowControls: createWindowControls(),
     updates,

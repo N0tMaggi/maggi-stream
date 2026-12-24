@@ -6,6 +6,12 @@ pub type Result<T> = std::result::Result<T, Error>;
 pub enum Error {
     #[error("mpv could not be started: {0}")]
     Spawn(#[source] io::Error),
+    #[error("mpv is not installed")]
+    Missing,
+    #[error("mpv {0} is too old")]
+    TooOld(String),
+    #[error("mpv found no way to show video")]
+    NoOutput,
     #[error("mpv did not open its control pipe in time")]
     ConnectTimeout,
     #[error("mpv is no longer running")]

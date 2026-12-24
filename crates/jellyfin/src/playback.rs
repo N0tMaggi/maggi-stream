@@ -163,9 +163,20 @@ pub fn info_body(request: &PlaybackRequest) -> Value {
     })
 }
 
+/// Container, video codecs and audio codecs of a conversion.
+///
+/// With FFmpeg 6.1, as in Ubuntu 24.04, mpv cannot start or seek inside a playlist of
+/// MP4 files. TS works everywhere, but fewer codecs fit into it.
+const CONVERSION: [&str; 3] = if cfg!(target_os = "linux") {
+    ["ts", "hevc,h264", "aac,ac3,eac3"]
+} else {
+    ["mp4", "hevc,h264,av1,vp9", "aac,ac3,eac3,opus,flac"]
+};
+
 /// The same as `mpvDeviceProfile` in `packages/core`. mpv decodes practically
 /// everything, so conversion only happens to stay below a bitrate limit.
 fn mpv_profile() -> Value {
+    let [container, video_codecs, audio_codecs] = CONVERSION;
     let text = ["srt", "subrip", "ass", "ssa", "vtt", "webvtt", "mov_text"];
     let graphics = ["pgssub", "dvdsub", "dvbsub"];
     let external = ["srt", "subrip", "ass", "ssa", "vtt"];
@@ -188,9 +199,9 @@ fn mpv_profile() -> Value {
             "Type": "Video",
             "Context": "Streaming",
             "Protocol": "hls",
-            "Container": "mp4",
-            "VideoCodec": "hevc,h264,av1,vp9",
-            "AudioCodec": "aac,ac3,eac3,opus,flac",
+            "Container": container,
+            "VideoCodec": video_codecs,
+            "AudioCodec": audio_codecs,
             "MaxAudioChannels": "8",
             "MinSegments": 1,
         }],

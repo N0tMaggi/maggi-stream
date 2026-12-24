@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=maggi-stream
+GenericName=Jellyfin Player
+Comment=Jellyfin player with live picture enhancement
+Comment[de]=Jellyfin-Player mit Bildverbesserung in Echtzeit
+Exec=maggi-stream
+Icon=dev.maggi.stream
+Terminal=false
+Categories=AudioVideo;Video;Player;
+Keywords=jellyfin;movies;series;video;
+StartupWMClass=maggi-stream

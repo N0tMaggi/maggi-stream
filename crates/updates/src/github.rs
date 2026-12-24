@@ -45,6 +45,7 @@ pub fn latest(address: &str, user_agent: &str) -> Result<Option<Version>> {
 /// How long a request may take, or how long it may stand still.
 pub enum Patience {
     Total(Duration),
+    #[cfg_attr(target_os = "linux", allow(dead_code))]
     Stall(Duration),
 }
 
@@ -107,6 +108,7 @@ pub mod tests {
     /// Answers every request on a thread of its own.
     pub struct Server {
         /// Scheme, host and port.
+        #[cfg_attr(target_os = "linux", allow(dead_code))]
         pub origin: String,
         pub address: String,
         requests: Arc<Mutex<Vec<String>>>,

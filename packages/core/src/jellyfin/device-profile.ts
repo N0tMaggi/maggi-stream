@@ -169,8 +169,18 @@ export function browserDeviceProfile(probe: MediaProbe): DeviceProfile {
   };
 }
 
-/** mpv decodes practically everything, so conversion only happens to stay below a bitrate limit. */
-export function mpvDeviceProfile(): DeviceProfile {
+/** What a conversion for mpv arrives in, and what fits into it. */
+const MPV_STREAMS = {
+  mp4: { VideoCodec: "hevc,h264,av1,vp9", AudioCodec: "aac,ac3,eac3,opus,flac" },
+  ts: { VideoCodec: "hevc,h264", AudioCodec: "aac,ac3,eac3" },
+} as const;
+
+/**
+ * mpv decodes practically everything, so conversion only happens to stay below a
+ * bitrate limit. With FFmpeg 6.1, as in Ubuntu 24.04, mpv cannot start or seek
+ * inside a playlist of MP4 files. There it needs "ts".
+ */
+export function mpvDeviceProfile(container: keyof typeof MPV_STREAMS = "mp4"): DeviceProfile {
   const text = ["srt", "subrip", "ass", "ssa", "vtt", "webvtt", "mov_text"];
   const graphics = ["pgssub", "dvdsub", "dvbsub"];
   return {
@@ -182,9 +192,8 @@ export function mpvDeviceProfile(): DeviceProfile {
       Type: "Video",
       Context: "Streaming",
       Protocol: "hls",
-      Container: "mp4",
-      VideoCodec: "hevc,h264,av1,vp9",
-      AudioCodec: "aac,ac3,eac3,opus,flac",
+      Container: container,
+      ...MPV_STREAMS[container],
       MaxAudioChannels: "8",
       MinSegments: 1,
     }],

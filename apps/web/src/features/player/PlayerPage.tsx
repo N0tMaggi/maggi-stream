@@ -56,7 +56,7 @@ export function Component() {
       )}
       {failed && (
         <Centered>
-          <ErrorState title={t.player.startFailed} message={t.player.startFailedHint} onRetry={() => location.reload()} />
+          <ErrorState title={t.player.startFailed} message={t.player.startProblems[failed]} onRetry={() => location.reload()} />
           <ButtonLink to="/">{t.common.goHome}</ButtonLink>
         </Centered>
       )}

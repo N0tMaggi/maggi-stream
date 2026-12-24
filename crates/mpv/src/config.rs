@@ -27,12 +27,13 @@ impl MemoryProfile {
 #[derive(Debug, Clone)]
 pub struct MpvConfig {
     pub executable: PathBuf,
-    /// Window the video is embedded into. `None` opens mpv's own window.
+    /// Window the video is embedded into: a window handle on Windows, the id of an
+    /// X11 window on Linux. `None` opens mpv's own window.
     pub window: Option<isize>,
     /// Generated shaders and mpv's shader cache go here.
     pub cache_dir: PathBuf,
     pub memory: MemoryProfile,
-    /// Direct3D adapter name prefix, see [`crate::display::nvidia_adapter`].
+    /// Direct3D adapter name prefix, only used on Windows, see [`crate::display::nvidia_adapter`].
     pub adapter: Option<String>,
     pub user_agent: String,
     /// Verbose mpv log. For tests only: loading with headers is refused while set.
@@ -52,10 +53,10 @@ impl MpvConfig {
         }
     }
 
-    pub(crate) fn arguments(&self, pipe: &str) -> Vec<String> {
+    pub(crate) fn arguments(&self) -> Vec<String> {
         let mut args: Vec<String> = [
             // Nothing from the user's own mpv setup, no scripts, no downloads.
-            "--no-config",
+            "--config=no",
             "--load-scripts=no",
             "--load-auto-profiles=no",
             "--load-commands=no",
@@ -88,8 +89,6 @@ impl MpvConfig {
             "--idle=yes",
             "--keep-open=yes",
             "--vo=gpu-next",
-            "--gpu-api=d3d11",
-            "--hwdec=d3d11va",
             "--background-color=#000000",
             "--tls-verify=yes",
             "--network-timeout=20",
@@ -98,7 +97,6 @@ impl MpvConfig {
         .map(str::to_owned)
         .into();
 
-        args.push(format!("--input-ipc-server={pipe}"));
         args.push(format!("--user-agent={}", self.user_agent));
         args.push(format!("--demuxer-max-bytes={}", self.memory.forward_bytes));
         args.push(format!(
@@ -122,9 +120,6 @@ impl MpvConfig {
         }
         if let Some(window) = self.window {
             args.push(format!("--wid={window}"));
-        }
-        if let Some(adapter) = &self.adapter {
-            args.push(format!("--d3d11-adapter={adapter}"));
         }
         if let Some(log) = &self.log_file {
             args.push(format!("--log-file={}", log.display()));

@@ -21,7 +21,13 @@ serde.workspace = true
 serde_json.workspace = true
 tauri = { version = "2", default-features = false, features = ["compression", "wry"] }
 
-[dependencies.windows-sys]
+[target.'cfg(target_os = "linux")'.dependencies]
+gdkx11 = "0.19"
+gtk = "0.19"
+tauri = { version = "2", default-features = false, features = ["x11"] }
+x11rb = { version = "0.14", features = ["composite", "damage", "render", "shape", "xfixes"] }
+
+[target.'cfg(windows)'.dependencies.windows-sys]
 workspace = true
 features = [
   "Win32_Foundation",

@@ -1,5 +1,5 @@
 import type { PlaybackSource } from "@maggi-stream/core";
-import { clearMocks, mockIPC } from "@tauri-apps/api/mocks";
+import { clearMocks, mockConvertFileSrc, mockIPC } from "@tauri-apps/api/mocks";
 import { afterEach, expect, test, vi } from "vitest";
 import { installFullscreen } from "../src/fullscreen.ts";
 import { LatestSender } from "../src/latest.ts";
@@ -42,11 +42,14 @@ test("the transport passes requests to Rust and restores error codes", async () 
     if (command === "sign_out") throw { code: "unreachable", message: "Offline" };
     return null;
   });
+  mockConvertFileSrc("windows");
   const transport = new TauriTransport();
   await expect(transport.request("GET", "/Items", { query: { Limit: 3, Genres: undefined } })).resolves.toBeUndefined();
   expect(calls).toEqual([["jellyfin_request", { method: "GET", path: "/Items", query: { Limit: "3" }, body: undefined }]]);
   await expect(transport.logout()).rejects.toMatchObject({ name: "ApiError", code: "unreachable", message: "Offline" });
   expect(transport.url("/Items/1/Images/Primary", { Tag: "a b" })).toBe("http://media.localhost/Items/1/Images/Primary?Tag=a+b");
+  mockConvertFileSrc("linux");
+  expect(transport.url("/Items/1")).toBe("media://localhost/Items/1");
 });
 
 test("only the newest value is sent while another one is on its way", async () => {
@@ -71,6 +74,15 @@ test("a player closed while starting does not stay behind", async () => {
   await mounted;
   expect(commands.filter((command) => command.startsWith("player_open") || command === "player_close"))
     .toEqual(["player_open", "player_close"]);
+});
+
+test("a missing mpv has a code of its own", async () => {
+  mockIPC((command) => {
+    if (command === "player_open") throw { code: "mpv-missing", message: "x" };
+    return null;
+  });
+  const mounted = new MpvPlayer().mount(document.createElement("div"));
+  await expect(mounted).rejects.toMatchObject({ name: "PlayerStartError", problem: "mpv-missing" });
 });
 
 test("full screen maps to the window", async () => {
@@ -105,6 +117,26 @@ test("window buttons follow the state of the window", async () => {
   await vi.waitFor(() => expect(changed).toHaveBeenCalledOnce());
   expect(controls.isMaximized()).toBe(true);
   expect(actions).toEqual(["drag", "toggleMaximize"]);
+});
+
+test("on Linux a window is only dragged once the pointer moves", () => {
+  const actions: unknown[] = [];
+  mockIPC((command, args) => {
+    if (command === "window_action") actions.push((args as { action: string }).action);
+    return false;
+  });
+  const userAgent = vi.spyOn(navigator, "userAgent", "get").mockReturnValue("X11; Linux x86_64");
+  const controls = createWindowControls();
+  userAgent.mockRestore();
+  const move = () => window.dispatchEvent(Object.defineProperty(new MouseEvent("mousemove"), "movementX", { value: 1 }));
+  controls.startDrag();
+  window.dispatchEvent(new MouseEvent("mouseup"));
+  move();
+  expect(actions).toEqual([]);
+  controls.startDrag();
+  move();
+  move();
+  expect(actions).toEqual(["drag"]);
 });
 
 test("a refused address keeps its code and the address it is about", async () => {

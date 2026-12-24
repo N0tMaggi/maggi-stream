@@ -3,25 +3,29 @@
 //! [`Updates::refresh`], [`Updates::check`] and [`Updates::download`] block, so run
 //! them on a worker thread. Nothing is downloaded before [`Updates::download`].
 
-mod browser;
-mod download;
 mod edition;
 mod github;
-mod setup;
+#[cfg(target_os = "linux")]
+mod linux;
 mod version;
+#[cfg(windows)]
+mod windows;
 
 use std::fs;
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use serde::{Deserialize, Serialize};
 
-use download::Source;
 pub use edition::Edition;
-use setup::Setup;
+#[cfg(target_os = "linux")]
+use linux as platform;
 pub use version::Version;
+#[cfg(windows)]
+use windows as platform;
+
+use platform::Installer;
 
 const DAY: u64 = 24 * 60 * 60;
 
@@ -90,12 +94,8 @@ pub struct Updates {
     address: String,
     user_agent: String,
     installed: Version,
-    edition: Edition,
-    source: Source,
-    installable: bool,
+    installer: Installer,
     record: Mutex<Record>,
-    cancelled: Mutex<Arc<AtomicBool>>,
-    ready: Mutex<Option<Setup>>,
 }
 
 impl Updates {
@@ -109,18 +109,14 @@ impl Updates {
         let installed = env!("CARGO_PKG_VERSION");
         let user_agent = format!("{}/{installed}", edition.product());
         let updates = Self {
+            installer: Installer::new(file.with_file_name(""), edition, &user_agent),
             file,
             address: github::LATEST_RELEASE.into(),
-            source: Source::github(&user_agent),
             user_agent,
             installed: Version::parse(installed).unwrap_or_default(),
-            edition,
-            installable: edition.is_installed_copy(),
             record: Mutex::new(record),
-            cancelled: Mutex::default(),
-            ready: Mutex::default(),
         };
-        updates.remove_leftovers();
+        updates.installer.remove_leftovers();
         updates
     }
 
@@ -133,7 +129,7 @@ impl Updates {
     /// failures to itself. Returns the version to announce, if there is one.
     pub fn refresh(&self) -> Option<Version> {
         // Right after an update its setup was still running.
-        self.remove_leftovers();
+        self.installer.remove_leftovers();
         self.refresh_at(now())
     }
 
@@ -151,62 +147,34 @@ impl Updates {
     /// thread, Windows wants COM to be ready there.
     pub fn open_page(&self) -> Result<()> {
         let version = self.available().ok_or(Error::NothingNew)?;
-        browser::open(&github::release_page(version))
+        platform::open(&github::release_page(version))
     }
 
     /// Whether [`Self::download`] and [`Self::install`] can replace this copy. A portable
-    /// one has to be replaced by hand.
+    /// one has to be replaced by hand, and so has every copy on Linux.
     pub fn can_install(&self) -> bool {
-        self.installable
+        self.installer.can_install()
     }
 
     /// Downloads and verifies the setup of the version found last and keeps it for
     /// [`Self::install`]. Reports every new percent.
     pub fn download(&self, on_percent: impl FnMut(u8)) -> Result<()> {
-        if !self.installable {
+        if !self.can_install() {
             return Err(Error::Portable);
         }
         let version = self.available().ok_or(Error::NothingNew)?;
-        let cancelled = Arc::new(AtomicBool::new(false));
-        lock(&self.cancelled).clone_from(&cancelled);
-        let folder = self.file.with_file_name("");
-        let name = self.edition.setup_name(version);
-        let setup = self
-            .source
-            .download(version, &name, &folder, &cancelled, on_percent)?;
-        let mut ready = lock(&self.ready);
-        if cancelled.load(Ordering::Relaxed) {
-            return Err(Error::Cancelled);
-        }
-        *ready = Some(setup);
-        Ok(())
+        self.installer.download(version, on_percent)
     }
 
     /// Stops [`Self::download`] and deletes what it has stored.
     pub fn cancel(&self) {
-        lock(&self.cancelled).store(true, Ordering::Relaxed);
-        *lock(&self.ready) = None;
+        self.installer.cancel();
     }
 
     /// Starts the downloaded setup. It waits for the app to end, so end it right away.
     /// The setup starts the new version.
     pub fn install(&self) -> Result<()> {
-        let setup = lock(&self.ready).take().ok_or(Error::NothingNew)?;
-        setup.start(self.edition.setup_arguments())
-    }
-
-    /// Downloads of a run that has ended early, and the setup this version came from.
-    /// Files in use, such as a download of another window, cannot be deleted.
-    fn remove_leftovers(&self) {
-        let Some(entries) = self.file.parent().and_then(|p| fs::read_dir(p).ok()) else {
-            return;
-        };
-        for entry in entries.flatten() {
-            let name = entry.file_name();
-            if name.to_string_lossy().starts_with(download::FOLDER_PREFIX) {
-                let _ = fs::remove_dir_all(entry.path());
-            }
-        }
+        self.installer.install()
     }
 
     fn refresh_at(&self, now: u64) -> Option<Version> {
@@ -261,7 +229,7 @@ fn now() -> u64 {
 #[allow(clippy::unwrap_used)]
 mod tests {
     use super::*;
-    use crate::github::tests::{Server, ok, release};
+    use crate::github::tests::{Server, release};
 
     const NOW: u64 = 1_800_000_000;
 
@@ -275,13 +243,15 @@ mod tests {
 
         /// The app after a start, with version 1.2.3 and `server` as GitHub.
         fn start(&self, server: &Server) -> Updates {
-            Updates {
-                address: server.address.clone(),
-                installed: Version::parse("1.2.3").unwrap(),
-                installable: true,
-                source: download::tests::source(server),
-                ..Updates::load(self.0.join("updates.json"), Edition::Standard)
+            let mut updates = Updates::load(self.0.join("updates.json"), Edition::Standard);
+            updates.address.clone_from(&server.address);
+            updates.installed = Version::parse("1.2.3").unwrap();
+            #[cfg(windows)]
+            {
+                updates.installer.installable = true;
+                updates.installer.source = windows::download::tests::source(server);
             }
+            updates
         }
     }
 
@@ -371,72 +341,90 @@ mod tests {
         assert_eq!(folder.start(&server).refresh_at(NOW), version("2.0.0"));
     }
 
-    /// Announces `tag` and offers a setup that is only text, so it can never run.
-    fn offer(tag: &'static str) -> Server {
-        let name = format!("maggi-stream-{}-windows-x64-setup.exe", &tag[1..]);
-        Server::choose(move |path| {
-            if path == "/latest" {
-                release(tag)
-            } else if path.ends_with("SHA256SUMS.txt") {
-                download::tests::checksums(&name, "text")
-            } else {
-                ok("text")
-            }
-        })
-    }
-
+    #[cfg(target_os = "linux")]
     #[test]
-    fn downloads_only_on_request_and_starts_only_what_is_ready() {
-        let folder = Folder::new("install");
-        let server = offer("v1.3.0");
+    fn linux_leaves_installing_to_the_user() {
+        let folder = Folder::new("linux");
+        let server = Server::start(release("v1.3.0"));
         let updates = folder.start(&server);
-        updates.refresh_at(NOW);
+        assert_eq!(updates.check_at(NOW).unwrap(), version("1.3.0"));
+        assert!(!updates.can_install());
+        assert!(matches!(updates.download(|_| ()), Err(Error::Portable)));
+        assert!(matches!(updates.install(), Err(Error::Portable)));
         assert_eq!(server.requests().len(), 1);
-        assert!(matches!(updates.install(), Err(Error::NothingNew)));
-
-        updates.download(|_| ()).unwrap();
-        updates.cancel();
-        assert!(matches!(updates.install(), Err(Error::NothingNew)));
-
-        updates.download(|_| ()).unwrap();
-        let error = updates.install().unwrap_err();
-        assert_eq!(error.problem(), Some(Problem::Setup));
-        let left: Vec<_> = fs::read_dir(&folder.0).unwrap().flatten().collect();
-        assert_eq!(left.len(), 1, "{left:?}");
     }
 
-    #[test]
-    fn neither_downgrades_nor_replaces_a_portable_copy() {
-        for tag in ["v1.2.3", "v1.2.2"] {
-            let folder = Folder::new(&format!("down-{tag}"));
-            let server = offer(tag);
+    #[cfg(windows)]
+    mod with_setup {
+        use super::*;
+        use crate::github::tests::ok;
+        use crate::windows::download;
+
+        /// Announces `tag` and offers a setup that is only text, so it can never run.
+        fn offer(tag: &'static str) -> Server {
+            let name = format!("maggi-stream-{}-windows-x64-setup.exe", &tag[1..]);
+            Server::choose(move |path| {
+                if path == "/latest" {
+                    release(tag)
+                } else if path.ends_with("SHA256SUMS.txt") {
+                    download::tests::checksums(&name, "text")
+                } else {
+                    ok("text")
+                }
+            })
+        }
+
+        #[test]
+        fn downloads_only_on_request_and_starts_only_what_is_ready() {
+            let folder = Folder::new("install");
+            let server = offer("v1.3.0");
             let updates = folder.start(&server);
-            updates.check_at(NOW).unwrap();
-            assert!(matches!(updates.download(|_| ()), Err(Error::NothingNew)));
+            updates.refresh_at(NOW);
+            assert_eq!(server.requests().len(), 1);
+            assert!(matches!(updates.install(), Err(Error::NothingNew)));
+
+            updates.download(|_| ()).unwrap();
+            updates.cancel();
+            assert!(matches!(updates.install(), Err(Error::NothingNew)));
+
+            updates.download(|_| ()).unwrap();
+            let error = updates.install().unwrap_err();
+            assert_eq!(error.problem(), Some(Problem::Setup));
+            let left: Vec<_> = fs::read_dir(&folder.0).unwrap().flatten().collect();
+            assert_eq!(left.len(), 1, "{left:?}");
+        }
+
+        #[test]
+        fn neither_downgrades_nor_replaces_a_portable_copy() {
+            for tag in ["v1.2.3", "v1.2.2"] {
+                let folder = Folder::new(&format!("down-{tag}"));
+                let server = offer(tag);
+                let updates = folder.start(&server);
+                updates.check_at(NOW).unwrap();
+                assert!(matches!(updates.download(|_| ()), Err(Error::NothingNew)));
+                assert_eq!(server.requests().len(), 1);
+            }
+            let folder = Folder::new("portable");
+            let server = offer("v1.3.0");
+            let mut portable = folder.start(&server);
+            portable.installer.installable = false;
+            portable.check_at(NOW).unwrap();
+            assert!(matches!(portable.download(|_| ()), Err(Error::Portable)));
             assert_eq!(server.requests().len(), 1);
         }
-        let folder = Folder::new("portable");
-        let server = offer("v1.3.0");
-        let portable = Updates {
-            installable: false,
-            ..folder.start(&server)
-        };
-        portable.check_at(NOW).unwrap();
-        assert!(matches!(portable.download(|_| ()), Err(Error::Portable)));
-        assert_eq!(server.requests().len(), 1);
-    }
 
-    #[test]
-    fn tidies_up_unfinished_downloads_and_nothing_else() {
-        let folder = Folder::new("leftovers");
-        for name in ["update-1", "other"] {
-            fs::create_dir_all(folder.0.join(name)).unwrap();
-            fs::write(folder.0.join(name).join("file"), "x").unwrap();
+        #[test]
+        fn tidies_up_unfinished_downloads_and_nothing_else() {
+            let folder = Folder::new("leftovers");
+            for name in ["update-1", "other"] {
+                fs::create_dir_all(folder.0.join(name)).unwrap();
+                fs::write(folder.0.join(name).join("file"), "x").unwrap();
+            }
+            fs::write(folder.0.join("updates.json"), "{}").unwrap();
+            Updates::load(folder.0.join("updates.json"), Edition::Lite);
+            assert!(!folder.0.join("update-1").exists());
+            assert!(folder.0.join("other").exists());
+            assert!(folder.0.join("updates.json").exists());
         }
-        fs::write(folder.0.join("updates.json"), "{}").unwrap();
-        Updates::load(folder.0.join("updates.json"), Edition::Lite);
-        assert!(!folder.0.join("update-1").exists());
-        assert!(folder.0.join("other").exists());
-        assert!(folder.0.join("updates.json").exists());
     }
 }

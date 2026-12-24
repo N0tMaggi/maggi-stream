@@ -13,11 +13,17 @@ use crate::client::{Mpv, MpvEvent, Stats, TrackKind};
 use crate::config::MpvConfig;
 use crate::enhance::{EnhancePlan, EnhanceSettings, PictureSize, RenderContext, SourceInfo, plan};
 use crate::error::Result;
+use crate::platform::{self, KeepAwake};
 
 /// Position updates are sent at most this often, everything else at once.
 const POSITION_INTERVAL: Duration = Duration::from_millis(250);
 /// Window resizing settles for this long before the filter chain is rebuilt.
 const RESIZE_SETTLE: Duration = Duration::from_millis(200);
+/// How long after a jump mpv may report a false end of the film.
+const FALSE_END: Duration = Duration::from_secs(5);
+/// Time for mpv to react to a repeated jump.
+const JUMP_SETTLE: Duration = Duration::from_millis(150);
+const MAX_REPEATS: u8 = 3;
 
 const OBSERVED: [&str; 11] = [
     "pause",
@@ -119,9 +125,28 @@ enum Message {
     Surface { size: (u32, u32), hdr: bool },
 }
 
+/// The last jump, to tell a real end of the film from a false one.
+struct Seek {
+    target: f64,
+    at: Instant,
+    repeats: u8,
+}
+
+impl Seek {
+    /// Whether an end reported at `now` is a real one. A false one follows the jump at once.
+    fn may_have_ended(&self, state: &PlayerState, now: Instant) -> bool {
+        let elapsed = now.saturating_duration_since(self.at);
+        let reached = self.target + elapsed.as_secs_f64() * state.rate;
+        elapsed > FALSE_END || reached > state.duration_seconds - 1.0
+    }
+}
+
 #[derive(Default)]
 struct Shared {
     state: PlayerState,
+    seek: Option<Seek>,
+    /// What the user wants. mpv also pauses on its own at the end of a film.
+    paused: bool,
     tracks: Option<(Option<usize>, SubtitleChoice)>,
 }
 
@@ -178,6 +203,8 @@ impl Player {
             sent: PlayerState::default(),
             sent_at: Instant::now(),
             enhance_due: None,
+            check_due: None,
+            awake: KeepAwake::new(),
         };
         thread::Builder::new()
             .name("mpv-player".into())
@@ -207,6 +234,8 @@ impl Player {
             shared.state.error = None;
             shared.state.position_seconds = request.start_seconds;
             shared.state.duration_seconds = 0.0;
+            shared.seek = None;
+            shared.paused = false;
         }
         self.mpv.set_paused(false)?;
         self.mpv
@@ -219,14 +248,21 @@ impl Player {
     }
 
     pub fn play(&self) -> Result<()> {
+        lock(&self.shared).paused = false;
         self.mpv.set_paused(false)
     }
 
     pub fn pause(&self) -> Result<()> {
+        lock(&self.shared).paused = true;
         self.mpv.set_paused(true)
     }
 
     pub fn seek(&self, seconds: f64) -> Result<()> {
+        lock(&self.shared).seek = Some(Seek {
+            target: seconds,
+            at: Instant::now(),
+            repeats: 0,
+        });
         self.mpv.seek(seconds)
     }
 
@@ -292,12 +328,16 @@ struct Worker {
     sent: PlayerState,
     sent_at: Instant,
     enhance_due: Option<Instant>,
+    /// When to look whether a repeated jump has worked.
+    check_due: Option<Instant>,
+    awake: KeepAwake,
 }
 
 impl Worker {
     fn run(mut self, inbox: &Receiver<Message>) {
         loop {
-            let message = match self.enhance_due {
+            let due = self.enhance_due.into_iter().chain(self.check_due).min();
+            let message = match due {
                 None => inbox.recv().map_err(|_| RecvTimeoutError::Disconnected),
                 Some(due) => inbox.recv_timeout(due.saturating_duration_since(Instant::now())),
             };
@@ -305,8 +345,13 @@ impl Worker {
                 Ok(Message::Mpv(MpvEvent::Closed)) | Err(RecvTimeoutError::Disconnected) => break,
                 Ok(message) => self.handle(message),
                 Err(RecvTimeoutError::Timeout) => {
-                    self.enhance_due = None;
-                    self.apply_enhance();
+                    let now = Instant::now();
+                    if self.check_due.take_if(|due| *due <= now).is_some() {
+                        self.check_jump();
+                    }
+                    if self.enhance_due.take_if(|due| *due <= now).is_some() {
+                        self.apply_enhance();
+                    }
                 }
             }
         }
@@ -344,6 +389,7 @@ impl Worker {
         match event {
             MpvEvent::Property { name, value } => self.handle_property(&name, &value),
             MpvEvent::StartFile => {
+                self.check_due = None;
                 self.flags = Flags {
                     paused: self.flags.paused,
                     ..Flags::default()
@@ -377,9 +423,12 @@ impl Worker {
         let flag = value.as_bool().unwrap_or(false);
         let number = value.as_f64();
         match name {
-            "pause" => self.flags.paused = flag,
-            "paused-for-cache" => self.flags.waiting = flag,
-            "seeking" => self.flags.seeking = flag,
+            "pause" if flag && self.repeats_jump() => {}
+            "pause" => {
+                self.flags.paused = flag;
+                lock(&self.shared).paused = flag;
+            }
+            "eof-reached" if flag && self.repeats_jump() => {}
             "eof-reached" => self.flags.ended = flag,
             "video-dec-params" => {
                 self.context.source = source_info(value);
@@ -403,6 +452,58 @@ impl Worker {
         });
     }
 
+    /// Once a converted film has been read to its end, the next jump out of the cache makes
+    /// mpv report the end of the film at once and pause (seen with FFmpeg 6.1 and 8.0). The
+    /// same jump works the second time. Returns whether the end was such a false one.
+    fn repeats_jump(&mut self) -> bool {
+        if self.check_due.is_some() {
+            return true;
+        }
+        let Some(mpv) = self.mpv.upgrade() else {
+            return false;
+        };
+        let (target, paused) = {
+            let mut shared = lock(&self.shared);
+            let Shared {
+                state,
+                seek: Some(seek),
+                paused,
+                ..
+            } = &mut *shared
+            else {
+                return false;
+            };
+            let by_user = *paused && !self.flags.paused;
+            if by_user || seek.repeats == MAX_REPEATS || seek.may_have_ended(state, Instant::now())
+            {
+                return false;
+            }
+            seek.repeats += 1;
+            seek.at = Instant::now();
+            (seek.target, *paused)
+        };
+        self.report(mpv.seek(target).and_then(|()| mpv.set_paused(paused)));
+        self.check_due = Some(Instant::now() + JUMP_SETTLE);
+        true
+    }
+
+    /// Events of a repeated jump may be missing or late, so this asks mpv for its state.
+    fn check_jump(&mut self) {
+        let Some(mpv) = self.mpv.upgrade() else {
+            return;
+        };
+        let is = |name| mpv.get(name).is_ok_and(|value| value == Value::Bool(true));
+        let (paused, ended) = (is("pause"), is("eof-reached"));
+        let wanted = lock(&self.shared).paused;
+        if (ended || paused && !wanted) && self.repeats_jump() {
+            return;
+        }
+        self.flags.paused = paused;
+        self.flags.ended = ended;
+        lock(&self.shared).paused = paused;
+        self.update(|_| {});
+    }
+
     fn update(&mut self, change: impl FnOnce(&mut PlayerState)) {
         let state = {
             let mut shared = lock(&self.shared);
@@ -417,6 +518,10 @@ impl Worker {
         } == self.sent;
         if state == self.sent || (only_time_moved && self.sent_at.elapsed() < POSITION_INTERVAL) {
             return;
+        }
+        if state.status != self.sent.status {
+            let running = matches!(state.status, Status::Playing | Status::Buffering);
+            self.awake.set(running);
         }
         self.sent = state.clone();
         self.sent_at = Instant::now();
@@ -467,7 +572,8 @@ impl Worker {
 
     fn apply(&self, mpv: &Mpv, next: &EnhancePlan) -> Result<()> {
         for option in &next.options {
-            if !self.applied.options.contains(option) {
+            let unused = platform::UNUSED_OPTIONS.contains(&option.0);
+            if !unused && !self.applied.options.contains(option) {
                 mpv.set(option.0, option.1.as_str())?;
             }
         }
@@ -542,6 +648,34 @@ fn source_info(parameters: &Value) -> Option<SourceInfo> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_an_end_right_after_a_jump_is_a_false_one() {
+        let film = PlayerState {
+            duration_seconds: 60.0,
+            ..Default::default()
+        };
+        let ended = |target, seconds: f64, state: &PlayerState| {
+            let at = Instant::now();
+            let seek = Seek {
+                target,
+                at,
+                repeats: 0,
+            };
+            seek.may_have_ended(state, at + Duration::from_secs_f64(seconds))
+        };
+        assert!(!ended(0.0, 0.0, &film));
+        assert!(!ended(50.0, 4.0, &film));
+        // Into the last second, and played to the end.
+        assert!(ended(59.5, 0.0, &film));
+        assert!(ended(56.0, 4.0, &film));
+        assert!(ended(0.0, 60.0, &film));
+        // Also when the speed or the length does not say it.
+        assert!(ended(20.0, 20.0, &film));
+        assert!(ended(0.0, 0.0, &PlayerState::default()));
+        let fast = PlayerState { rate: 2.0, ..film };
+        assert!(ended(52.0, 4.0, &fast));
+    }
 
     #[test]
     fn status_priorities() {

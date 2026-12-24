@@ -14,6 +14,8 @@ const PLACES = [
   { file: "package.json", pattern: /("version": ")([^"]+)/ },
   { file: "Cargo.toml", pattern: /(\[workspace\.package\]\nversion = ")([^"]+)/ },
   { file: "apps/desktop/src-tauri/tauri.conf.json", pattern: /("version": ")([^"]+)/ },
+  { file: "packaging/arch/maggi-stream/PKGBUILD", pattern: /(\npkgver=)(.+)/ },
+  { file: "packaging/arch/maggi-stream-lite/PKGBUILD", pattern: /(\npkgver=)(.+)/ },
 ];
 
 const [command, argument = ""] = process.argv.slice(2);

@@ -86,7 +86,11 @@ pub static TEXT: Text = Text {
     on: "An",
     playback_failed: "Dieser Titel konnte nicht abgespielt werden",
     player_failed: "Der Player konnte nicht starten. Versuch es noch einmal.",
-    mpv_missing: "mpv.exe fehlt. Sie muss im selben Ordner liegen wie maggi-stream Lite.",
+    mpv_missing: if cfg!(windows) {
+        "mpv.exe fehlt. Sie muss im selben Ordner liegen wie maggi-stream Lite."
+    } else {
+        "mpv fehlt oder ist zu alt. Installiere mpv 0.37 oder neuer."
+    },
     shortcuts: "Tastenkürzel",
     shortcut_labels: [
         "Abspielen oder Pause",
@@ -225,5 +229,5 @@ pub static TEXT: Text = Text {
     rate_limited: "Zu viele Anfragen. Warte eine Minute und versuch es noch einmal.",
     unreachable: "Der Jellyfin-Server antwortet nicht. Prüf, ob er läuft, und versuch es noch einmal.",
     unexpected: "Der Server hat unerwartet geantwortet. Versuch es noch einmal.",
-    credential_store: "Windows konnte deine Anmeldung nicht speichern.",
+    credential_store: "Deine Anmeldung konnte nicht gespeichert werden.",
 };

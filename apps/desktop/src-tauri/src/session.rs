@@ -160,7 +160,7 @@ fn explain(error: &maggi_jellyfin::Error, address: &ServerAddress) -> CommandErr
 fn device(saved: &Saved) -> Device {
     Device {
         client: "maggi-stream".into(),
-        name: std::env::var("COMPUTERNAME").unwrap_or_else(|_| "Windows".into()),
+        name: Device::computer_name(),
         id: saved.device_id.clone().unwrap_or_default(),
         version: env!("CARGO_PKG_VERSION").into(),
     }

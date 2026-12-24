@@ -5,8 +5,8 @@ use crate::gfx::{Canvas, Rect};
 use crate::images::Images;
 use crate::text::Text;
 
-use super::field::Field;
 use super::scroll::{ScrollId, Scrolls};
+use super::window::Field;
 
 /// What the pointer does at a place.
 #[derive(Debug, Clone)]

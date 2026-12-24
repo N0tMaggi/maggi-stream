@@ -14,12 +14,10 @@ mod settings;
 mod text;
 mod ui;
 
-use windows::Win32::System::Com::{COINIT_APARTMENTTHREADED, CoInitializeEx};
-
 pub const NAME: &str = "maggi-stream Lite";
 
-fn main() -> windows::core::Result<()> {
-    // SAFETY: first call on this thread. COM stays until the process ends.
-    unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED).ok()? };
-    ui::window::run(NAME, app::App::new)
+type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
+
+fn main() -> Result<()> {
+    ui::run(NAME, app::App::new)
 }

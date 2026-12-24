@@ -9,12 +9,17 @@ publish.workspace = true
 [dependencies]
 serde.workspace = true
 serde_json.workspace = true
-sha2 = "0.11"
 thiserror.workspace = true
 # Same choice as in crates/jellyfin: the system's TLS stack.
 ureq = { version = "3", default-features = false, features = ["gzip", "native-tls"] }
 
-[dependencies.windows-sys]
+[target.'cfg(target_os = "linux")'.dependencies]
+dbus.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+sha2 = "0.11"
+
+[target.'cfg(windows)'.dependencies.windows-sys]
 workspace = true
 features = [
   "Win32_Foundation",

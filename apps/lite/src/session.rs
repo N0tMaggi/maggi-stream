@@ -1,4 +1,4 @@
-//! Server address and sign-in, kept in the Windows Credential Manager.
+//! Server address and sign-in, kept in the keyring of the system.
 
 use maggi_jellyfin::{Client, Device, Saved, ServerAddress, SessionStore, User};
 
@@ -82,7 +82,7 @@ impl Session {
 fn device(saved: &Saved) -> Device {
     Device {
         client: "maggi-stream Lite".into(),
-        name: std::env::var("COMPUTERNAME").unwrap_or_else(|_| "Windows".into()),
+        name: Device::computer_name(),
         id: saved.device_id.clone().unwrap_or_default(),
         version: env!("CARGO_PKG_VERSION").into(),
     }

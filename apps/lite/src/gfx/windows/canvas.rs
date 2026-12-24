@@ -29,7 +29,7 @@ use windows::Win32::System::Com::{CLSCTX_INPROC_SERVER, CoCreateInstance};
 use windows::core::{HSTRING, Result, w};
 use windows_numerics::{Matrix3x2, Vector2};
 
-use super::{Align, Color, Icon, Pixels, Rect, Style, Weight};
+use crate::gfx::{Align, Color, Icon, Pixels, Rect, Style, Weight};
 
 const PIXEL_FORMAT: D2D1_PIXEL_FORMAT = D2D1_PIXEL_FORMAT {
     format: DXGI_FORMAT_B8G8R8A8_UNORM,
@@ -77,6 +77,9 @@ impl Gfx {
             })
         }
     }
+
+    /// Nothing is kept here that is worth giving back.
+    pub fn rest(&self) {}
 
     /// Width and height that `text` takes when it may be at most `width` wide.
     pub fn measure(&self, text: &str, style: &Style, width: f32) -> (f32, f32) {

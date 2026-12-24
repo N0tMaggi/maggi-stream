@@ -1,9 +1,9 @@
 use crate::app::{Action, Slider};
 use crate::gfx::{Align, Color, Icon, Rect, Style, Weight};
 
-use super::field::Field;
 use super::frame::{Drag, Frame, Target};
 use super::theme;
+use super::window::Field;
 
 pub const CONTROL_HEIGHT: f32 = 36.0;
 const LABEL: Style = Style::new(14.0, theme::TEXT).weight(Weight::Medium);
@@ -211,7 +211,7 @@ impl Frame<'_> {
         self.canvas.fill_round(done, rect.h / 2.0, theme::ACCENT);
     }
 
-    /// The frame of a text field. Windows draws the text itself.
+    /// The frame of a text field. The text is drawn by `Fields`.
     pub fn field(&mut self, field: Field, rect: Rect) {
         self.canvas.fill_round(rect, theme::RADIUS, theme::BG);
         self.canvas

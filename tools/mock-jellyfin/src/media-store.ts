@@ -3,7 +3,7 @@ import { existsSync, statSync } from "node:fs";
 import { mkdir, rename, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { clipCommand, hlsCommand } from "./clips.ts";
-import type { Clip } from "./clips.ts";
+import type { Clip, SegmentContainer } from "./clips.ts";
 
 const MAX_HLS_BITRATE = 8_000_000;
 const MIN_HLS_BITRATE = 150_000;
@@ -45,25 +45,25 @@ export class MediaStore {
   }
 
   /** Returns the folder of a rendition, converting it on first use. */
-  async hls(clip: Clip, audioOrdinal: number, requestedBitrate: number): Promise<string> {
+  async hls(clip: Clip, audioOrdinal: number, requestedBitrate: number, container: SegmentContainer): Promise<string> {
     const original = (this.size(clip) * 8) / clip.seconds;
     const limit = Math.min(requestedBitrate || MAX_HLS_BITRATE, original * 2, MAX_HLS_BITRATE);
     const bitrate = Math.round(Math.max(limit, MIN_HLS_BITRATE));
-    const name = `${clip.file}-a${audioOrdinal}-${bitrate}`;
+    const name = `${clip.file}-a${audioOrdinal}-${bitrate}-${container}`;
     const folder = join(this.#root, "hls", name);
     if (!existsSync(folder)) {
-      const running = this.#pending.get(name) ?? this.#convert(clip, audioOrdinal, bitrate, folder).finally(() => this.#pending.delete(name));
+      const running = this.#pending.get(name) ?? this.#convert(clip, audioOrdinal, bitrate, container, folder).finally(() => this.#pending.delete(name));
       this.#pending.set(name, running);
       await running;
     }
     return folder;
   }
 
-  async #convert(clip: Clip, audioOrdinal: number, bitrate: number, folder: string): Promise<void> {
+  async #convert(clip: Clip, audioOrdinal: number, bitrate: number, container: SegmentContainer, folder: string): Promise<void> {
     const partial = `${folder}.partial`;
     await rm(partial, { recursive: true, force: true });
     await mkdir(partial, { recursive: true });
-    await ffmpeg(hlsCommand(clip, this.path(clip), audioOrdinal, bitrate), partial);
+    await ffmpeg(hlsCommand(clip, this.path(clip), audioOrdinal, bitrate, container), partial);
     await rename(partial, folder);
   }
 }

@@ -6,6 +6,7 @@ pub mod shortcuts;
 pub mod tracks;
 pub mod view;
 
+#[cfg(windows)]
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -14,6 +15,8 @@ use maggi_jellyfin::{
     PlaybackRequest, PlaybackSource, SubtitleSelection,
 };
 use maggi_mpv::enhance::Engine;
+#[cfg(target_os = "linux")]
+use maggi_mpv::find_mpv;
 use maggi_mpv::{
     LoadRequest, MemoryProfile, MpvConfig, Player, PlayerEvent, PlayerState, Stats, Status,
     SubtitleChoice, TrackKind, display,
@@ -29,8 +32,7 @@ use crate::menu::SPEEDS;
 use crate::picture::{self, Capabilities};
 use crate::settings::Settings;
 use crate::text::server_error;
-use crate::ui::window::set_cursor;
-use crate::ui::{Cursor, Surface, Timer};
+use crate::ui::{Cursor, KeyCode, Surface, Timer, set_cursor};
 
 const IDLE: u32 = 3000;
 const REPORT_INTERVAL: u32 = 10_000;
@@ -211,8 +213,7 @@ impl App {
 
     /// Starts mpv inside a new surface.
     fn start_engine(&mut self) {
-        let (Some(executable), Ok(surface)) = (find_mpv(), Surface::create(self.window.handle()))
-        else {
+        let (Ok(executable), Ok(surface)) = (find_mpv(), Surface::create(self.window)) else {
             return self.fail(self.text.mpv_missing.to_owned());
         };
         let mut config = MpvConfig::new(executable, self.store.folder().join("mpv"));
@@ -243,12 +244,17 @@ impl App {
                         let _ = player.set_muted(muted);
                         Some(player)
                     }
-                    Err(_) => {
+                    Err(error) => {
                         failure.post(move |app| {
                             if let Some(player) = app.player.as_mut().filter(|p| p.id == id) {
                                 player.engine = None;
                                 player.surface = None;
-                                app.fail(app.text.player_failed.to_owned());
+                                app.fail(match error {
+                                    maggi_mpv::Error::Missing | maggi_mpv::Error::TooOld(_) => {
+                                        app.text.mpv_missing.to_owned()
+                                    }
+                                    _ => app.text.player_failed.to_owned(),
+                                });
                             }
                         });
                         None
@@ -297,7 +303,7 @@ impl App {
     /// Fits the video into the window. `recheck` also asks for the HDR state.
     pub fn arrange_video(&mut self, recheck: bool) {
         if recheck {
-            self.hdr = display::hdr_active(self.window.handle().0 as isize);
+            self.hdr = display::hdr_active(self.window.id());
         }
         let hdr = self.hdr;
         let Some((width, height)) = self.window.size() else {
@@ -632,12 +638,11 @@ impl App {
         set_cursor(self.cursor());
     }
 
-    pub fn player_key(&mut self, code: u16) {
-        use windows::Win32::UI::Input::KeyboardAndMouse::{VK_BACK, VK_ESCAPE};
+    pub fn player_key(&mut self, code: KeyCode) {
         self.wake_controls();
-        if code == VK_ESCAPE.0 {
+        if code == KeyCode::Escape {
             self.step_out();
-        } else if code == VK_BACK.0 {
+        } else if code == KeyCode::Back {
             self.leave_player();
         } else if let Some(shortcut) = shortcuts::by_key(code) {
             self.shortcut(shortcut);
@@ -1006,8 +1011,9 @@ fn next_speed(current: f64, steps: i32) -> f64 {
 }
 
 /// Next to the app. Development builds also use the one of the standard edition.
-fn find_mpv() -> Option<PathBuf> {
-    let own = std::env::current_exe().ok()?.with_file_name("mpv.exe");
+#[cfg(windows)]
+fn find_mpv() -> maggi_mpv::Result<PathBuf> {
+    let own = std::env::current_exe()?.with_file_name("mpv.exe");
     // Not even the path of the source folder belongs into a release build.
     #[cfg(debug_assertions)]
     let own = if own.is_file() {
@@ -1015,7 +1021,11 @@ fn find_mpv() -> Option<PathBuf> {
     } else {
         PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../desktop/src-tauri/binaries/mpv.exe")
     };
-    own.is_file().then_some(own)
+    if own.is_file() {
+        Ok(own)
+    } else {
+        Err(maggi_mpv::Error::Missing)
+    }
 }
 
 #[cfg(test)]

@@ -1,10 +1,9 @@
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::Path;
-use std::sync::Mutex;
-use std::sync::PoisonError;
-use std::thread;
-use std::time::{Duration, Instant};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex, PoisonError};
+use std::time::Duration;
 
 use serde::Serialize;
 use serde_json::{Value, json};
@@ -12,11 +11,8 @@ use serde_json::{Value, json};
 use crate::config::MpvConfig;
 use crate::error::{Error, Result};
 use crate::ipc::Connection;
-use crate::pipe::Pipe;
-use crate::process::ChildProcess;
+use crate::platform::{self, ChildProcess};
 use crate::redact::redact;
-
-const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum MpvEvent {
@@ -87,27 +83,64 @@ impl Mpv {
     /// nor call back into this object.
     pub fn spawn(
         config: &MpvConfig,
-        mut on_event: impl FnMut(MpvEvent) + Send + 'static,
+        on_event: impl FnMut(MpvEvent) + Send + 'static,
     ) -> Result<Self> {
+        /// Later players skip what has already failed.
+        static FIRST: AtomicUsize = AtomicUsize::new(0);
+
         fs::create_dir_all(&config.cache_dir)?;
-        let pipe_path = random_pipe_path()?;
-        let mut process = ChildProcess::spawn(&config.executable, &config.arguments(&pipe_path))
-            .map_err(Error::Spawn)?;
-        let pipe = connect(&pipe_path, &mut process)?;
-        let connection = Connection::open(pipe, move |message| match message {
-            Some(message) => {
-                if let Some(event) = typed_event(message) {
-                    on_event(event);
+        let on_event = Arc::new(Mutex::new(on_event));
+        let mut last = Error::NoOutput;
+        for (index, output) in platform::OUTPUTS
+            .iter()
+            .enumerate()
+            .skip(FIRST.load(Ordering::Relaxed))
+        {
+            match Self::try_output(config, output, Arc::clone(&on_event)) {
+                Ok(mpv) => {
+                    FIRST.store(index, Ordering::Relaxed);
+                    return Ok(mpv);
                 }
+                Err(error @ (Error::Missing | Error::TooOld(_) | Error::Spawn(_))) => {
+                    return Err(error);
+                }
+                Err(error) => last = error,
             }
-            None => on_event(MpvEvent::Closed),
+        }
+        Err(last)
+    }
+
+    fn try_output(
+        config: &MpvConfig,
+        output: &[&str],
+        on_event: Arc<Mutex<impl FnMut(MpvEvent) + Send + 'static>>,
+    ) -> Result<Self> {
+        let mut arguments = config.arguments();
+        arguments.extend(output.iter().map(|&argument| argument.to_owned()));
+        let (process, pipe) = platform::start(config, arguments)?;
+        // Nobody needs to hear about an attempt that fails.
+        let accepted = Arc::new(AtomicBool::new(false));
+        let forward = Arc::clone(&accepted);
+        let connection = Connection::open(pipe, move |message| {
+            let event = match message {
+                Some(message) => typed_event(message),
+                None => Some(MpvEvent::Closed),
+            };
+            if let Some(event) = event.filter(|_| forward.load(Ordering::Acquire)) {
+                on_event.lock().unwrap_or_else(PoisonError::into_inner)(event);
+            }
         })?;
-        connection.command(json!(["request_log_messages", "warn"]))?;
-        Ok(Self {
+        let mpv = Self {
             connection,
             process: Mutex::new(process),
             logs_to_file: config.log_file.is_some(),
-        })
+        };
+        if !platform::output_works(|| mpv.get("current-vo").is_ok_and(|vo| vo.is_string())) {
+            return Err(Error::NoOutput);
+        }
+        accepted.store(true, Ordering::Release);
+        mpv.command(json!(["request_log_messages", "warn"]))?;
+        Ok(mpv)
     }
 
     pub fn process_id(&self) -> u32 {
@@ -136,7 +169,7 @@ impl Mpv {
             .map(drop)
     }
 
-    /// Replaces the current file. Headers travel over the pipe only, so they
+    /// Replaces the current file. Headers travel over the control connection only, so they
     /// never show up in the process list.
     pub fn load(
         &self,
@@ -287,29 +320,6 @@ fn is_hls(url: &str) -> bool {
     path.to_ascii_lowercase().ends_with(".m3u8")
 }
 
-fn random_pipe_path() -> Result<String> {
-    let mut bytes = [0_u8; 16];
-    getrandom::fill(&mut bytes).map_err(|e| Error::Io(e.into()))?;
-    let name: String = bytes.iter().map(|b| format!("{b:02x}")).collect();
-    Ok(format!(r"\\.\pipe\maggi-stream-{name}"))
-}
-
-fn connect(path: &str, process: &mut ChildProcess) -> Result<Pipe> {
-    let deadline = Instant::now() + CONNECT_TIMEOUT;
-    loop {
-        if let Ok(pipe) = Pipe::connect(path) {
-            return Ok(pipe);
-        }
-        if process.has_exited() {
-            return Err(Error::Closed);
-        }
-        if Instant::now() >= deadline {
-            return Err(Error::ConnectTimeout);
-        }
-        thread::sleep(Duration::from_millis(15));
-    }
-}
-
 /// A line break inside a header would let a value add further headers.
 fn header_fields(headers: &BTreeMap<String, String>) -> Result<Vec<String>> {
     headers
@@ -401,11 +411,6 @@ mod tests {
         assert!(header("X", "a\r\nY: b").is_err());
         assert!(header("X: a\r\nY", "b").is_err());
         assert!(header("", "b").is_err());
-    }
-
-    #[test]
-    fn pipe_names_differ() {
-        assert_ne!(random_pipe_path().unwrap(), random_pipe_path().unwrap());
     }
 
     #[test]

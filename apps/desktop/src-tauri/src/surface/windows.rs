@@ -10,7 +10,6 @@
 use std::ptr;
 use std::sync::Once;
 
-use serde::Deserialize;
 use windows_sys::Win32::Foundation::{HWND, RECT};
 use windows_sys::Win32::Graphics::Gdi::{
     BLACK_BRUSH, GetStockObject, MONITOR_DEFAULTTONEAREST, MonitorFromWindow,
@@ -22,6 +21,8 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{
     WS_CLIPCHILDREN, WS_EX_NOPARENTNOTIFY,
 };
 
+use super::{Insets, place};
+
 const CLASS: [u16; 13] = {
     let name = b"MaggiSurface\0";
     let mut wide = [0; 13];
@@ -32,16 +33,6 @@ const CLASS: [u16; 13] = {
     }
     wide
 };
-
-/// Distance of the video area to the edges of the page in CSS pixels.
-/// All zero means that it fills the window.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Deserialize)]
-pub struct Insets {
-    pub left: f64,
-    pub top: f64,
-    pub right: f64,
-    pub bottom: f64,
-}
 
 /// Must be created, moved and dropped on the main thread.
 pub struct Surface {
@@ -126,15 +117,12 @@ impl Surface {
                 HWND_BOTTOM,
                 area.left,
                 area.top,
-                area.right - area.left,
-                area.bottom - area.top,
+                area.width,
+                area.height,
                 SWP_NOACTIVATE,
             );
         }
-        self.size = (
-            (area.right - area.left) as u32,
-            (area.bottom - area.top) as u32,
-        );
+        self.size = area.size();
         self.size
     }
 }
@@ -150,67 +138,4 @@ impl Drop for Surface {
 pub fn monitor(window: isize) -> isize {
     // SAFETY: invalid handles give the primary monitor or null.
     unsafe { MonitorFromWindow(window as HWND, MONITOR_DEFAULTTONEAREST) as isize }
-}
-
-fn place(insets: Insets, (width, height): (i32, i32), scale: f64) -> RECT {
-    let pixels = |inset: f64, limit: i32| {
-        let inset = if inset.is_finite() {
-            inset.max(0.0)
-        } else {
-            0.0
-        };
-        ((inset * scale).round() as i32).clamp(0, limit)
-    };
-    let (left, top) = (pixels(insets.left, width), pixels(insets.top, height));
-    RECT {
-        left,
-        top,
-        right: (width - pixels(insets.right, width)).max(left),
-        bottom: (height - pixels(insets.bottom, height)).max(top),
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn placed(insets: [f64; 4], size: (i32, i32), scale: f64) -> [i32; 4] {
-        let [left, top, right, bottom] = insets;
-        let area = place(
-            Insets {
-                left,
-                top,
-                right,
-                bottom,
-            },
-            size,
-            scale,
-        );
-        [area.left, area.top, area.right, area.bottom]
-    }
-
-    #[test]
-    fn fills_the_window_without_insets() {
-        assert_eq!(placed([0.0; 4], (2560, 1440), 1.5), [0, 0, 2560, 1440]);
-    }
-
-    #[test]
-    fn insets_follow_the_display_scale() {
-        assert_eq!(
-            placed([10.0, 20.0, 30.0, 40.0], (1000, 1000), 1.5),
-            [15, 30, 955, 940]
-        );
-    }
-
-    #[test]
-    fn nonsense_never_gives_a_negative_size() {
-        assert_eq!(
-            placed([f64::NAN, -5.0, 9e9, 9e9], (100, 100), 1.0),
-            [0, 0, 0, 0]
-        );
-        assert_eq!(
-            placed([80.0, 80.0, 80.0, 80.0], (100, 100), 1.0),
-            [80, 80, 80, 80]
-        );
-    }
 }

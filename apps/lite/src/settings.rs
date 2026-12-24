@@ -15,7 +15,7 @@ const FILE: &str = "settings.json";
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Settings {
-    /// `None` follows Windows.
+    /// `None` follows the system.
     pub language: Option<Language>,
     pub picture: Picture,
     pub autoplay_next: bool,
@@ -132,9 +132,21 @@ impl Store {
 }
 
 /// `%LOCALAPPDATA%\maggi-stream-lite`.
+#[cfg(windows)]
 pub fn folder() -> PathBuf {
     std::env::var_os("LOCALAPPDATA")
         .map_or_else(std::env::temp_dir, PathBuf::from)
+        .join("maggi-stream-lite")
+}
+
+/// `~/.config/maggi-stream-lite`, or below `$XDG_CONFIG_HOME`.
+#[cfg(target_os = "linux")]
+pub fn folder() -> PathBuf {
+    let folder = |name| std::env::var_os(name).map(PathBuf::from);
+    folder("XDG_CONFIG_HOME")
+        .filter(|path| path.is_absolute())
+        .or_else(|| Some(folder("HOME")?.join(".config")))
+        .unwrap_or_else(std::env::temp_dir)
         .join("maggi-stream-lite")
 }
 

@@ -11,7 +11,7 @@ use std::time::Duration;
 use serde_json::{Value, json};
 
 use crate::error::{Error, Result};
-use crate::pipe::Pipe;
+use crate::platform::Pipe;
 
 const REPLY_TIMEOUT: Duration = Duration::from_secs(10);
 const MAX_LINE: usize = 8 * 1024 * 1024;

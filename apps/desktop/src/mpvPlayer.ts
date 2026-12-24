@@ -2,7 +2,8 @@ import {
   DEFAULT_ENHANCE, type EnhanceSettings, type PlaybackProblem, type PlaybackSource, type PlayerBackend, type PlayerCapabilities,
   type PlayerState, type PlayerStats, type RendererInfo, type SubtitleStyle,
 } from "@maggi-stream/core";
-import { Channel } from "@tauri-apps/api/core";
+import { Channel, invoke } from "@tauri-apps/api/core";
+import { PlayerStartError, type PlayerStartProblem } from "../../web/src/platform/platform.ts";
 import { call } from "./ipc.ts";
 import { LatestSender } from "./latest.ts";
 import { toMpvSource } from "./source.ts";
@@ -28,6 +29,18 @@ const PROBLEMS: Readonly<Record<string, PlaybackProblem>> = {
   "audio output initialization failed": "no-audio-output",
   "video output initialization failed": "no-video-output",
 };
+
+/** The codes in `src-tauri/src/error.rs`. */
+const START_PROBLEMS: ReadonlySet<string> = new Set<PlayerStartProblem>(["mpv-missing", "mpv-too-old"]);
+
+async function openPlayer(events: Channel<PageEvent>): Promise<number> {
+  try {
+    return await invoke<number>("player_open", { events });
+  } catch (error) {
+    const { code } = (typeof error === "object" && error !== null ? error : {}) as { code?: unknown };
+    throw new PlayerStartError(START_PROBLEMS.has(String(code)) ? (code as PlayerStartProblem) : "unknown");
+  }
+}
 
 /** `crates/mpv` names the output and the decoder, as in `mpv gpu-next, d3d11va`. */
 function toRenderer(text: string): RendererInfo {
@@ -171,7 +184,7 @@ export class MpvPlayer implements PlayerBackend {
 
   async #start(): Promise<void> {
     const events = new Channel<PageEvent>();
-    const id = await call<number>("player_open", { events });
+    const id = await openPlayer(events);
     this.#id = id;
     if (this.#destroyed) return this.#close();
     events.onmessage = (event) => this.#onEvent(id, event);
@@ -212,7 +225,7 @@ export class MpvPlayer implements PlayerBackend {
   #place(): void {
     if (!this.#host || this.#id === null) return;
     const { left, top, right, bottom } = this.#host.getBoundingClientRect();
-    const insets = { left, top, right: innerWidth - right, bottom: innerHeight - bottom };
+    const insets = { left, top, right: innerWidth - right, bottom: innerHeight - bottom, pageWidth: innerWidth };
     void this.#call("player_place", { insets }).catch(() => undefined);
   }
 

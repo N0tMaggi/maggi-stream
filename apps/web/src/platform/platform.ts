@@ -82,6 +82,19 @@ export interface AppUpdates {
   install(): Promise<boolean>;
 }
 
+export type PlayerStartProblem = "mpv-missing" | "mpv-too-old" | "unknown";
+
+/** Why `mount` of a player did not work. The UI has a text for every problem. */
+export class PlayerStartError extends Error {
+  readonly problem: PlayerStartProblem;
+
+  constructor(problem: PlayerStartProblem) {
+    super(problem);
+    this.name = "PlayerStartError";
+    this.problem = problem;
+  }
+}
+
 export interface PlayerOptions {
   /** To be called when `capabilities()` would answer differently, for example after loading an HDR file. */
   onCapabilitiesChange(): void;

@@ -10,7 +10,7 @@ use crate::picture;
 use crate::text::Language;
 use crate::ui::{Field, ScrollId, Timer};
 
-/// How long closing may take before mpv is left to Windows.
+/// How long closing may take before mpv is left to the system.
 const QUIT_PATIENCE: u32 = 4000;
 
 impl App {
@@ -81,7 +81,7 @@ impl App {
             }
 
             Action::SetLanguage(language) => {
-                self.text = language.unwrap_or_else(Language::of_windows).text();
+                self.text = language.unwrap_or_else(Language::of_system).text();
                 self.change_settings(|s| s.language = language);
             }
             Action::ToggleAutoplay => {

@@ -22,16 +22,9 @@ use windows::Win32::UI::WindowsAndMessaging::{
 };
 use windows::core::{PCWSTR, Result, w};
 
+use super::window::Window;
 use crate::gfx::Buffer;
-
-/// Position and size inside the main window in physical pixels.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub struct Place {
-    pub x: i32,
-    pub y: i32,
-    pub width: i32,
-    pub height: i32,
-}
+use crate::ui::Place;
 
 const CLASS: PCWSTR = w!("MaggiStreamChild");
 
@@ -71,8 +64,8 @@ fn create(parent: HWND, style: WINDOW_EX_STYLE) -> Result<HWND> {
 pub struct Surface(HWND);
 
 impl Surface {
-    pub fn create(parent: HWND) -> Result<Self> {
-        create(parent, WINDOW_EX_STYLE(0)).map(Self)
+    pub fn create(parent: Window) -> Result<Self> {
+        create(parent.handle(), WINDOW_EX_STYLE(0)).map(Self)
     }
 
     pub fn handle(&self) -> isize {
@@ -116,9 +109,9 @@ pub struct Layer {
 }
 
 impl Layer {
-    pub fn create(parent: HWND) -> Result<Self> {
+    pub fn create(parent: Window) -> Result<Self> {
         Ok(Self {
-            window: create(parent, WS_EX_LAYERED)?,
+            window: create(parent.handle(), WS_EX_LAYERED)?,
             place: Place::default(),
         })
     }

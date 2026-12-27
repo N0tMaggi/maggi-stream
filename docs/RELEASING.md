@@ -14,6 +14,10 @@ Installed apps update themselves from these files. The names of the setups and o
 `SHA256SUMS.txt`, and what the setups do with the arguments in
 `crates/updates/src/windows/installed.rs`, therefore have to stay the same.
 
+`tools/build-windows.ps1` builds the same Windows files on your own PC, without its paths
+in them. Test with those first, a run of the workflow takes much longer. Only Linux and
+trying out the installers need the workflow.
+
 The files are not signed, so Windows SmartScreen warns on the first start.
 
 ## Linux

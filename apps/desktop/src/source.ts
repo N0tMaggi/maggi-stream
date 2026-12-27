@@ -4,6 +4,9 @@ export type SubtitleSource = { type: "off" } | { type: "embedded"; position: num
 
 /** Matches `Source` in `src-tauri/src/commands/player.rs`. */
 export interface MpvSource {
+  itemId: string;
+  /** Set when the server would send the original file as it is. */
+  original: { versionId: string; sizeBytes: number | null } | null;
   url: string;
   startSeconds: number;
   audio: number | null;
@@ -25,7 +28,10 @@ function toSubtitles({ method, version, subtitleIndex, subtitleUrl }: PlaybackSo
 }
 
 export function toMpvSource(source: PlaybackSource): MpvSource {
+  const { itemId, versionId, version } = source;
   return {
+    itemId,
+    original: source.method === "direct" ? { versionId, sizeBytes: version.sizeBytes } : null,
     url: source.url,
     startSeconds: source.startSeconds,
     audio: source.method === "direct" ? positionInFile(source.version.audio, source.audioIndex) : null,

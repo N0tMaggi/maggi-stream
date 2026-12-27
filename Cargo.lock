@@ -1991,6 +1991,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "maggi-preload"
+version = "0.4.0"
+dependencies = [
+ "libc",
+ "maggi-jellyfin",
+ "maggi-mpv",
+ "serde",
+ "serde_json",
+ "windows-sys 0.61.2",
+]
+
+[[package]]
 name = "maggi-stream-desktop"
 version = "0.4.0"
 dependencies = [
@@ -2000,6 +2012,7 @@ dependencies = [
  "maggi-jellyfin",
  "maggi-media-keys",
  "maggi-mpv",
+ "maggi-preload",
  "maggi-updates",
  "serde",
  "serde_json",
@@ -2020,6 +2033,7 @@ dependencies = [
  "maggi-jellyfin",
  "maggi-media-keys",
  "maggi-mpv",
+ "maggi-preload",
  "maggi-updates",
  "png",
  "serde",

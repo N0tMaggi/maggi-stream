@@ -1,4 +1,4 @@
-import type { AppUpdates, CaptionModel, Platform } from "../platform/platform.ts";
+import type { AppUpdates, CaptionModel, Platform, Preload, PreloadedFilm } from "../platform/platform.ts";
 import { createFakeApi } from "./fakeApi.ts";
 import { FakePlayer } from "./fakePlayer.ts";
 
@@ -50,6 +50,33 @@ export function createFakeCaptionModel({ installed = false, delayMs = 150 } = {}
   };
 }
 
+/** Loads three episodes of every season it is asked for. */
+export function createFakePreload({ step = 10 } = {}): Preload {
+  let films: PreloadedFilm[] = [];
+  return {
+    configure: async () => undefined,
+    async status() {
+      const next = films.find((film) => !film.done);
+      films = films.map((film) => {
+        const percent = film === next ? Math.min(100, film.percent + step) : film.percent;
+        return { ...film, percent, done: percent === 100 };
+      });
+      return { bytes: films.reduce((sum, { percent }) => sum + percent * 20_000_000, 0), films, seasons: [], problem: null };
+    },
+    async loadSeason(seriesId, seasonId) {
+      const episodes = await createFakeApi().episodes(seriesId, seasonId);
+      const missing = episodes.slice(0, 3).filter(({ id }) => !films.some(({ itemId }) => itemId === id));
+      films = [...films, ...missing.map(({ id, title }) => ({ itemId: id, seasonId, title, percent: 0, done: false, keep: true }))];
+    },
+    async removeSeason(seasonId) {
+      films = films.filter((film) => film.seasonId !== seasonId);
+    },
+    clear: async () => {
+      films = [];
+    },
+  };
+}
+
 export function createFakePlatform(): Platform {
   const newVersion = import.meta.env.VITE_FAKE_UPDATE;
   return {
@@ -59,6 +86,7 @@ export function createFakePlatform(): Platform {
     windowControls: null,
     updates: newVersion ? createFakeUpdates(newVersion) : null,
     captions: createFakeCaptionModel(),
+    preload: createFakePreload(),
     config: async () => ({ productName: "maggi-stream", serverName: "Demo server" }),
     createPlayer: () => new FakePlayer(),
   };

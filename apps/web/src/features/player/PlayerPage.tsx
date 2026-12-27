@@ -69,6 +69,7 @@ export function Component() {
 
 /** Starts playback once per title, no matter how often its details are refreshed. */
 function useStart(controller: PlaybackController | null, item: MediaItemDetails | undefined): void {
+  const { preload } = usePlatform();
   const [params] = useSearchParams();
   const versionId = params.get("version");
   const start = params.get("start");
@@ -82,8 +83,19 @@ function useStart(controller: PlaybackController | null, item: MediaItemDetails 
     const { item, versionId, start } = latest.current;
     if (!controller || !item || item.id !== itemId) return;
     const startSeconds = start !== null && Number.isFinite(Number(start)) ? Math.max(0, Number(start)) : null;
-    void controller.open(startRequest(item, { versionId, startSeconds }, settingsStore.get().playback));
-  }, [controller, itemId]);
+    const defaults = settingsStore.get().playback;
+    const open = (maxBitrate: number | null) =>
+      void controller.open(startRequest(item, { versionId, startSeconds }, { ...defaults, maxBitrate }));
+    if (!preload || defaults.maxBitrate === null || (versionId && versionId !== item.versions[0]?.id)) return open(defaults.maxBitrate);
+    // What is already here plays without the network, so the limit makes no sense for it.
+    let cancelled = false;
+    preload.status().then(({ films }) => films.some((film) => film.done && film.itemId === itemId), () => false).then((stored) => {
+      if (!cancelled) open(stored ? null : defaults.maxBitrate);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [controller, itemId, preload]);
 }
 
 function Centered({ children }: { children: ReactNode }) {

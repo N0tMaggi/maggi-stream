@@ -5,7 +5,7 @@ import type { PictureScope } from "../features/enhance/pictureStore.ts";
 import type { SortValue } from "../features/library/filters.ts";
 import type { ShortcutAction } from "../features/player/shortcuts.ts";
 import { MAX_OWN_PRESETS } from "../features/settings/schema.ts";
-import type { AddressProblem, UpdateProblem } from "../platform/platform.ts";
+import type { AddressProblem, PreloadProblem, UpdateProblem } from "../platform/platform.ts";
 
 const number = new Intl.NumberFormat("en");
 
@@ -444,6 +444,29 @@ export const en = {
     notInstalled: (size: string) => `Pick them in the subtitle menu of a film. The first time, the app downloads a language model (${size}).`,
     remove: "Remove model",
     notRemoved: "The model could not be removed.",
+  },
+
+  preload: {
+    next: "Load the next episodes early",
+    nextHint: "While an episode plays, the next ones are stored on this PC. Then they start without waiting. What you have watched is deleted.",
+    needsOriginal: "Only works with original quality. With a limit, the server converts while you watch.",
+    episodes: (count: number) => (count === 1 ? "1 episode" : `${count} episodes`),
+    space: "Space for loaded episodes",
+    used: (size: string) => `${size} in use.`,
+    unused: "Nothing stored yet.",
+    clear: "Delete all",
+    season: "Load season",
+    starting: "Getting ready",
+    loaded: (done: number, all: number) => (done === all ? "Season loaded" : `${done} of ${all} loaded`),
+    removeSeason: "Delete from this PC",
+    onThisPc: "On this PC",
+    loading: (percent: string) => `Loading, ${percent}`,
+    failed: "That did not work. Try again.",
+    problems: {
+      space: "No more room. Raise the limit or delete something.",
+      connection: "The connection is interrupted. It continues by itself.",
+      disk: "The files could not be saved on this PC.",
+    } satisfies Record<PreloadProblem, string>,
   },
 
   findSubtitles: {

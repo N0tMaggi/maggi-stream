@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-clear-preloaded"
+description = "Enables the clear_preloaded command without any pre-configured scope."
+commands.allow = ["clear_preloaded"]
+
+[[permission]]
+identifier = "deny-clear-preloaded"
+description = "Denies the clear_preloaded command without any pre-configured scope."
+commands.deny = ["clear_preloaded"]

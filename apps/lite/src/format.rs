@@ -75,10 +75,29 @@ pub fn bitrate(bits_per_second: u64, text: &Text) -> String {
     format!("{rate} {}", text.megabits)
 }
 
+/// `12.3 GB`, or `640 MB` below one gigabyte.
+pub fn size(bytes: u64, text: &Text) -> String {
+    let megabytes = bytes as f64 / f64::from(1 << 20);
+    let (value, decimals, unit) = if megabytes < 1024.0 {
+        (megabytes, 0, "MB")
+    } else {
+        (megabytes / 1024.0, 1, "GB")
+    };
+    format!("{} {unit}", number(value, decimals, text.decimal_separator))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::text::Language;
+
+    #[test]
+    fn sizes() {
+        let german = Language::German.text();
+        assert_eq!(size(640 << 20, german), "640 MB");
+        assert_eq!(size(20 << 30, german), "20 GB");
+        assert_eq!(size((20 << 30) + (512 << 20), german), "20,5 GB");
+    }
 
     #[test]
     fn times() {

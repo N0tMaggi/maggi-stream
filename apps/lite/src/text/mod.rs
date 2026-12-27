@@ -208,6 +208,27 @@ pub struct Text {
     /// Unit of a bitrate.
     pub megabits: &'static str,
 
+    // Episodes that are loaded early
+    pub preload_next: &'static str,
+    pub preload_next_hint: &'static str,
+    pub preload_needs_original: &'static str,
+    pub preload_episodes: fn(usize) -> String,
+    pub preload_space: &'static str,
+    pub preload_used: Format1,
+    pub preload_unused: &'static str,
+    pub preload_clear: &'static str,
+    pub preload_clear_hint: &'static str,
+    pub preload_season: &'static str,
+    pub preload_starting: &'static str,
+    /// How many are done, and of how many.
+    pub preload_loaded: fn(usize, usize) -> String,
+    pub preload_remove: &'static str,
+    pub preload_here: &'static str,
+    pub preload_loading: fn(u8) -> String,
+    pub preload_no_space: &'static str,
+    pub preload_no_connection: &'static str,
+    pub preload_no_disk: &'static str,
+
     // Errors
     pub address_empty: &'static str,
     pub address_scheme: &'static str,

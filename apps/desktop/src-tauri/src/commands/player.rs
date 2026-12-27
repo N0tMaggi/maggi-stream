@@ -1,6 +1,7 @@
 use maggi_media_keys::NowPlaying;
 use maggi_mpv::enhance::EnhanceSettings;
 use maggi_mpv::{LoadRequest, Stats, SubtitleChoice};
+use maggi_preload::Preloader;
 use serde::Deserialize;
 use serde_json::Value;
 use tauri::ipc::Channel;
@@ -16,11 +17,22 @@ use crate::surface::Insets;
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Source {
+    item_id: String,
+    /// Set when the server would send the original file as it is.
+    original: Option<Original>,
     url: String,
     start_seconds: f64,
     /// Place among the audio tracks inside the file, `null` for the default.
     audio: Option<usize>,
     subtitles: Subtitles,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Original {
+    version_id: String,
+    /// In the library of the server.
+    size_bytes: Option<u64>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -58,15 +70,24 @@ pub fn player_open(
 }
 
 #[tauri::command(async)]
-pub fn player_close(window: WebviewWindow, host: State<'_, PlayerHost>, id: u32) {
-    host.close(&window, Some(id));
+pub fn player_close(
+    window: WebviewWindow,
+    host: State<'_, PlayerHost>,
+    preloader: State<'_, Preloader>,
+    id: u32,
+) {
+    if host.close(&window, Some(id)) {
+        preloader.stopped();
+    }
 }
 
-/// Accepts only media of the signed-in server. The token is added here.
+/// Accepts only media of the signed-in server. The token is added here. The original comes
+/// from this computer if it has been loaded before.
 #[tauri::command(async)]
 pub fn player_load(
     host: State<'_, PlayerHost>,
     session: State<'_, SessionState>,
+    preloader: State<'_, Preloader>,
     id: u32,
     source: Source,
 ) -> Result<()> {
@@ -77,8 +98,14 @@ pub fn player_load(
             .map(|(path, query)| client.url(&path, &query))
             .ok_or_else(|| CommandError::new("forbidden", "This address cannot be played."))
     };
+    let player = host.get(id)?;
+    let url = resolve(&source.url)?;
+    preloader.watching(&source.item_id);
+    let file = source.original.and_then(|original| {
+        preloader.play(&source.item_id, &original.version_id, original.size_bytes)
+    });
     let request = LoadRequest {
-        url: resolve(&source.url)?,
+        url: file.map_or(url, |file| file.to_string_lossy().into_owned()),
         headers: headers(&client),
         start_seconds: source.start_seconds,
         audio: source.audio,
@@ -88,7 +115,7 @@ pub fn player_load(
             Subtitles::External { url } => SubtitleChoice::External(resolve(&url)?),
         },
     };
-    Ok(host.get(id)?.load(request)?)
+    Ok(player.load(request)?)
 }
 
 #[tauri::command(async)]

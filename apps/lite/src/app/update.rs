@@ -94,6 +94,16 @@ impl App {
                 self.change_settings(|s| s.subtitle_language = choice);
             }
             Action::SetQuality(limit) => self.change_settings(|s| s.max_bitrate = limit),
+
+            Action::SetPreloadEpisodes(count) => {
+                self.change_settings(|s| s.preload_episodes = count);
+            }
+            Action::SetPreloadSpace(size) => {
+                self.change_settings(|s| s.preload_gigabytes = size);
+            }
+            Action::ClearPreloaded => self.clear_preloaded(),
+            Action::LoadSeason => self.load_season(),
+            Action::RemoveSeason => self.remove_season(),
         }
         self.redraw();
     }

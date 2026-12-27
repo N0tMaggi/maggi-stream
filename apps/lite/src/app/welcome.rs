@@ -46,6 +46,7 @@ impl App {
                         if let Err(error) = app.session.use_server(client) {
                             app.welcome.error = Some(server_error(app.text, &error));
                         }
+                        app.preload_for_session();
                     }
                     Err(error) => {
                         let message = connect_error(app.text, &error, client.server());
@@ -76,6 +77,7 @@ impl App {
                     Ok(()) => {
                         app.fields.set_text(Field::Password, "");
                         app.window.focus();
+                        app.preload_for_session();
                         app.open_browse();
                     }
                     Err(error) => app.welcome.error = Some(sign_in_error(app.text, &error)),
@@ -89,6 +91,7 @@ impl App {
     pub fn change_server(&mut self) {
         let current = self.session.client().map(|c| c.server().to_owned());
         self.session.forget_server();
+        self.preload_for_session();
         self.welcome = Welcome::default();
         self.pending_address = current;
         self.redraw();
@@ -100,12 +103,14 @@ impl App {
             // no longer known here.
             self.remote.run(move || client.sign_out(), |_, _| {});
         }
+        self.preload_for_session();
         self.leave_browse();
     }
 
     /// The server no longer accepts the token.
     pub fn session_ended(&mut self) {
         self.session.sign_out();
+        self.preload_for_session();
         self.close_player();
         self.leave_browse();
         self.welcome.error = Some(self.text.session_ended.to_owned());

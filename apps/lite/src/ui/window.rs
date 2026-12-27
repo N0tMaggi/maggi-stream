@@ -21,11 +21,13 @@ pub enum Timer {
     Updates,
     /// Tells the server how far the film is.
     Report,
+    /// Shows how far the episodes are that load early.
+    Preload,
     Quit,
 }
 
 #[cfg(windows)]
-pub const TIMERS: [Timer; 10] = [
+pub const TIMERS: [Timer; 11] = [
     Timer::Animation,
     Timer::Rest,
     Timer::SaveSettings,
@@ -35,6 +37,7 @@ pub const TIMERS: [Timer; 10] = [
     Timer::Second,
     Timer::Updates,
     Timer::Report,
+    Timer::Preload,
     Timer::Quit,
 ];
 

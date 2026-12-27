@@ -1,3 +1,4 @@
+use std::io::Read;
 use std::time::Duration;
 
 use ureq::config::RedirectAuthHeaders;
@@ -9,6 +10,8 @@ use crate::error::{Error, Result};
 
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(8);
 const TOTAL_TIMEOUT: Duration = Duration::from_secs(30);
+/// A download may take hours, but not without any progress.
+const STALL: Duration = Duration::from_secs(30);
 const MAX_BODY: u64 = 32 * 1024 * 1024;
 
 pub struct Answer {
@@ -62,24 +65,65 @@ pub fn send(
     read(sent.map_err(|e| Error::Unreachable(describe(&e)))?)
 }
 
-fn read(response: Response<Body>) -> Result<Answer> {
-    let status = response.status();
-    let text = |name| {
-        response
-            .headers()
-            .get(name)
-            .and_then(|v| v.to_str().ok())
-            .map(str::to_owned)
+/// A file that is being received.
+pub struct Download {
+    /// Where the body starts. 0 when the server cannot continue a download.
+    pub from: u64,
+    /// Bytes of the whole file, if the server says so.
+    pub total: Option<u64>,
+    pub body: Box<dyn Read + Send>,
+}
+
+pub fn download(agent: &Agent, url: &str, authorization: &str, from: u64) -> Result<Download> {
+    let request = agent
+        .get(url)
+        .header(header::AUTHORIZATION, authorization)
+        .header(header::ACCEPT_ENCODING, "identity")
+        .header(header::RANGE, format!("bytes={from}-"))
+        .config()
+        .timeout_global(None)
+        .timeout_recv_response(Some(STALL))
+        .timeout_per_read(Some(STALL))
+        .build();
+    let response = request
+        .call()
+        .map_err(|e| Error::Unreachable(describe(&e)))?;
+    check(&response)?;
+    let continues = response.status().as_u16() == 206;
+    let total = if continues {
+        // bytes 100-199/200
+        text(&response, header::CONTENT_RANGE)
+            .and_then(|range| range.rsplit_once('/')?.1.parse().ok())
+    } else {
+        text(&response, header::CONTENT_LENGTH).and_then(|length| length.parse().ok())
     };
+    Ok(Download {
+        from: if continues { from } else { 0 },
+        total,
+        body: Box::new(response.into_body().into_reader()),
+    })
+}
+
+fn text(response: &Response<Body>, name: header::HeaderName) -> Option<String> {
+    let value = response.headers().get(name)?;
+    value.to_str().ok().map(str::to_owned)
+}
+
+fn check(response: &Response<Body>) -> Result<()> {
+    let status = response.status();
     if status.is_redirection() {
-        return Err(Error::Redirected(
-            text(header::LOCATION).unwrap_or_default(),
-        ));
+        let target = text(response, header::LOCATION).unwrap_or_default();
+        return Err(Error::Redirected(target));
     }
     if !status.is_success() {
         return Err(Error::from_status(status.as_u16()));
     }
-    let content_type = text(header::CONTENT_TYPE);
+    Ok(())
+}
+
+fn read(response: Response<Body>) -> Result<Answer> {
+    check(&response)?;
+    let content_type = text(&response, header::CONTENT_TYPE);
     let body = response
         .into_body()
         .into_with_config()

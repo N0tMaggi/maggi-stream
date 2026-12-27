@@ -10,7 +10,7 @@ use crate::format;
 use crate::gfx::{Icon, Rect, Style, Weight};
 use crate::picture;
 use crate::player::tracks;
-use crate::settings::SubtitlePreference;
+use crate::settings::{GIGABYTE, PRELOAD_EPISODES, PRELOAD_GIGABYTES, SubtitlePreference};
 use crate::text::Language;
 use crate::ui::{Frame, Key, KeyCode, ScrollId, Target, theme};
 
@@ -52,6 +52,8 @@ pub enum Menu {
     AudioLanguage,
     SubtitleLanguage,
     Quality,
+    PreloadEpisodes,
+    PreloadSpace,
 }
 
 pub enum Entry {
@@ -133,6 +135,8 @@ impl App {
             Menu::AudioLanguage => self.audio_language_menu(),
             Menu::SubtitleLanguage => self.subtitle_language_menu(),
             Menu::Quality => self.quality_entries(self.settings().max_bitrate, Action::SetQuality),
+            Menu::PreloadEpisodes => self.preload_episodes_menu(),
+            Menu::PreloadSpace => self.preload_space_menu(),
         }
     }
 
@@ -317,6 +321,37 @@ impl App {
             || self.text.original_quality.to_owned(),
             |limit| (self.text.up_to)(&format::bitrate(limit, self.text)),
         )
+    }
+
+    fn preload_episodes_menu(&self) -> Vec<Entry> {
+        let current = self.settings().preload_episodes;
+        PRELOAD_EPISODES
+            .map(|count| {
+                let name = self.preload_episodes_name(count);
+                item(name, count == current, Action::SetPreloadEpisodes(count))
+            })
+            .into()
+    }
+
+    pub fn preload_episodes_name(&self, count: usize) -> String {
+        match count {
+            0 => self.text.off.to_owned(),
+            count => (self.text.preload_episodes)(count),
+        }
+    }
+
+    fn preload_space_menu(&self) -> Vec<Entry> {
+        let current = self.settings().preload_gigabytes;
+        PRELOAD_GIGABYTES
+            .map(|size| {
+                let name = self.preload_space_name(size);
+                item(name, size == current, Action::SetPreloadSpace(size))
+            })
+            .into()
+    }
+
+    pub fn preload_space_name(&self, gigabytes: u64) -> String {
+        (self.text.up_to)(&format::size(gigabytes * GIGABYTE, self.text))
     }
 
     fn versions_menu(&self) -> Vec<Entry> {

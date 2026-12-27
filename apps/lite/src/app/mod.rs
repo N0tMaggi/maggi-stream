@@ -7,6 +7,7 @@
 mod action;
 pub mod browse;
 mod input;
+mod preload;
 mod update;
 mod updates;
 mod welcome;
@@ -17,6 +18,7 @@ use std::sync::Arc;
 use std::sync::mpsc::{self, Receiver};
 
 use maggi_mpv::display::{self, NvidiaAdapter};
+use maggi_preload::{Preloader, Status as PreloadStatus};
 use maggi_updates::{Edition, Updates};
 
 pub use action::{Action, PlayerAction, Slider};
@@ -89,6 +91,9 @@ pub struct App {
     pub notice: Option<&'static str>,
     updates: Arc<Updates>,
     pub update: Update,
+    pub preloader: Preloader,
+    /// What the last look at it has shown.
+    pub preload: PreloadStatus,
     /// Goes into the address field as soon as it exists.
     pending_address: Option<String>,
     pub browse: Option<Browse>,
@@ -148,6 +153,8 @@ impl App {
             notice: None,
             updates: Arc::new(updates),
             update: Update::default(),
+            preloader: Preloader::open(settings::films_folder()),
+            preload: PreloadStatus::default(),
             pending_address: None,
             browse: None,
             player: None,
@@ -174,6 +181,8 @@ impl App {
             quitting: false,
         };
         app.window.set_timer(Timer::Updates, UPDATES_AFTER);
+        app.configure_preload();
+        app.preload_for_session();
         if app.session.user().is_some() {
             app.open_browse();
         }
@@ -187,6 +196,7 @@ impl App {
     /// Changes settings and writes them a moment later.
     pub fn change_settings(&mut self, change: impl FnOnce(&mut Settings)) {
         change(&mut self.store.settings);
+        self.configure_preload();
         self.window.set_timer(Timer::SaveSettings, 800);
         self.redraw();
     }

@@ -107,6 +107,38 @@ export interface CaptionModel {
   remove(): Promise<void>;
 }
 
+export type PreloadProblem = "space" | "connection" | "disk";
+
+export interface PreloadedFilm {
+  itemId: string;
+  seasonId: string;
+  title: string;
+  percent: number;
+  done: boolean;
+  /** Belongs to a season somebody asked for. */
+  keep: boolean;
+}
+
+export interface PreloadStatus {
+  /** What everything takes up on the disk. */
+  bytes: number;
+  films: PreloadedFilm[];
+  /** Seasons that have been asked for, but whose episodes are not known yet. */
+  seasons: string[];
+  problem: PreloadProblem | null;
+}
+
+/** Loads episodes before they are played. The player uses them by itself. */
+export interface Preload {
+  /** Nothing is loaded before the first call. */
+  configure(settings: { episodes: number; limitBytes: number }): Promise<void>;
+  status(): Promise<PreloadStatus>;
+  /** Without the episodes that have been watched. */
+  loadSeason(seriesId: string, seasonId: string): Promise<void>;
+  removeSeason(seasonId: string): Promise<void>;
+  clear(): Promise<void>;
+}
+
 export type PlayerStartProblem = "mpv-missing" | "mpv-too-old" | "unknown";
 
 /** Why `mount` of a player did not work. The UI has a text for every problem. */
@@ -137,6 +169,8 @@ export interface Platform {
   readonly updates: AppUpdates | null;
   /** `null` where subtitles cannot be made from sound. If set, players have `setCaptions`. */
   readonly captions: CaptionModel | null;
+  /** `null` where nothing can be kept, as on the website. */
+  readonly preload: Preload | null;
   config(): Promise<AppConfig>;
   /** A new surface per call. May be async so that the player code loads on demand. */
   createPlayer(options: PlayerOptions): PlayerBackend | Promise<PlayerBackend>;

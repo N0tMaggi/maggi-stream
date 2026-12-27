@@ -17,6 +17,7 @@ mod store;
 pub use address::{AddressError, ServerAddress};
 pub use client::{Client, Device, Method, ServerInfo};
 pub use error::{Error, Result};
+pub use http::Download;
 pub use media::{
     AudioTrack, Image, ImageKind, Images, ItemKind, ItemQuery, Library, LibraryKind, MediaItem,
     MediaItemDetails, MediaVersion, Page, Person, SortBy, SubtitleTrack, User, VideoRange,

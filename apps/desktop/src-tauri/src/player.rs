@@ -9,6 +9,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak, mpsc};
 use maggi_media_keys::{MediaKey, MediaKeys, NowPlaying, Playback};
 use maggi_mpv::display::{self, NvidiaAdapter};
 use maggi_mpv::{MpvConfig, Player, PlayerEvent, PlayerState, Status};
+use maggi_preload::Preloader;
 use serde::Serialize;
 use tauri::ipc::Channel;
 use tauri::{Manager, WebviewWindow};
@@ -140,12 +141,14 @@ impl PlayerHost {
         // A player that is ending must not hold on to the keys of the next one.
         let status_keys = media_keys.as_ref().map(Arc::downgrade);
         let page = events.clone();
+        let app = window.app_handle().clone();
         let started = self.start_mpv(window, surface.handle(), move |event| {
             let message = match event {
                 PlayerEvent::State(state) => {
                     if let Some(keys) = status_keys.as_ref().and_then(Weak::upgrade) {
                         keys.set_playback(playback(state.status));
                     }
+                    app.state::<Preloader>().observe(&state);
                     PageEvent::State { state }
                 }
                 PlayerEvent::Closed => PageEvent::Closed,
@@ -184,12 +187,14 @@ impl PlayerHost {
         Ok(id)
     }
 
-    /// Closes the player with this id, or any player for `None`.
-    pub fn close(&self, window: &WebviewWindow, id: Option<u32>) {
+    /// Closes the player with this id, or any player for `None`. Returns whether there was one.
+    pub fn close(&self, window: &WebviewWindow, id: Option<u32>) -> bool {
         let active = self
             .lock()
             .take_if(|active| id.is_none_or(|id| id == active.id));
+        let was_open = active.is_some();
         self.dispose(window, active);
+        was_open
     }
 
     /// Closes the player before the main window goes. Call on the main thread.

@@ -60,6 +60,12 @@ pub enum Action {
     SetAudioLanguage(Option<&'static str>),
     SetSubtitles(SubtitlePreference),
     SetQuality(Option<u64>),
+
+    SetPreloadEpisodes(usize),
+    SetPreloadSpace(u64),
+    ClearPreloaded,
+    LoadSeason,
+    RemoveSeason,
 }
 
 #[derive(Debug, Clone, PartialEq)]

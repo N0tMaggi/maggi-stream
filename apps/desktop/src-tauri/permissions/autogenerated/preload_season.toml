@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-preload-season"
+description = "Enables the preload_season command without any pre-configured scope."
+commands.allow = ["preload_season"]
+
+[[permission]]
+identifier = "deny-preload-season"
+description = "Denies the preload_season command without any pre-configured scope."
+commands.deny = ["preload_season"]

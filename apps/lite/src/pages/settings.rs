@@ -1,5 +1,6 @@
-use super::{picture_controls, update};
+use super::{picture_controls, preload_problem, update};
 use crate::app::{Action, App, Check};
+use crate::format;
 use crate::gfx::{Icon, Rect, Style, Weight};
 use crate::menu::Menu;
 use crate::settings::SubtitlePreference;
@@ -77,7 +78,7 @@ pub fn draw(app: &App, frame: &mut Frame<'_>, at: Rect) -> f32 {
         },
     ];
     let general: Vec<Row> = general.into_iter().chain(updates).collect();
-    let playback = [
+    let mut playback = vec![
         select(
             text.quality,
             text.quality_hint,
@@ -101,7 +102,30 @@ pub fn draw(app: &App, frame: &mut Frame<'_>, at: Rect) -> f32 {
             note: text.autoplay_hint.into(),
             input: Input::Switch(settings.autoplay_next, Action::ToggleAutoplay),
         },
+        select(
+            text.preload_next,
+            if settings.max_bitrate.is_none() {
+                text.preload_next_hint
+            } else {
+                text.preload_needs_original
+            },
+            app.preload_episodes_name(settings.preload_episodes),
+            Menu::PreloadEpisodes,
+        ),
+        select(
+            text.preload_space,
+            &preload_note(app, text),
+            app.preload_space_name(settings.preload_gigabytes),
+            Menu::PreloadSpace,
+        ),
     ];
+    if app.preload.bytes > 0 {
+        playback.push(Row {
+            label: text.preload_clear.into(),
+            note: text.preload_clear_hint.into(),
+            input: Input::Button(text.preload_clear, None, Some(Action::ClearPreloaded)),
+        });
+    }
     // Side by side as soon as both have room, otherwise one below the other.
     if width > 860.0 {
         let half = Rect {
@@ -165,6 +189,18 @@ fn update_state(app: &App, text: &'static Text) -> (String, Input) {
         Check::Failed => (text.check_failed, Some(Action::CheckUpdates)),
     };
     (note.into(), Input::Button(text.check_now, None, action))
+}
+
+/// The space in use, and what is wrong if nothing is loaded any more.
+fn preload_note(app: &App, text: &'static Text) -> String {
+    let used = match app.preload.bytes {
+        0 => text.preload_unused.to_owned(),
+        bytes => (text.preload_used)(&format::size(bytes, text)),
+    };
+    match app.preload.problem {
+        Some(problem) => format!("{used} {}", preload_problem(problem, text)),
+        None => used,
+    }
 }
 
 fn preset_note(app: &App, text: &'static Text) -> &'static str {

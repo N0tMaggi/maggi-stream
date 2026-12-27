@@ -1,10 +1,11 @@
 use maggi_jellyfin::SessionStore;
+use maggi_preload::Preloader;
 use maggi_updates::{Edition, Updates};
 use tauri::webview::{Color, NewWindowResponse, PageLoadEvent};
 use tauri::{App, Manager, Url, WebviewWindowBuilder, WindowEvent};
 
 use crate::captions::CaptionHost;
-use crate::commands::{captions, jellyfin, player, updates, window};
+use crate::commands::{captions, jellyfin, player, preload, updates, window};
 use crate::media_protocol;
 use crate::platform;
 use crate::player::PlayerHost;
@@ -51,11 +52,19 @@ pub fn run() -> tauri::Result<()> {
             captions::cancel_caption_model,
             captions::remove_caption_model,
             captions::player_captions,
+            preload::configure_preload,
+            preload::preload_status,
+            preload::preload_season,
+            preload::remove_preloaded_season,
+            preload::clear_preloaded,
         ])
         .setup(|app| {
             let data = app.path().app_local_data_dir()?;
             app.manage(Updates::load(data.join("updates.json"), Edition::Standard));
+            app.manage(Preloader::open(data.join("episodes")));
             app.manage(CaptionHost::new(data));
+            app.state::<Preloader>()
+                .set_client(app.state::<SessionState>().signed_in().ok());
             Ok(open_window(app)?)
         })
         .on_window_event(|window, event| {
@@ -96,7 +105,10 @@ fn open_window(app: &App) -> tauri::Result<()> {
         .on_new_window(|_, _| NewWindowResponse::Deny)
         .on_page_load(|window, payload| match payload.event() {
             // After a reload nobody knows the old player any more.
-            PageLoadEvent::Started => window.state::<PlayerHost>().shut_down(),
+            PageLoadEvent::Started => {
+                window.state::<PlayerHost>().shut_down();
+                window.state::<Preloader>().stopped();
+            }
             // Shown once there is something to see.
             PageLoadEvent::Finished => {
                 let _ = window.show();

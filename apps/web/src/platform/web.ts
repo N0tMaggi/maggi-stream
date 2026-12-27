@@ -15,6 +15,7 @@ export function createWebPlatform(): Platform {
     windowControls: null,
     updates: null,
     captions: null,
+    preload: null,
     config: loadConfig,
     async createPlayer(options) {
       const { createWebPlayer } = await import("@maggi-stream/player");

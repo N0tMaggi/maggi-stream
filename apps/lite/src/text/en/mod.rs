@@ -204,6 +204,34 @@ pub static TEXT: Text = Text {
     decimal_separator: '.',
     megabits: "Mbps",
 
+    preload_next: "Load the next episodes early",
+    preload_next_hint: "While an episode plays, the next ones are stored on this PC. Then they start without waiting. What you have watched is deleted.",
+    preload_needs_original: "Only works with original quality. With a limit, the server converts while you watch.",
+    preload_episodes: |count| match count {
+        1 => "1 episode".to_owned(),
+        _ => format!("{count} episodes"),
+    },
+    preload_space: "Space for loaded episodes",
+    preload_used: |size| format!("{size} in use."),
+    preload_unused: "Nothing stored yet.",
+    preload_clear: "Delete all",
+    preload_clear_hint: "Everything can be loaded again at any time.",
+    preload_season: "Load season",
+    preload_starting: "Getting ready",
+    preload_loaded: |done, all| {
+        if done == all {
+            "Season loaded".to_owned()
+        } else {
+            format!("{done} of {all} loaded")
+        }
+    },
+    preload_remove: "Delete from this PC",
+    preload_here: "On this PC",
+    preload_loading: |percent| format!("Loading, {percent}%"),
+    preload_no_space: "No more room. Raise the limit or delete something.",
+    preload_no_connection: "The connection is interrupted. It continues by itself.",
+    preload_no_disk: "The files could not be saved on this PC.",
+
     address_empty: "Enter the address of your Jellyfin server.",
     address_scheme: "Only http and https addresses are supported.",
     address_credentials: "The address must not contain a username or password.",

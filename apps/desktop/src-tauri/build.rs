@@ -32,6 +32,11 @@ fn main() {
         "cancel_caption_model",
         "remove_caption_model",
         "player_captions",
+        "configure_preload",
+        "preload_status",
+        "preload_season",
+        "remove_preloaded_season",
+        "clear_preloaded",
     ]);
     if let Err(error) =
         tauri_build::try_build(tauri_build::Attributes::new().app_manifest(commands))

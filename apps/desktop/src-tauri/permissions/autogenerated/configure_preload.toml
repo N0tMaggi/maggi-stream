@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-configure-preload"
+description = "Enables the configure_preload command without any pre-configured scope."
+commands.allow = ["configure_preload"]
+
+[[permission]]
+identifier = "deny-configure-preload"
+description = "Denies the configure_preload command without any pre-configured scope."
+commands.deny = ["configure_preload"]

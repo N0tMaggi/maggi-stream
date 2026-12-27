@@ -11,6 +11,7 @@ publish.workspace = true
 maggi-jellyfin.workspace = true
 maggi-media-keys.workspace = true
 maggi-mpv.workspace = true
+maggi-preload.workspace = true
 maggi-updates.workspace = true
 serde.workspace = true
 serde_json.workspace = true

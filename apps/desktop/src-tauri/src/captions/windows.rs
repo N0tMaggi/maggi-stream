@@ -68,11 +68,13 @@ impl CaptionHost {
         Ok(self.model.remove()?)
     }
 
-    /// `mpv` is the program and its cache folder.
+    /// `file` is the film, if it is on this computer. `mpv` is the program and its cache
+    /// folder.
     pub fn start(
         &self,
         client: &Client,
         film: CaptionFilm,
+        file: Option<PathBuf>,
         player: Arc<Player>,
         mpv: (PathBuf, PathBuf),
         on_event: impl Fn(CaptionEvent) + Send + 'static,
@@ -95,7 +97,10 @@ impl CaptionHost {
                 film.spoken,
                 film.duration_seconds
             ),
-            url: client.url(&path, &query),
+            url: file.map_or_else(
+                || client.url(&path, &query),
+                |file| file.to_string_lossy().into_owned(),
+            ),
             headers: headers(client),
             audio: film.audio,
             center: film.center,

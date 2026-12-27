@@ -37,6 +37,22 @@ On Windows the media keys of keyboards and headsets work in both editions, also 
 another window is in front: play, pause, next episode, and previous. The key for the
 previous title starts the film again, or goes to the episode before in the first ten seconds.
 
+## Episodes that load early
+
+For slow or shaky connections, both editions can store the next one to three episodes on
+your PC while you watch. Turn it on under **Settings > Playback > Load the next episodes
+early**. On the page of a series, **Load season** stores a whole season, for example
+overnight while the app stays open.
+
+- A stored episode starts at once and does not stop to buffer. The picture is enhanced
+  live, as always.
+- The episode on screen comes first: when its buffer runs low, loading pauses.
+- Watched episodes are deleted by themselves. You choose how much space is used (20 GB
+  unless you change it), and at least 5 GB of the disk stay free.
+- Only original files are stored. With a quality limit in the settings the next episodes
+  are not loaded early, but a season you load yourself is, and it plays in full quality.
+- Signing in and browsing still need the server.
+
 ## Linux
 
 Both editions also run on Linux (x86_64), with mpv 0.37 or newer from your distribution.

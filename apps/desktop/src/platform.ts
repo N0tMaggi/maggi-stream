@@ -4,6 +4,7 @@ import { AddressError, type AddressProblem, type Platform, type ServerAddress } 
 import { loadCaptionModel } from "./captions.ts";
 import { call } from "./ipc.ts";
 import { MpvPlayer } from "./mpvPlayer.ts";
+import { preload } from "./preload.ts";
 import { isLinux } from "./system.ts";
 import { TauriTransport } from "./transport.ts";
 import { updates } from "./updates.ts";
@@ -51,6 +52,7 @@ export async function createDesktopPlatform(): Promise<Platform> {
     windowControls: createWindowControls(),
     updates,
     captions,
+    preload,
     async config() {
       return { productName: "maggi-stream", serverName: serverAddress.get() ? await call<string>("server_name") : "" };
     },

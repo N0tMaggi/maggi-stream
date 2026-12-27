@@ -35,6 +35,11 @@
     "allow-download-caption-model",
     "allow-cancel-caption-model",
     "allow-remove-caption-model",
-    "allow-player-captions"
+    "allow-player-captions",
+    "allow-configure-preload",
+    "allow-preload-status",
+    "allow-preload-season",
+    "allow-remove-preloaded-season",
+    "allow-clear-preloaded"
   ]
 }

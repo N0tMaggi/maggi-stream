@@ -432,6 +432,29 @@ export const de: Texts = {
     notRemoved: "Das Modell ließ sich nicht entfernen.",
   },
 
+  preload: {
+    next: "Nächste Folgen vorladen",
+    nextHint: "Während eine Folge läuft, speichert dieser PC schon die nächsten. Sie starten dann ohne Warten. Was du gesehen hast, wird gelöscht.",
+    needsOriginal: "Geht nur mit Originalqualität. Bei einer Grenze wandelt der Server erst beim Ansehen um.",
+    episodes: (count) => (count === 1 ? "1 Folge" : `${count} Folgen`),
+    space: "Platz für geladene Folgen",
+    used: (size) => `${size} belegt.`,
+    unused: "Noch nichts gespeichert.",
+    clear: "Alles löschen",
+    season: "Staffel laden",
+    starting: "Wird vorbereitet",
+    loaded: (done, all) => (done === all ? "Staffel geladen" : `${done} von ${all} geladen`),
+    removeSeason: "Vom PC löschen",
+    onThisPc: "Auf diesem PC",
+    loading: (percent) => `Lädt, ${percent}`,
+    failed: "Das hat nicht geklappt. Versuch es noch einmal.",
+    problems: {
+      space: "Kein Platz mehr. Erhöhe die Grenze oder lösche etwas.",
+      connection: "Die Verbindung ist unterbrochen. Es geht von selbst weiter.",
+      disk: "Die Dateien ließen sich auf diesem PC nicht speichern.",
+    },
+  },
+
   findSubtitles: {
     find: "Untertitel suchen",
     description: "Jellyfin lädt die Datei herunter und behält sie für alle, die diesen Titel ansehen.",

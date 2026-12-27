@@ -436,6 +436,7 @@ impl App {
             }
             Timer::Second => return self.second(),
             Timer::Report => return self.report_progress(),
+            Timer::Preload => return self.refresh_preload(),
             _ => self.window.stop_timer(timer),
         }
         match timer {
@@ -456,7 +457,7 @@ impl App {
             Timer::Updates => self.refresh_updates(),
             Timer::Idle => self.hide_controls(),
             Timer::Quit => self.window.destroy(),
-            Timer::Animation | Timer::Second | Timer::Report => {}
+            Timer::Animation | Timer::Second | Timer::Report | Timer::Preload => {}
         }
     }
 }

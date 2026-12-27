@@ -14,10 +14,13 @@ mod welcome;
 
 pub use controls::picture_controls;
 
+use maggi_preload::Problem;
+
 use crate::app::{Action, App, PaneId};
 use crate::gfx::{Icon, Rect, Style};
 use crate::menu;
 use crate::player::view as player;
+use crate::text::Text;
 use crate::ui::{Frame, Target, theme};
 
 pub const TITLE_BAR: f32 = 56.0;
@@ -32,6 +35,14 @@ pub fn draw(app: &App, frame: &mut Frame<'_>, pane: PaneId, rect: Rect) {
         PaneId::Menu(level) => menu::draw(app, frame, level, rect),
         PaneId::Tip => tip(app, frame, rect),
         _ => player::draw(app, frame, pane, rect),
+    }
+}
+
+fn preload_problem(problem: Problem, text: &'static Text) -> &'static str {
+    match problem {
+        Problem::Space => text.preload_no_space,
+        Problem::Connection => text.preload_no_connection,
+        Problem::Disk => text.preload_no_disk,
     }
 }
 

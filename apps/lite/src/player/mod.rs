@@ -297,6 +297,7 @@ impl App {
             surface.hide();
             self.closing.push((player.id, Some(surface)));
         }
+        self.preloader.stopped();
         for timer in [Timer::Idle, Timer::Second, Timer::Report] {
             self.window.stop_timer(timer);
         }
@@ -336,6 +337,7 @@ impl App {
 
     fn load_title(&mut self, id: String, version: Option<String>, start: Option<f64>) {
         let settings = self.settings().clone();
+        let stored = self.has_film(&id);
         let Some(player) = &mut self.player else {
             return;
         };
@@ -346,7 +348,13 @@ impl App {
         self.load(
             move |client| {
                 let details = client.item(&id)?;
-                let request = first_request(&details, version, start, &settings);
+                let mut request = first_request(&details, version, start, &settings);
+                // What is already here plays without the network, so the limit makes no
+                // sense for it.
+                let usual = details.versions.first().map(|version| &version.id);
+                if stored && request.version_id.as_ref() == usual {
+                    request.max_bitrate = None;
+                }
                 let source = client.playback(&request)?;
                 Ok((details, request, source))
             },
@@ -431,8 +439,18 @@ impl App {
         if player.engine.is_none() {
             return;
         }
+        self.preloader.watching(&source.item_id);
+        let is_original = source.method == PlayMethod::Direct;
+        let file = is_original.then(|| {
+            let (item, version) = (&source.item_id, &source.version_id);
+            self.preloader
+                .play(item, version, source.version.size_bytes)
+        });
         let request = LoadRequest {
-            url: source.url.clone(),
+            url: file.flatten().map_or_else(
+                || source.url.clone(),
+                |file| file.to_string_lossy().into_owned(),
+            ),
             headers: source.headers.clone(),
             start_seconds: source.start_seconds,
             audio: source.audio_position(),
@@ -543,6 +561,7 @@ impl App {
                     player.state.muted = state.muted;
                     return;
                 }
+                self.preloader.observe(&state);
                 let before = std::mem::replace(&mut player.state, state);
                 if player.state.status == Status::Error {
                     return self.playback_failed();

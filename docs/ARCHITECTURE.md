@@ -18,6 +18,7 @@ and never stores enhanced files.
 | `crates/jellyfin` | Jellyfin client and credential storage for the Rust apps |
 | `crates/captions` | Subtitles from the sound of a film, only in the standard Windows app |
 | `crates/media-keys` | Media keys and the media controls of Windows, for both desktop editions |
+| `crates/preload` | Stores the next episodes of a series before they are played, for both desktop editions |
 | `crates/updates` | Finds, downloads and starts updates, for both desktop editions |
 | `tools/mock-jellyfin` | Fake Jellyfin server for development and tests |
 
@@ -48,6 +49,23 @@ Jellyfin searches and downloads through the providers installed in it, such as t
 OpenSubtitles plugin. maggi-stream never sees the account at the provider. Jellyfin
 answers a failed search with an empty list and a failed download with success, so
 only a new track in the playback info proves that a download worked.
+
+## Episodes that load early
+
+`crates/preload` keeps original files in `episodes` in the local data folder of the app,
+with a list of them in `index.json`. One thread loads one file after the other:
+
+1. The app tells it which title is on screen. It looks up what follows, also in the next
+   season, and removes what has been watched since it was loaded.
+2. The app passes on every state of mpv. Loading pauses while the buffer of the film on
+   screen is short, and goes on once it is long enough or mpv reports it as full.
+3. A lost connection continues with a range request. A file whose version or size on the
+   server has changed starts from the beginning.
+4. When playback of a direct source starts, the app asks for the file and hands its path
+   to mpv instead of the address. Everything else, such as progress reports, stays the same.
+
+The page only learns which episodes are there, never where. Files are not encrypted and
+stay after signing out, until somebody deletes them in the settings.
 
 ## Subtitles from sound
 

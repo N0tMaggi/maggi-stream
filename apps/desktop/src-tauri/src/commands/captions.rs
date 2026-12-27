@@ -1,5 +1,6 @@
 //! Subtitles made from the sound of the film. None of these takes an address or a path.
 
+use maggi_preload::Preloader;
 use tauri::ipc::Channel;
 use tauri::{State, WebviewWindow};
 
@@ -37,11 +38,16 @@ pub fn remove_caption_model(captions: State<'_, CaptionHost>) -> Result<()> {
 
 /// Makes subtitles for the loaded film, or stops with `None`.
 #[tauri::command(async)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "most of them are the state of the app"
+)]
 pub fn player_captions(
     window: WebviewWindow,
     host: State<'_, PlayerHost>,
     session: State<'_, SessionState>,
     captions: State<'_, CaptionHost>,
+    preloader: State<'_, Preloader>,
     id: u32,
     film: Option<CaptionFilm>,
     events: Channel<CaptionEvent>,
@@ -49,9 +55,11 @@ pub fn player_captions(
     // Both would write to the same track.
     host.set_captions(id, None);
     if let Some(film) = film {
+        let file = preloader.on_screen(&film.item_id, &film.version_id);
         let running = captions.start(
             &session.signed_in()?,
             film,
+            file,
             host.get(id)?,
             mpv_paths(&window)?,
             move |event| drop(events.send(event)),

@@ -1,6 +1,8 @@
 use maggi_jellyfin::{ImageKind, ItemKind, MediaItem, MediaItemDetails};
+use maggi_preload::{Film, Status};
 
 use super::media::{NAME, NOTE, SECTION_GAP, Shape, TITLE, play_badge, row};
+use super::preload_problem;
 use crate::app::Action;
 use crate::app::browse::{Detail, Load, Route};
 use crate::format;
@@ -13,7 +15,7 @@ const EPISODE: f32 = 114.0;
 /// Longer lines are hard to read.
 const TEXT_WIDTH: f32 = 680.0;
 
-pub fn draw(detail: &Detail, frame: &mut Frame<'_>, at: Rect) -> f32 {
+pub fn draw(detail: &Detail, preload: &Status, frame: &mut Frame<'_>, at: Rect) -> f32 {
     let text = frame.text;
     let details = match &detail.item {
         Load::Ready(details) => details,
@@ -72,7 +74,7 @@ pub fn draw(detail: &Detail, frame: &mut Frame<'_>, at: Rect) -> f32 {
     place.y = column.y.max(poster_bottom) + SECTION_GAP;
 
     if item.kind == ItemKind::Series {
-        place.y += episodes(frame, detail, place) + SECTION_GAP;
+        place.y += episodes(frame, detail, preload, place) + SECTION_GAP;
     }
     if !detail.similar.is_empty() {
         let title = text.similar;
@@ -202,7 +204,7 @@ fn buttons(frame: &mut Frame<'_>, detail: &Detail, details: &MediaItemDetails, a
     y + CONTROL_HEIGHT - at.y
 }
 
-fn episodes(frame: &mut Frame<'_>, detail: &Detail, at: Rect) -> f32 {
+fn episodes(frame: &mut Frame<'_>, detail: &Detail, preload: &Status, at: Rect) -> f32 {
     let text = frame.text;
     let mut place = at;
     let heading = Rect { h: 36.0, ..place };
@@ -215,6 +217,11 @@ fn episodes(frame: &mut Frame<'_>, detail: &Detail, at: Rect) -> f32 {
             &season.title,
             Action::OpenMenu(Menu::Seasons, button),
         );
+        let room = Rect {
+            w: button.x - heading.x - 8.0,
+            ..heading
+        };
+        season_button(frame, preload, &season.id, room);
     }
     place.y += 48.0;
     let episodes = match &detail.episodes {
@@ -239,12 +246,49 @@ fn episodes(frame: &mut Frame<'_>, detail: &Detail, at: Rect) -> f32 {
         if index > 0 {
             frame.canvas.fill(Rect { h: 1.0, ..line }, theme::LINE);
         }
-        episode_row(frame, episode, line);
+        let film = preload.films.iter().find(|f| f.item_id == episode.id);
+        episode_row(frame, episode, film, line);
     }
     list.bottom() - at.y
 }
 
-fn episode_row(frame: &mut Frame<'_>, episode: &MediaItem, line: Rect) {
+/// Loads the season or removes it again, at the right end of `room`.
+fn season_button(frame: &mut Frame<'_>, preload: &Status, season: &str, room: Rect) {
+    let text = frame.text;
+    let films = || {
+        let films = preload.films.iter();
+        films.filter(|film| film.keep && film.season_id == season)
+    };
+    let (all, done) = (films().count(), films().filter(|film| film.done).count());
+    let planned = preload.seasons.iter().any(|planned| planned == season);
+    let asked = all > 0 || planned;
+    let (label, action) = if asked {
+        (text.preload_remove, Action::RemoveSeason)
+    } else {
+        (text.preload_season, Action::LoadSeason)
+    };
+    let x = room.right() - frame.button_width(label, false);
+    frame.button((x, room.y), label, None, ButtonKind::Secondary, action);
+    if !asked {
+        return;
+    }
+    let problem = preload.problem.filter(|_| done < all || planned);
+    let state = match problem {
+        Some(problem) => preload_problem(problem, text).to_owned(),
+        None if all == 0 => text.preload_starting.to_owned(),
+        None => (text.preload_loaded)(done, all),
+    };
+    // The heading keeps its place, and a text that does not fit is cut off.
+    let title = frame.canvas.gfx.measure(text.episodes, &TITLE, room.w).0 + 16.0;
+    let width = frame.canvas.gfx.measure(&state, &NOTE, f32::MAX).0 + 2.0;
+    let width = width.min(x - 12.0 - room.x - title);
+    if width > 40.0 {
+        let place = Rect::new(x - 12.0 - width, room.y, width, CONTROL_HEIGHT);
+        frame.canvas.label(&state, place, NOTE);
+    }
+}
+
+fn episode_row(frame: &mut Frame<'_>, episode: &MediaItem, film: Option<&Film>, line: Rect) {
     if frame.visible(line).is_empty() {
         return;
     }
@@ -278,7 +322,14 @@ fn episode_row(frame: &mut Frame<'_>, episode: &MediaItem, line: Rect) {
     }
     let runtime = episode.runtime_seconds.map(format::runtime);
     let played = episode.played.then(|| text.played.to_owned());
-    let facts: Vec<String> = [runtime, played].into_iter().flatten().collect();
+    let stored = film.map(|film| {
+        if film.done {
+            text.preload_here.to_owned()
+        } else {
+            (text.preload_loading)(film.percent)
+        }
+    });
+    let facts: Vec<String> = [runtime, played, stored].into_iter().flatten().collect();
     let facts_line = Rect::new(rest.x, y, rest.w, 0.0);
     y += frame.canvas.text(&facts.join("    "), facts_line, NOTE) + 3.0;
     if episode.progress > 0.0 {

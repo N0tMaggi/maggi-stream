@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/mpv", "crates/jellyfin", "crates/updates", "crates/captions", "crates/media-keys", "apps/desktop/src-tauri", "apps/lite"]
+members = ["crates/mpv", "crates/jellyfin", "crates/updates", "crates/captions", "crates/media-keys", "crates/preload", "apps/desktop/src-tauri", "apps/lite"]
 
 [workspace.package]
 version = "0.4.0"
@@ -15,6 +15,7 @@ maggi-jellyfin = { path = "crates/jellyfin" }
 maggi-updates = { path = "crates/updates" }
 maggi-captions = { path = "crates/captions" }
 maggi-media-keys = { path = "crates/media-keys" }
+maggi-preload = { path = "crates/preload" }
 dbus = "0.9"
 getrandom = "0.4"
 serde = { version = "1", features = ["derive"] }

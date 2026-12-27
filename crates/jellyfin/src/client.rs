@@ -7,7 +7,7 @@ use ureq::Agent;
 use crate::address::ServerAddress;
 use crate::dto::{AuthenticationDto, ItemDto, PlaybackInfoDto, QueryResultDto, ServerInfoDto};
 use crate::error::{Error, Result};
-use crate::http::{self, encode};
+use crate::http::{self, Download, encode};
 use crate::map;
 use crate::media::{
     Image, ImageKind, ItemKind, ItemQuery, Library, MediaItem, MediaItemDetails, Page, SortBy, User,
@@ -284,6 +284,14 @@ impl Client {
         let body = playback::info_body(request);
         let info: PlaybackInfoDto = self.json(Method::Post, &path, &[], Some(&body))?;
         playback::source(self, request, info)
+    }
+
+    /// The original file from the byte `from` on, for keeping it on this computer.
+    pub fn download(&self, item_id: &str, version_id: &str, from: u64) -> Result<Download> {
+        let query = [("static", "true"), ("mediaSourceId", version_id)]
+            .map(|(name, value)| (name.to_owned(), value.to_owned()));
+        let url = self.url(&format!("/Videos/{}/stream", encode(item_id)), &query);
+        http::download(&self.agent, &url, &self.authorization(), from)
     }
 
     pub fn report_start(&self, progress: &PlaybackProgress<'_>) -> Result<()> {

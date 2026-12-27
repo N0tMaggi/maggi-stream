@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import type { DataRouter } from "react-router";
 import { RouterProvider } from "react-router/dom";
 import { sessionKey } from "../features/auth/session.ts";
+import { usePreloadSettings } from "../features/preload/usePreload.ts";
 import { WindowControls } from "../features/window/WindowControls.tsx";
 import { followLanguage } from "../i18n/locale.ts";
 import { PlatformContext, type Platform } from "../platform/platform.ts";
@@ -21,6 +22,7 @@ export function App({ platform, router }: { platform: Platform; router: DataRout
       windowControls: platform.windowControls,
       updates: platform.updates,
       captions: platform.captions,
+      preload: platform.preload,
       config: () => platform.config(),
       createPlayer: (options) => platform.createPlayer(options),
     };
@@ -28,6 +30,7 @@ export function App({ platform, router }: { platform: Platform; router: DataRout
   });
 
   useEffect(followLanguage, []);
+  usePreloadSettings(platform);
 
   return (
     <PlatformContext value={watched}>

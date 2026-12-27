@@ -35,6 +35,12 @@ test("tracks are counted per type and without separate files", () => {
   expect(toMpvSource(source({ method: "transcode" })).audio).toBeNull();
 });
 
+test("only an unchanged file may come from this computer", () => {
+  expect(toMpvSource(source())).toMatchObject({ itemId: "i", original: { versionId: "v", sizeBytes: null } });
+  expect(toMpvSource(source({ method: "transcode" })).original).toBeNull();
+  expect(toMpvSource(source({ method: "remux" })).original).toBeNull();
+});
+
 test("the transport passes requests to Rust and restores error codes", async () => {
   const calls: unknown[] = [];
   mockIPC((command, args) => {

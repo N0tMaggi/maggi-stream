@@ -27,7 +27,16 @@ pub struct Settings {
     pub max_bitrate: Option<u64>,
     pub volume: f64,
     pub muted: bool,
+    /// One of [`PRELOAD_EPISODES`].
+    pub preload_episodes: usize,
+    /// One of [`PRELOAD_GIGABYTES`].
+    pub preload_gigabytes: u64,
 }
+
+/// How many of the next episodes can be loaded early, and the space they may take up.
+pub const PRELOAD_EPISODES: [usize; 4] = [0, 1, 2, 3];
+pub const PRELOAD_GIGABYTES: [u64; 5] = [10, 20, 50, 100, 200];
+pub const GIGABYTE: u64 = 1 << 30;
 
 /// The picture and the preset it started from.
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -66,6 +75,8 @@ impl Default for Settings {
             max_bitrate: None,
             volume: 1.0,
             muted: false,
+            preload_episodes: 0,
+            preload_gigabytes: 20,
         }
     }
 }
@@ -97,6 +108,12 @@ impl Settings {
                 .filter(|volume| (0.0..=1.0).contains(volume))
                 .unwrap_or(default.volume),
             muted: read(input, "muted").unwrap_or_default(),
+            preload_episodes: read(input, "preload_episodes")
+                .filter(|count| PRELOAD_EPISODES.contains(count))
+                .unwrap_or(default.preload_episodes),
+            preload_gigabytes: read(input, "preload_gigabytes")
+                .filter(|size| PRELOAD_GIGABYTES.contains(size))
+                .unwrap_or(default.preload_gigabytes),
         }
     }
 }
@@ -152,6 +169,25 @@ pub fn folder() -> PathBuf {
         .join("maggi-stream-lite")
 }
 
+/// For episodes that are loaded early, below [`folder`].
+#[cfg(windows)]
+pub fn films_folder() -> PathBuf {
+    folder().join("episodes")
+}
+
+/// `~/.local/share/maggi-stream-lite/episodes`, or below `$XDG_DATA_HOME`. Settings are often
+/// part of a backup, films should not be.
+#[cfg(target_os = "linux")]
+pub fn films_folder() -> PathBuf {
+    std::env::var_os("XDG_DATA_HOME")
+        .map(PathBuf::from)
+        .filter(|path| path.is_absolute())
+        .or_else(|| Some(std::env::home_dir()?.join(".local/share")))
+        .filter(|path| path.is_absolute())
+        .unwrap_or_else(|| "/".into())
+        .join("maggi-stream-lite/episodes")
+}
+
 #[cfg(test)]
 mod tests {
     use maggi_mpv::enhance::TargetResolution;
@@ -167,6 +203,8 @@ mod tests {
             subtitle_language: SubtitlePreference::Language("eng".into()),
             max_bitrate: Some(8_000_000),
             volume: 0.35,
+            preload_episodes: 2,
+            preload_gigabytes: 100,
             ..Default::default()
         };
         settings.picture.values.sharpen = 40.0;
@@ -179,6 +217,7 @@ mod tests {
         let settings = Settings::parse(&json!({
             "language": "xx", "volume": 7, "audio_language": "klingon", "max_bitrate": 0,
             "autoplay_next": false, "subtitle_language": 3,
+            "preload_episodes": 9, "preload_gigabytes": "a lot",
             "picture": { "preset": 5, "values": { "sharpen": 900, "engine": "custom" } },
         }));
         assert!(!settings.autoplay_next);
@@ -189,6 +228,8 @@ mod tests {
         assert_eq!(settings.language, None);
         assert_eq!(settings.audio_language, None);
         assert_eq!(settings.max_bitrate, None);
+        assert_eq!(settings.preload_episodes, 0);
+        assert_eq!(settings.preload_gigabytes, 20);
         assert_eq!(settings.subtitle_language, SubtitlePreference::File);
         assert_eq!(Settings::parse(&json!(null)), default);
     }

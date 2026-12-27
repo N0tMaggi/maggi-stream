@@ -49,7 +49,7 @@ pub fn draw(app: &App, frame: &mut Frame<'_>, window: Rect) {
             Page::Released => frame.notice(content, frame.text.loading, "", None),
             Page::Home(page) => home::draw(browse, page, frame, content),
             Page::Library(grid) => library::draw(app, browse, grid, frame, content, rest),
-            Page::Item(page) => detail::draw(page, frame, content),
+            Page::Item(page) => detail::draw(page, &app.preload, frame, content),
             Page::Search(found) => search::draw(browse, found, frame, content),
             Page::Settings => settings::draw(app, frame, content),
         };

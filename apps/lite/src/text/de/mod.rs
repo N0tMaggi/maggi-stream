@@ -201,6 +201,34 @@ pub static TEXT: Text = Text {
     decimal_separator: ',',
     megabits: "Mbit/s",
 
+    preload_next: "Nächste Folgen vorladen",
+    preload_next_hint: "Während eine Folge läuft, speichert dieser PC schon die nächsten. Sie starten dann ohne Warten. Was du gesehen hast, wird gelöscht.",
+    preload_needs_original: "Geht nur mit Originalqualität. Bei einer Grenze wandelt der Server erst beim Ansehen um.",
+    preload_episodes: |count| match count {
+        1 => "1 Folge".to_owned(),
+        _ => format!("{count} Folgen"),
+    },
+    preload_space: "Platz für geladene Folgen",
+    preload_used: |size| format!("{size} belegt."),
+    preload_unused: "Noch nichts gespeichert.",
+    preload_clear: "Alles löschen",
+    preload_clear_hint: "Alles lässt sich jederzeit wieder laden.",
+    preload_season: "Staffel laden",
+    preload_starting: "Wird vorbereitet",
+    preload_loaded: |done, all| {
+        if done == all {
+            "Staffel geladen".to_owned()
+        } else {
+            format!("{done} von {all} geladen")
+        }
+    },
+    preload_remove: "Vom PC löschen",
+    preload_here: "Auf diesem PC",
+    preload_loading: |percent| format!("Lädt, {percent} %"),
+    preload_no_space: "Kein Platz mehr. Erhöhe die Grenze oder lösche etwas.",
+    preload_no_connection: "Die Verbindung ist unterbrochen. Es geht von selbst weiter.",
+    preload_no_disk: "Die Dateien ließen sich auf diesem PC nicht speichern.",
+
     address_empty: "Gib die Adresse deines Jellyfin-Servers ein.",
     address_scheme: "Nur Adressen mit http und https werden unterstützt.",
     address_credentials: "Die Adresse darf keinen Benutzernamen und kein Passwort enthalten.",

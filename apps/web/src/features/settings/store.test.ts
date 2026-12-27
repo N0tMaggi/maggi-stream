@@ -16,12 +16,15 @@ describe("parseSettings", () => {
       volume: 7,
       muted: true,
       picture: { presetId: 3, settings: { sharpen: 900, upscaler: "nope" } },
-      playback: { audioLanguage: "ger", subtitleLanguage: "<b>", subtitleScale: 40, maxBitrate: -1, autoplayNext: false },
+      playback: { audioLanguage: "ger", subtitleLanguage: "<b>", subtitleScale: 40, preloadEpisodes: 7, preloadGigabytes: 50, maxBitrate: -1, autoplayNext: false },
     });
     expect(parsed.volume).toBe(1);
     expect(parsed.muted).toBe(true);
     expect(parsed.picture).toEqual({ presetId: null, settings: { ...DEFAULT_ENHANCE, sharpen: 100 } });
-    expect(parsed.playback).toEqual({ audioLanguage: "ger", subtitleLanguage: null, subtitleScale: 1, maxBitrate: null, autoplayNext: false });
+    expect(parsed.playback).toEqual({
+      audioLanguage: "ger", subtitleLanguage: null, subtitleScale: 1, maxBitrate: null, autoplayNext: false,
+      preloadEpisodes: 0, preloadGigabytes: 50,
+    });
   });
 
   it("drops own presets that are broken or pose as built-in ones", () => {

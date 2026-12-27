@@ -31,11 +31,12 @@ const FIRST_TARGET: f64 = 0.1;
 /// Each repeat of a jump goes this much further, for films with a larger gap.
 const REPEAT_STEP: f64 = 0.2;
 
-const OBSERVED: [&str; 11] = [
+const OBSERVED: [&str; 12] = [
     "pause",
     "time-pos",
     "duration",
     "demuxer-cache-time",
+    "demuxer-cache-idle",
     "volume",
     "mute",
     "speed",
@@ -67,6 +68,9 @@ pub struct PlayerState {
     pub position_seconds: f64,
     pub duration_seconds: f64,
     pub buffered_seconds: f64,
+    /// mpv reads no further because the cache is full or holds the rest of the film.
+    #[serde(skip)]
+    pub buffer_full: bool,
     pub volume: f64,
     pub muted: bool,
     pub rate: f64,
@@ -82,6 +86,7 @@ impl Default for PlayerState {
             position_seconds: 0.0,
             duration_seconds: 0.0,
             buffered_seconds: 0.0,
+            buffer_full: false,
             volume: 1.0,
             muted: false,
             rate: 1.0,
@@ -456,6 +461,7 @@ impl Worker {
             ("time-pos", Some(seconds)) => state.position_seconds = seconds.max(0.0),
             ("duration", Some(seconds)) => state.duration_seconds = seconds,
             ("demuxer-cache-time", Some(seconds)) => state.buffered_seconds = seconds,
+            ("demuxer-cache-idle", _) => state.buffer_full = flag,
             ("volume", Some(percent)) => state.volume = (percent / 100.0).clamp(0.0, 1.0),
             ("speed", Some(rate)) => state.rate = rate,
             ("mute", _) => state.muted = flag,
@@ -528,6 +534,7 @@ impl Worker {
         let only_time_moved = PlayerState {
             position_seconds: self.sent.position_seconds,
             buffered_seconds: self.sent.buffered_seconds,
+            buffer_full: self.sent.buffer_full,
             ..state.clone()
         } == self.sent;
         if state == self.sent || (only_time_moved && self.sent_at.elapsed() < POSITION_INTERVAL) {

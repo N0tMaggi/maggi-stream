@@ -322,7 +322,7 @@ impl App {
                     );
                 }
             }
-            Route::Settings => {}
+            Route::Settings => self.refresh_preload(),
         }
         self.redraw();
     }
@@ -492,6 +492,7 @@ impl App {
                             .position(|s| !s.played && s.season_number != Some(0));
                         detail.seasons = seasons;
                         app.select_season(start.unwrap_or(0));
+                        app.refresh_preload();
                     }
                     Load::Failed(message) => detail.episodes = Load::Failed(message),
                     Load::Pending => {}

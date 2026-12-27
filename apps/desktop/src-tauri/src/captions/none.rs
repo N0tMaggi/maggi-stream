@@ -56,6 +56,7 @@ impl CaptionHost {
         &self,
         _client: &Client,
         _film: CaptionFilm,
+        _file: Option<PathBuf>,
         _player: Arc<Player>,
         _mpv: (PathBuf, PathBuf),
         _on_event: impl Fn(CaptionEvent) + Send + 'static,

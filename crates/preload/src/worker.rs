@@ -155,9 +155,12 @@ impl Shared {
             let mut buffer = vec![0; 256 * 1024];
             while entry.stored < entry.size {
                 self.wait_for_film(&entry)?;
+                // Never more than there is room for, whatever the server sends.
+                let left = usize::try_from(entry.size - entry.stored).unwrap_or(usize::MAX);
+                let room = left.min(buffer.len());
                 let read = download
                     .body
-                    .read(&mut buffer)
+                    .read(&mut buffer[..room])
                     .map_err(|error| ServerError::Unreachable(error.to_string()))?;
                 if read == 0 {
                     return Err(ServerError::Unreachable("closed too early".into()).into());
@@ -235,10 +238,11 @@ impl Shared {
                 .filter(|e| e.id != entry.id)
                 .map(|e| e.stored)
                 .sum();
-            let fits_limit = others + entry.size <= state.limit.unwrap_or(0);
+            // The size comes from the server and may be anything.
+            let fits_limit = others.saturating_add(entry.size) <= state.limit.unwrap_or(0);
             let missing = entry.size.saturating_sub(entry.stored);
-            let fits_disk =
-                (self.free_space)(&self.folder).is_none_or(|free| free >= missing + RESERVE);
+            let fits_disk = (self.free_space)(&self.folder)
+                .is_none_or(|free| free >= missing.saturating_add(RESERVE));
             if fits_limit && fits_disk {
                 return Ok(());
             }

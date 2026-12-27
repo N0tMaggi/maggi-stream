@@ -34,6 +34,10 @@ const CLASS: [u16; 13] = {
     wide
 };
 
+/// The size until the main window has one. mpv ends with an error when it has to draw into
+/// nothing, which happens when a film starts while the window is minimised.
+const FIRST_SIZE: (i32, i32) = (1280, 720);
+
 /// Must be created, moved and dropped on the main thread.
 pub struct Surface {
     window: isize,
@@ -68,8 +72,8 @@ impl Surface {
                 WS_CHILD | WS_CLIPCHILDREN,
                 0,
                 0,
-                0,
-                0,
+                FIRST_SIZE.0,
+                FIRST_SIZE.1,
                 parent as HWND,
                 ptr::null_mut(),
                 instance,
@@ -80,7 +84,7 @@ impl Surface {
             window: window as isize,
             parent,
             insets: Insets::default(),
-            size: (0, 0),
+            size: (FIRST_SIZE.0 as u32, FIRST_SIZE.1 as u32),
         })
     }
 

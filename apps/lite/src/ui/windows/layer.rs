@@ -28,7 +28,7 @@ use crate::ui::Place;
 
 const CLASS: PCWSTR = w!("MaggiStreamChild");
 
-fn create(parent: HWND, style: WINDOW_EX_STYLE) -> Result<HWND> {
+fn create(parent: HWND, style: WINDOW_EX_STYLE, size: (i32, i32)) -> Result<HWND> {
     static REGISTER: Once = Once::new();
     // SAFETY: the class is complete, registered once and exists afterwards.
     unsafe {
@@ -49,8 +49,8 @@ fn create(parent: HWND, style: WINDOW_EX_STYLE) -> Result<HWND> {
             WS_CHILD | WS_CLIPCHILDREN | WS_CLIPSIBLINGS | WS_DISABLED,
             0,
             0,
-            0,
-            0,
+            size.0,
+            size.1,
             Some(parent),
             None,
             Some(instance),
@@ -59,13 +59,17 @@ fn create(parent: HWND, style: WINDOW_EX_STYLE) -> Result<HWND> {
     }
 }
 
+/// The size of a [`Surface`] until the main window has one. mpv ends with an error when it has to draw into
+/// nothing, which happens when a film starts while the window is minimised.
+const FIRST_SIZE: (i32, i32) = (1280, 720);
+
 /// Where mpv puts its own window. Lives on the thread of the main window and is
 /// destroyed after mpv has ended.
 pub struct Surface(HWND);
 
 impl Surface {
     pub fn create(parent: Window) -> Result<Self> {
-        create(parent.handle(), WINDOW_EX_STYLE(0)).map(Self)
+        create(parent.handle(), WINDOW_EX_STYLE(0), FIRST_SIZE).map(Self)
     }
 
     pub fn handle(&self) -> isize {
@@ -111,7 +115,7 @@ pub struct Layer {
 impl Layer {
     pub fn create(parent: Window) -> Result<Self> {
         Ok(Self {
-            window: create(parent.handle(), WS_EX_LAYERED)?,
+            window: create(parent.handle(), WS_EX_LAYERED, (0, 0))?,
             place: Place::default(),
         })
     }

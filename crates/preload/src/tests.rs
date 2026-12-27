@@ -20,6 +20,8 @@ struct Library {
     played: HashSet<String>,
     /// First byte and name of every requested file.
     requests: Vec<(String, u64)>,
+    /// What the server claims about the size of its files.
+    claimed: Option<u64>,
     /// Ends the next transfer after so many bytes.
     cut: Option<usize>,
 }
@@ -44,7 +46,7 @@ fn item(library: &Library, id: &str) -> Value {
     json!({
         "Id": id, "Name": format!("Episode {id}"), "Type": "Episode", "SeriesId": "show",
         "SeasonId": &id[..2], "UserData": { "Played": library.played.contains(id) },
-        "MediaSources": [{ "Id": format!("{id}v"), "Size": SIZE }],
+        "MediaSources": [{ "Id": format!("{id}v"), "Size": library.claimed.unwrap_or(SIZE as u64) }],
     })
 }
 
@@ -294,6 +296,16 @@ fn an_almost_full_disk_is_left_alone() {
     watch(&preloader, "s1e1", 1, 10 * SIZE);
     until(|| preloader.status().problem == Some(Problem::Space));
     assert!(fixture.library.lock().unwrap().requests.is_empty());
+}
+
+#[test]
+fn an_absurd_size_does_not_get_around_the_limit() {
+    let fixture = Fixture::new("absurd");
+    fixture.library.lock().unwrap().claimed = Some(u64::MAX);
+    let preloader = fixture.open(10 * SIZE);
+    preloader.load_season("show", "s1");
+    until(|| preloader.status().problem == Some(Problem::Space));
+    assert!(fixture.requests().is_empty());
 }
 
 #[test]

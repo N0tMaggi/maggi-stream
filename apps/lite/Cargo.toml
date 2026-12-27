@@ -9,6 +9,7 @@ publish.workspace = true
 
 [dependencies]
 maggi-jellyfin.workspace = true
+maggi-media-keys.workspace = true
 maggi-mpv.workspace = true
 maggi-updates.workspace = true
 serde.workspace = true

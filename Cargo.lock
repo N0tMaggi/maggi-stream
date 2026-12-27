@@ -1971,6 +1971,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "maggi-media-keys"
+version = "0.4.0"
+dependencies = [
+ "windows",
+]
+
+[[package]]
 name = "maggi-mpv"
 version = "0.4.0"
 dependencies = [
@@ -1991,6 +1998,7 @@ dependencies = [
  "gtk",
  "maggi-captions",
  "maggi-jellyfin",
+ "maggi-media-keys",
  "maggi-mpv",
  "maggi-updates",
  "serde",
@@ -2010,6 +2018,7 @@ dependencies = [
  "image-webp",
  "libc",
  "maggi-jellyfin",
+ "maggi-media-keys",
  "maggi-mpv",
  "maggi-updates",
  "png",

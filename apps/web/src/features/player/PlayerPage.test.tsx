@@ -164,3 +164,39 @@ it("pauses with Space after a click, but lets keyboard users press buttons with 
   await user.keyboard(" ");
   expect(player.getState()).toMatchObject({ status: "paused", muted: false });
 });
+
+it("obeys media keys and says what is playing", async () => {
+  const { player } = await openPlayer();
+  await waitFor(() => expect(player.media?.title).toBeTruthy());
+  expect(player.media).toMatchObject({ subtitle: "", next: false });
+
+  player.onKey("play");
+  expect(player.getState().status).toBe("playing");
+  player.onKey("pause");
+  player.onKey("pause");
+  expect(player.getState().status).toBe("paused");
+  player.onKey("play");
+  expect(player.getState().status).toBe("playing");
+
+  await player.seek(300);
+  player.onKey("previous");
+  expect(player.getState().positionSeconds).toBeLessThan(1);
+});
+
+it("goes to the episodes beside this one with the media keys, also into another season", async () => {
+  const { player, router } = renderApp("/play/series-0-s1-e8");
+  const shows = (episode: string, code: string) => waitFor(() => {
+    expect(router.state.location.pathname).toBe(`/play/series-0-${episode}`);
+    expect(player()?.loaded.at(-1)?.itemId).toBe(`series-0-${episode}`);
+    expect(player()?.media).toMatchObject({ title: expect.stringContaining(code), next: true });
+  }, { timeout: 5000 });
+
+  await shows("s1-e8", "S1 E8 ");
+  expect(player()?.media?.subtitle).toMatch(/^The /);
+  player()?.onKey("next");
+  await shows("s2-e1", "S2 E1 ");
+  await waitFor(() => {
+    player()?.onKey("previous");
+    expect(router.state.location.pathname).toBe("/play/series-0-s1-e8");
+  });
+});

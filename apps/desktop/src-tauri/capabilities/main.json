@@ -21,6 +21,7 @@
     "allow-player-place",
     "allow-player-capabilities",
     "allow-player-stats",
+    "allow-player-media",
     "allow-set-fullscreen",
     "allow-window-action",
     "allow-window-maximized",

@@ -36,6 +36,7 @@ pub fn run() -> tauri::Result<()> {
             player::player_place,
             player::player_capabilities,
             player::player_stats,
+            player::player_media,
             window::set_fullscreen,
             window::window_action,
             window::window_maximized,

@@ -17,6 +17,7 @@ fn main() {
         "player_place",
         "player_capabilities",
         "player_stats",
+        "player_media",
         "set_fullscreen",
         "window_action",
         "window_maximized",

@@ -14,6 +14,7 @@ use maggi_jellyfin::{
     Client, Error, ItemKind, MediaItem, MediaItemDetails, PlayMethod, PlaybackProgress,
     PlaybackRequest, PlaybackSource, SubtitleSelection,
 };
+use maggi_media_keys::{MediaKey, MediaKeys, NowPlaying, Playback};
 use maggi_mpv::enhance::Engine;
 #[cfg(target_os = "linux")]
 use maggi_mpv::find_mpv;
@@ -26,6 +27,7 @@ use self::report::{Report, Watch};
 use self::shortcuts::Shortcut;
 use crate::app::browse::Page;
 use crate::app::{Action, App, PaneId, PlayerAction};
+use crate::format;
 use crate::gfx::Rect;
 use crate::jobs::Worker;
 use crate::menu::SPEEDS;
@@ -37,6 +39,8 @@ use crate::ui::{Cursor, KeyCode, Surface, Timer, set_cursor};
 const IDLE: u32 = 3000;
 const REPORT_INTERVAL: u32 = 10_000;
 const COUNTDOWN: u32 = 8;
+/// From here on, in seconds, the key for the previous title starts this one again.
+const RESTART_AFTER: f64 = 10.0;
 /// Below the bitrate of the file, so that Jellyfin converts it.
 const FALLBACK_BITRATE: u64 = 8_000_000;
 
@@ -52,10 +56,12 @@ pub struct PlayerScreen {
     surface: Option<Surface>,
     engine: Option<Worker<Player>>,
     reporter: Worker<Client>,
+    media_keys: Option<MediaKeys>,
     /// Counts the loads, so that an outdated answer is dropped.
     attempt: u64,
     pub details: Option<MediaItemDetails>,
     pub next: Option<MediaItem>,
+    previous: Option<MediaItem>,
     pub request: PlaybackRequest,
     pub source: Option<Arc<PlaybackSource>>,
     pub phase: Phase,
@@ -182,14 +188,20 @@ impl App {
                 });
             },
         );
+        let keys = self.remote.clone();
+        let media_keys = MediaKeys::new(self.window.id(), move |key| {
+            keys.post(move |app| app.media_key(id, key));
+        });
         self.player = Some(PlayerScreen {
             id,
             surface: None,
             engine: None,
             reporter,
+            media_keys,
             attempt: 0,
             details: None,
             next: None,
+            previous: None,
             request: PlaybackRequest::default(),
             source: None,
             phase: Phase::Loading,
@@ -329,6 +341,7 @@ impl App {
         };
         player.details = None;
         player.next = None;
+        player.previous = None;
         player.converting = false;
         self.load(
             move |client| {
@@ -340,11 +353,12 @@ impl App {
             |app, (details, request, source)| {
                 app.window
                     .set_title(&format!("{} - {}", details.item.title, crate::NAME));
-                app.find_next(details.item.clone());
+                app.find_neighbours(details.item.clone());
                 if let Some(player) = &mut app.player {
                     player.details = Some(details);
                     player.request = request;
                 }
+                app.show_media();
                 app.begin(source);
             },
         );
@@ -377,6 +391,9 @@ impl App {
         let stopped = player.watch.stop();
         player.report(stopped);
         player.phase = Phase::Loading;
+        if let Some(keys) = &player.media_keys {
+            keys.set_playback(Playback::Changing);
+        }
         player.countdown = None;
         player.scrub = None;
         player.attempt += 1;
@@ -460,19 +477,26 @@ impl App {
         self.place_subtitles();
     }
 
-    /// Looks for the following episode, also across the end of a season.
-    fn find_next(&mut self, item: MediaItem) {
+    /// Looks for the episodes before and after, also across the ends of a season.
+    fn find_neighbours(&mut self, item: MediaItem) {
         let (Some(client), Some(player)) = (self.session.client().cloned(), &self.player) else {
             return;
         };
         let current = (player.id, player.attempt);
         self.remote.run(
-            move || next_episode(&client, &item),
-            move |app, next| {
+            move || {
+                (
+                    episode_beside(&client, &item, false),
+                    episode_beside(&client, &item, true),
+                )
+            },
+            move |app, (previous, next)| {
                 if let Some(player) = &mut app.player
                     && (player.id, player.attempt) == current
                 {
+                    player.previous = previous;
                     player.next = next;
+                    app.show_media();
                     app.redraw();
                 }
             },
@@ -522,6 +546,9 @@ impl App {
                 let before = std::mem::replace(&mut player.state, state);
                 if player.state.status == Status::Error {
                     return self.playback_failed();
+                }
+                if let Some(keys) = &player.media_keys {
+                    keys.set_playback(playback(player.state.status));
                 }
                 let report = player.watch.observe(&player.state);
                 player.report(report);
@@ -656,6 +683,33 @@ impl App {
         }
     }
 
+    /// Tells the system what is playing.
+    fn show_media(&self) {
+        if let Some(player) = &self.player
+            && let (Some(keys), Some(details)) = (&player.media_keys, &player.details)
+        {
+            keys.show(&NowPlaying {
+                title: format::full_title(&details.item, self.text.episode_letter),
+                subtitle: details.item.series_title.clone().unwrap_or_default(),
+                next: player.next.is_some(),
+            });
+        }
+    }
+
+    fn media_key(&mut self, id: u64, key: MediaKey) {
+        let Some(player) = self.player.as_ref().filter(|player| player.id == id) else {
+            return;
+        };
+        let action = match key {
+            MediaKey::Play if player.is_active() => return,
+            MediaKey::Pause if !player.is_active() => return,
+            MediaKey::Play | MediaKey::Pause => PlayerAction::TogglePlay,
+            MediaKey::Next => PlayerAction::Next,
+            MediaKey::Previous => PlayerAction::Previous,
+        };
+        self.perform(Action::Player(action));
+    }
+
     /// Escape closes what lies on top, the player comes last.
     fn step_out(&mut self) {
         let Some(player) = &mut self.player else {
@@ -723,6 +777,15 @@ impl App {
                     self.load_title(next.id, None, None);
                 }
             }
+            PlayerAction::Previous => match player.previous.take() {
+                Some(previous) if player.watch.position < RESTART_AFTER => {
+                    self.load_title(previous.id, None, None);
+                }
+                previous => {
+                    player.previous = previous;
+                    self.seek(0.0);
+                }
+            },
             PlayerAction::Retry => match &player.details {
                 Some(_) => {
                     player.converting = false;
@@ -975,18 +1038,38 @@ fn select_embedded(player: &Player, kind: TrackKind, position: usize) -> maggi_m
     }
 }
 
-fn next_episode(client: &Client, item: &MediaItem) -> Option<MediaItem> {
+fn playback(status: Status) -> Playback {
+    match status {
+        Status::Playing | Status::Buffering => Playback::Playing,
+        Status::Paused | Status::Ended => Playback::Paused,
+        Status::Idle | Status::Loading | Status::Error => Playback::Changing,
+    }
+}
+
+fn episode_beside(client: &Client, item: &MediaItem, after: bool) -> Option<MediaItem> {
     if item.kind != ItemKind::Episode {
         return None;
     }
     let (series, season) = (item.series_id.as_ref()?, item.season_id.as_ref()?);
-    let mut episodes = client.episodes(series, season).ok()?.into_iter();
+    let mut episodes = client.episodes(series, season).ok()?;
+    if !after {
+        episodes.reverse();
+    }
+    let mut episodes = episodes.into_iter();
     episodes.by_ref().find(|episode| episode.id == item.id)?;
     episodes.next().or_else(|| {
-        let mut seasons = client.seasons(series).ok()?.into_iter();
+        let mut seasons = client.seasons(series).ok()?;
+        if !after {
+            seasons.reverse();
+        }
+        let mut seasons = seasons.into_iter();
         seasons.by_ref().find(|candidate| candidate.id == *season)?;
-        let next = seasons.next()?;
-        client.episodes(series, &next.id).ok()?.into_iter().next()
+        let mut episodes = client.episodes(series, &seasons.next()?.id).ok()?;
+        if after {
+            episodes.into_iter().next()
+        } else {
+            episodes.pop()
+        }
     })
 }
 

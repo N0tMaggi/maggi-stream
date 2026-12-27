@@ -1,5 +1,5 @@
 import {
-  DEFAULT_ENHANCE, type CaptionEvent, type CaptionLanguage, type EnhanceSettings, type PlaybackProblem, type PlaybackSource, type PlayerBackend, type PlayerCapabilities,
+  DEFAULT_ENHANCE, type CaptionEvent, type CaptionLanguage, type EnhanceSettings, type MediaKey, type NowPlaying, type PlaybackProblem, type PlaybackSource, type PlayerBackend, type PlayerCapabilities,
   type PlayerState, type PlayerStats, type RendererInfo, type SubtitleStyle,
 } from "@maggi-stream/core";
 import { Channel, invoke } from "@tauri-apps/api/core";
@@ -12,7 +12,7 @@ import { toMpvSource } from "./source.ts";
 /** Same as `PlayerState`, with the words of mpv for errors. */
 type MpvState = Omit<PlayerState, "error"> & { error: string | null };
 
-type PageEvent = { type: "state"; state: MpvState } | { type: "capabilities" } | { type: "closed" };
+type PageEvent = { type: "state"; state: MpvState } | { type: "capabilities" } | { type: "key"; key: MediaKey } | { type: "closed" };
 
 type Control =
   | { type: "play" } | { type: "pause" }
@@ -87,6 +87,7 @@ export class MpvPlayer implements PlayerBackend {
   /** For which player, film and language subtitles are being made. */
   #captionJob: string | null = null;
   #captionStep: Promise<void> = Promise.resolve();
+  #media: { playing: NowPlaying; onKey(key: MediaKey): void } | null = null;
 
   constructor(options: MpvPlayerOptions = {}) {
     this.#options = options;
@@ -168,6 +169,11 @@ export class MpvPlayer implements PlayerBackend {
     if (this.#loaded || !language) void this.#updateCaptions(this.#loaded, true);
   }
 
+  setMedia(playing: NowPlaying, onKey: (key: MediaKey) => void): void {
+    this.#media = { playing, onKey };
+    this.#showMedia();
+  }
+
   getState(): PlayerState {
     return this.#state;
   }
@@ -210,6 +216,7 @@ export class MpvPlayer implements PlayerBackend {
     this.#compare.push(this.#split);
     this.#placeSubtitles();
     this.#volume.push(this.#state.volume);
+    this.#showMedia();
     await this.#control({ type: "muted", muted: this.#state.muted });
   }
 
@@ -230,6 +237,9 @@ export class MpvPlayer implements PlayerBackend {
         break;
       case "capabilities":
         this.#options.onCapabilitiesChange?.();
+        break;
+      case "key":
+        this.#media?.onKey(event.key);
         break;
       case "closed":
         void this.#close().catch(() => undefined);
@@ -268,6 +278,10 @@ export class MpvPlayer implements PlayerBackend {
       });
     });
     return this.#captionStep;
+  }
+
+  #showMedia(): void {
+    if (this.#media) void this.#call("player_media", { ...this.#media.playing }).catch(() => undefined);
   }
 
   #placeSubtitles(): void {

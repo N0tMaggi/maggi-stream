@@ -31,6 +31,12 @@ happens on the processor of your PC, a few minutes ahead of the film. It needs a
 processor with AVX2, like most PCs since 2015. The subtitles contain mistakes,
 above all with loud music and many voices at once.
 
+## Media keys
+
+On Windows the media keys of keyboards and headsets work in both editions, also while
+another window is in front: play, pause, next episode, and previous. The key for the
+previous title starts the film again, or goes to the episode before in the first ten seconds.
+
 ## Linux
 
 Both editions also run on Linux (x86_64), with mpv 0.37 or newer from your distribution.

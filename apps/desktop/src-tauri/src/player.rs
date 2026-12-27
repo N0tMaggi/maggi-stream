@@ -4,10 +4,11 @@
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError, mpsc};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak, mpsc};
 
+use maggi_media_keys::{MediaKey, MediaKeys, NowPlaying, Playback};
 use maggi_mpv::display::{self, NvidiaAdapter};
-use maggi_mpv::{MpvConfig, Player, PlayerEvent, PlayerState};
+use maggi_mpv::{MpvConfig, Player, PlayerEvent, PlayerState, Status};
 use serde::Serialize;
 use tauri::ipc::Channel;
 use tauri::{Manager, WebviewWindow};
@@ -25,6 +26,10 @@ pub enum PageEvent {
     },
     /// RTX HDR has become possible or impossible.
     Capabilities,
+    /// A media key, `play`, `pause`, `next` or `previous`.
+    Key {
+        key: &'static str,
+    },
     /// mpv has ended without being asked to.
     Closed,
 }
@@ -50,6 +55,7 @@ struct Active {
     player: Arc<Player>,
     /// Holds the player as well, so it goes first.
     captions: Option<Captions>,
+    media_keys: Option<Arc<MediaKeys>>,
     /// Dropped on the main thread only.
     surface: Surface,
     monitor: isize,
@@ -91,6 +97,14 @@ impl PlayerHost {
         };
     }
 
+    pub fn show_media(&self, id: u32, playing: &NowPlaying) {
+        if let Some(active) = self.lock().as_ref().filter(|active| active.id == id)
+            && let Some(keys) = &active.media_keys
+        {
+            keys.show(playing);
+        }
+    }
+
     pub fn is_open(&self) -> bool {
         self.lock().is_some()
     }
@@ -111,9 +125,29 @@ impl PlayerHost {
         let hdr = display::hdr_active(parent);
         self.hdr.store(hdr, Ordering::Relaxed);
         let page = events.clone();
+        let media_keys = MediaKeys::new(parent, move |key| {
+            // Fails only when the page is gone.
+            let _ = page.send(PageEvent::Key {
+                key: match key {
+                    MediaKey::Play => "play",
+                    MediaKey::Pause => "pause",
+                    MediaKey::Next => "next",
+                    MediaKey::Previous => "previous",
+                },
+            });
+        })
+        .map(Arc::new);
+        // A player that is ending must not hold on to the keys of the next one.
+        let status_keys = media_keys.as_ref().map(Arc::downgrade);
+        let page = events.clone();
         let started = self.start_mpv(window, surface.handle(), move |event| {
             let message = match event {
-                PlayerEvent::State(state) => PageEvent::State { state },
+                PlayerEvent::State(state) => {
+                    if let Some(keys) = status_keys.as_ref().and_then(Weak::upgrade) {
+                        keys.set_playback(playback(state.status));
+                    }
+                    PageEvent::State { state }
+                }
                 PlayerEvent::Closed => PageEvent::Closed,
                 PlayerEvent::Log(text) => {
                     if cfg!(debug_assertions) {
@@ -140,6 +174,7 @@ impl PlayerHost {
             id,
             player: Arc::new(player),
             captions: None,
+            media_keys,
             surface,
             monitor,
             events,
@@ -249,6 +284,14 @@ impl PlayerHost {
 
     fn lock(&self) -> MutexGuard<'_, Option<Active>> {
         self.active.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+}
+
+fn playback(status: Status) -> Playback {
+    match status {
+        Status::Playing | Status::Buffering => Playback::Playing,
+        Status::Paused | Status::Ended => Playback::Paused,
+        Status::Idle | Status::Loading | Status::Error => Playback::Changing,
     }
 }
 

@@ -30,9 +30,13 @@ import { ShortcutsDialog } from "./ShortcutsDialog.tsx";
 import { StatsOverlay } from "./StatsOverlay.tsx";
 import { useIdle } from "./useIdle.ts";
 import { useKeyboardFocus } from "./useKeyboardFocus.ts";
-import { useNextEpisode } from "./useNextEpisode.ts";
+import { useMediaKeys } from "./useMediaKeys.ts";
+import { useEpisodeBeside } from "./useEpisodeBeside.ts";
 import { useAspect, usePlayback, type ReadyPlayer } from "./usePlayer.ts";
 import { changeVolume, toggleMute } from "./volume.ts";
+
+/** From here on, in seconds, the key for the previous title starts this one again. */
+const RESTART_AFTER = 10;
 
 interface Props {
   item: MediaItemDetails;
@@ -71,7 +75,8 @@ export function PlayerView({ item, player: { controller, capabilities }, surface
   const controlBar = useRef<HTMLDivElement>(null);
   const subtitleScale = useSettings((state) => state.playback.subtitleScale);
 
-  const next = useNextEpisode(item);
+  const next = useEpisodeBeside(item, 1);
+  const previous = useEpisodeBeside(item, -1);
   const ended = status === "ended" && phase === "ready" && source?.itemId === item.id;
   const { idle, wake, sleep } = useIdle(status !== "playing" || menuOpen || panelOpen || helpOpen || captions.asking !== null || keyboard.focused);
 
@@ -89,6 +94,10 @@ export function PlayerView({ item, player: { controller, capabilities }, surface
   const leave = () => void (historyKey === "default" ? navigate(itemPath(item), { replace: true }) : navigate(-1));
   const playNext = () => {
     if (next) void navigate(playPath(next.id), { replace: true });
+  };
+  const playPrevious = () => {
+    if (previous && backend.getState().positionSeconds < RESTART_AFTER) void navigate(playPath(previous.id), { replace: true });
+    else controller.seek(0);
   };
   const copy = () => {
     copySettings(picture.preset ? pictureText.preset(picture.preset).name : t.presets.custom, settings).then(
@@ -144,6 +153,8 @@ export function PlayerView({ item, player: { controller, capabilities }, surface
     stats: () => setStatsShown(!statsShown),
     help: () => setHelpOpen(true),
   });
+
+  useMediaKeys(controller, item, { next: next ? playNext : null, previous: playPrevious });
 
   const onSurfaceClick = () => {
     if (pointerType.current === "mouse") controller.togglePlay();

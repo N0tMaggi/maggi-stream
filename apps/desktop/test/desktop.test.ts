@@ -178,3 +178,22 @@ test("an update reports its progress and why it failed", async () => {
   await expect(updates.install()).rejects.toMatchObject({ name: "UpdateError", problem: "setup" });
   expect(calls).toEqual(["download_update", "install_update"]);
 });
+
+test("media keys reach the page, and a new player hears what is playing", async () => {
+  const shown: unknown[] = [];
+  let events: { onmessage(event: unknown): void } | undefined;
+  mockIPC((command, args) => {
+    if (command === "player_media") shown.push(args);
+    if (command !== "player_open") return null;
+    events = (args as { events: typeof events }).events;
+    return 7;
+  });
+  const player = new MpvPlayer();
+  const keys: string[] = [];
+  player.setMedia({ title: "Film", subtitle: "", next: false }, (key) => keys.push(key));
+  expect(shown).toEqual([]);
+  await player.mount(document.createElement("div"));
+  expect(shown).toEqual([{ id: 7, title: "Film", subtitle: "", next: false }]);
+  events?.onmessage({ type: "key", key: "pause" });
+  expect(keys).toEqual(["pause"]);
+});

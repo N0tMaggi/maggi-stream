@@ -17,6 +17,7 @@ and never stores enhanced files.
 | `crates/mpv` | Starts and controls mpv, maps picture settings to mpv filters and shaders |
 | `crates/jellyfin` | Jellyfin client and credential storage for the Rust apps |
 | `crates/captions` | Subtitles from the sound of a film, only in the standard Windows app |
+| `crates/media-keys` | Media keys and the media controls of Windows, for both desktop editions |
 | `crates/updates` | Finds, downloads and starts updates, for both desktop editions |
 | `tools/mock-jellyfin` | Fake Jellyfin server for development and tests |
 

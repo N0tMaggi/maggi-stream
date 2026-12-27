@@ -86,6 +86,17 @@ export interface SubtitleStyle {
   coveredPixels: number;
 }
 
+/** What the media controls of the system show. */
+export interface NowPlaying {
+  title: string;
+  /** The series of an episode, otherwise empty. */
+  subtitle: string;
+  /** Whether there is something to go on to. */
+  next: boolean;
+}
+
+export type MediaKey = "play" | "pause" | "next" | "previous";
+
 /**
  * One video surface. The web implementation wraps a `<video>` element, the
  * desktop implementation drives mpv. Neither knows about React.
@@ -114,6 +125,8 @@ export interface PlayerBackend {
    * everything loaded later. Only where `Platform.captions` offers it.
    */
   setCaptions?(language: CaptionLanguage | null, onEvent: (event: CaptionEvent) => void): void;
+  /** Media keys and the media controls of the system. Only where the browser does not offer them. */
+  setMedia?(playing: NowPlaying, onKey: (key: MediaKey) => void): void;
   getState(): PlayerState;
   subscribe(listener: (state: PlayerState) => void): () => void;
   stats(): Promise<PlayerStats>;

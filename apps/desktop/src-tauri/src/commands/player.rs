@@ -1,3 +1,4 @@
+use maggi_media_keys::NowPlaying;
 use maggi_mpv::enhance::EnhanceSettings;
 use maggi_mpv::{LoadRequest, Stats, SubtitleChoice};
 use serde::Deserialize;
@@ -126,6 +127,25 @@ pub fn player_place(window: WebviewWindow, host: State<'_, PlayerHost>, id: u32,
 #[tauri::command]
 pub fn player_capabilities(host: State<'_, PlayerHost>) -> Capabilities {
     host.capabilities()
+}
+
+/// What the media controls of the system show.
+#[tauri::command(async)]
+pub fn player_media(
+    host: State<'_, PlayerHost>,
+    id: u32,
+    title: String,
+    subtitle: String,
+    next: bool,
+) {
+    host.show_media(
+        id,
+        &NowPlaying {
+            title,
+            subtitle,
+            next,
+        },
+    );
 }
 
 #[tauri::command(async)]

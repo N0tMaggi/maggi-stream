@@ -67,6 +67,7 @@ pub enum PlayerAction {
     TogglePlay,
     Skip(f64),
     Next,
+    Previous,
     Restart,
     Retry,
     Leave,

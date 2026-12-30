@@ -89,6 +89,7 @@ impl App {
 
     /// Back to the address, with the current one filled in.
     pub fn change_server(&mut self) {
+        self.close_player();
         let current = self.session.client().map(|c| c.server().to_owned());
         self.session.forget_server();
         self.preload_for_session();
@@ -98,6 +99,9 @@ impl App {
     }
 
     pub fn sign_out(&mut self) {
+        // A film in its own window would go on with the old account. Before the session
+        // ends, so that the server still hears where it stopped.
+        self.close_player();
         if let Some(client) = self.session.sign_out() {
             // Without an answer the token stays valid on the server, but it is
             // no longer known here.

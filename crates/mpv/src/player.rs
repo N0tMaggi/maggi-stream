@@ -248,9 +248,11 @@ impl Player {
             shared.seek = None;
             shared.paused = false;
         }
-        self.mpv.set_paused(false)?;
         self.mpv
-            .load(&request.url, &request.headers, request.start_seconds)
+            .load(&request.url, &request.headers, request.start_seconds)?;
+        // Not before: at the end of the film before, mpv would pause again at once, and the
+        // new one would wait for somebody to press play.
+        self.mpv.set_paused(false)
     }
 
     /// Unloads the file and frees its buffers. mpv keeps running.

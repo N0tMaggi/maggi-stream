@@ -547,3 +547,31 @@ fn headers_never_reach_the_command_line_or_a_log() {
             .all(|e| !format!("{e:?}").contains("secret-value"))
     );
 }
+
+/// mpv pauses at the end of a film, and does so again when only the pause is taken back.
+#[test]
+#[ignore = "needs mpv, ffmpeg and a GPU"]
+fn the_next_film_always_starts_by_itself() {
+    let (player, _events, _log) = start("next", |_| {});
+    player.set_muted(true).unwrap();
+    let request = |start_seconds| LoadRequest {
+        url: clip().display().to_string(),
+        start_seconds,
+        ..Default::default()
+    };
+    let mut stuck = 0;
+    for _ in 0..12 {
+        player.load(request(59.0)).unwrap();
+        wait_for(&player, "the end", |p| p.state().status == Status::Ended);
+        thread::sleep(Duration::from_millis(200));
+        player.load(request(10.0)).unwrap();
+        wait_for(&player, "the next film", |p| {
+            matches!(p.state().status, Status::Playing | Status::Paused)
+        });
+        thread::sleep(Duration::from_millis(400));
+        stuck += u32::from(player.state().status == Status::Paused);
+        // Otherwise the next round could not reach its end.
+        player.play().unwrap();
+    }
+    assert_eq!(stuck, 0, "of 12 films");
+}

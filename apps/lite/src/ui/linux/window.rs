@@ -203,6 +203,9 @@ impl Window {
         }
     }
 
+    /// Only films in a window of their own need it, which Linux does not have.
+    pub fn show_in_front(self) {}
+
     /// Covers the whole monitor, or returns to the previous place.
     pub fn set_fullscreen(self, on: bool) {
         if STATE.with(|state| state.fullscreen.replace(on)) != on {

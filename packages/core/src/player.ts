@@ -101,6 +101,12 @@ export type MediaKey = "play" | "pause" | "next" | "previous";
  * One video surface. The web implementation wraps a `<video>` element, the
  * desktop implementation drives mpv. Neither knows about React.
  */
+/** What somebody has done in the window of `setPopOut`. */
+export type PopOutEvent =
+  | { type: "togglePlay" | "toggleMute" | "next" | "return" | "close" }
+  | { type: "skip" | "seek"; seconds: number }
+  | { type: "louder"; change: number };
+
 export interface PlayerBackend {
   readonly kind: "web" | "desktop";
   capabilities(): Promise<PlayerCapabilities>;
@@ -127,6 +133,11 @@ export interface PlayerBackend {
   setCaptions?(language: CaptionLanguage | null, onEvent: (event: CaptionEvent) => void): void;
   /** Media keys and the media controls of the system. Only where the browser does not offer them. */
   setMedia?(playing: NowPlaying, onKey: (key: MediaKey) => void): void;
+  /**
+   * Moves the film into a small window of its own, or back. That window only reports what
+   * is done in it. Only where the app can open one.
+   */
+  setPopOut?: ((open: boolean, onEvent: (event: PopOutEvent) => void) => void) | undefined;
   getState(): PlayerState;
   subscribe(listener: (state: PlayerState) => void): () => void;
   stats(): Promise<PlayerStats>;

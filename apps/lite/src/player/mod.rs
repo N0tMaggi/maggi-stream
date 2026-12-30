@@ -22,6 +22,7 @@ use maggi_mpv::{
     LoadRequest, MemoryProfile, MpvConfig, Player, PlayerEvent, PlayerState, Stats, Status,
     SubtitleChoice, TrackKind, display,
 };
+use maggi_pop_out::{Event as PopOutEvent, PopOut, Screen};
 
 use self::report::{Report, Watch};
 use self::shortcuts::Shortcut;
@@ -39,6 +40,8 @@ use crate::ui::{Cursor, KeyCode, Surface, Timer, set_cursor};
 const IDLE: u32 = 3000;
 const REPORT_INTERVAL: u32 = 10_000;
 const COUNTDOWN: u32 = 8;
+/// Most credits are at least this long, in seconds. `apps/web` has the same value.
+const BEFORE_END: f64 = 45.0;
 /// From here on, in seconds, the key for the previous title starts this one again.
 const RESTART_AFTER: f64 = 10.0;
 /// Below the bitrate of the file, so that Jellyfin converts it.
@@ -53,6 +56,9 @@ pub enum Phase {
 pub struct PlayerScreen {
     /// Answers for an older player are recognised by this number.
     id: u64,
+    /// Has the surface inside while it exists.
+    pop_out: Option<PopOut>,
+    screen: Screen,
     surface: Option<Surface>,
     engine: Option<Worker<Player>>,
     reporter: Worker<Client>,
@@ -80,6 +86,7 @@ pub struct PlayerScreen {
     /// Position under the pointer while the seek bar is dragged.
     pub scrub: Option<f64>,
     pub countdown: Option<u32>,
+    offer_hidden: bool,
 }
 
 impl PlayerScreen {
@@ -93,6 +100,19 @@ impl PlayerScreen {
 
     pub fn has_ended(&self) -> bool {
         matches!(self.phase, Phase::Ready) && self.state.status == Status::Ended
+    }
+
+    /// Whether the credits are running and another episode follows.
+    fn offers_next(&self) -> bool {
+        let playing = matches!(
+            self.state.status,
+            Status::Playing | Status::Paused | Status::Buffering
+        );
+        matches!(self.phase, Phase::Ready)
+            && playing
+            && self.next.is_some()
+            && !self.offer_hidden
+            && is_near_end(self.watch.position, self.state.duration_seconds)
     }
 
     /// Whether hiding the controls would get in the way.
@@ -143,6 +163,11 @@ impl App {
         }
     }
 
+    /// The player while it fills the main window. Not while the film has its own.
+    pub fn film_here(&self) -> Option<&PlayerScreen> {
+        self.player.as_ref().filter(|p| p.pop_out.is_none())
+    }
+
     // --- Opening and closing ---
 
     /// `start` in seconds, `None` continues where the user has stopped.
@@ -158,6 +183,17 @@ impl App {
         };
         if self.player.is_none() {
             self.open_player();
+        } else if self.film_here().is_none() {
+            self.bring_back();
+            // The film is only looked for in the other window, it goes on where it is.
+            let same = self
+                .player
+                .as_ref()
+                .and_then(|player| player.details.as_ref())
+                .is_some_and(|details| details.item.id == item);
+            if same && start.is_none() {
+                return;
+            }
         }
         self.load_title(item, version, start);
     }
@@ -166,12 +202,7 @@ impl App {
         let Some(client) = self.session.client().cloned() else {
             return;
         };
-        // mpv needs the memory more than pages nobody sees.
-        self.release_page();
-        self.images.clear();
-        self.images.open(client.clone(), self.remote.clone());
-        self.release_page_memory();
-        self.window.focus();
+        self.hide_page(&client);
 
         self.players += 1;
         let id = self.players;
@@ -194,6 +225,8 @@ impl App {
         });
         self.player = Some(PlayerScreen {
             id,
+            pop_out: None,
+            screen: Screen::default(),
             surface: None,
             engine: None,
             reporter,
@@ -217,10 +250,104 @@ impl App {
             split: 0.5,
             scrub: None,
             countdown: None,
+            offer_hidden: false,
         });
         self.start_engine();
         self.window.set_timer(Timer::Report, REPORT_INTERVAL);
         self.wake_controls();
+    }
+
+    /// mpv needs the memory more than pages nobody sees.
+    fn hide_page(&mut self, client: &Client) {
+        self.release_page();
+        self.images.clear();
+        self.images.open(client.clone(), self.remote.clone());
+        self.release_page_memory();
+        self.window.focus();
+    }
+
+    /// Moves the film into a window of its own and shows the page again.
+    fn pop_out(&mut self) {
+        let remote = self.remote.clone();
+        let memory = self.store.folder().join("pop-out.json");
+        let Some(player) = &mut self.player else {
+            return;
+        };
+        let (Some(surface), None) = (
+            player.surface.as_ref().map(Surface::handle),
+            &player.pop_out,
+        ) else {
+            return;
+        };
+        let id = player.id;
+        player.pop_out = PopOut::open(surface, &player.screen, crate::NAME, memory, move |event| {
+            remote.post(move |app| app.pop_out_event(id, event))
+        });
+        if player.pop_out.is_none() {
+            return;
+        }
+        player.panel_shown = false;
+        player.help_shown = false;
+        player.stats_shown = false;
+        player.controls_shown = false;
+        self.window.set_fullscreen(false);
+        self.window.stop_timer(Timer::Idle);
+        self.window.set_title(crate::NAME);
+        set_cursor(Cursor::Arrow);
+        self.focus_nothing();
+        self.place_subtitles();
+        self.apply_picture();
+        self.arrange_video(true);
+        self.show_page_again();
+        self.redraw();
+    }
+
+    /// Moves the film back into the main window.
+    fn bring_back(&mut self) {
+        let Some(player) = &mut self.player else {
+            return;
+        };
+        if player.pop_out.take().is_none() {
+            return;
+        }
+        let title = player
+            .details
+            .as_ref()
+            .map(|details| format!("{} - {}", details.item.title, crate::NAME));
+        if let Some(client) = self.session.client().cloned() {
+            self.hide_page(&client);
+        }
+        if let Some(title) = title {
+            self.window.set_title(&title);
+        }
+        self.window.show_in_front();
+        self.focus_nothing();
+        self.arrange_video(true);
+        self.apply_picture();
+        self.wake_controls();
+        self.redraw();
+    }
+
+    fn pop_out_event(&mut self, id: u64, event: PopOutEvent) {
+        if self
+            .player
+            .as_ref()
+            .is_none_or(|player| player.id != id || player.pop_out.is_none())
+        {
+            return;
+        }
+        let action = match event {
+            PopOutEvent::Moved => return self.arrange_video(false),
+            PopOutEvent::Return => return self.bring_back(),
+            PopOutEvent::Seek { seconds } => return self.seek(seconds),
+            PopOutEvent::TogglePlay => PlayerAction::TogglePlay,
+            PopOutEvent::Skip { seconds } => PlayerAction::Skip(seconds),
+            PopOutEvent::Louder { change } => PlayerAction::Louder(change),
+            PopOutEvent::ToggleMute => PlayerAction::ToggleMute,
+            PopOutEvent::Next => PlayerAction::Next,
+            PopOutEvent::Close => PlayerAction::Leave,
+        };
+        self.player_action(action);
     }
 
     /// Starts mpv inside a new surface.
@@ -293,6 +420,8 @@ impl App {
         };
         let stopped = player.watch.stop();
         player.report(stopped);
+        // Gives the surface back first.
+        drop(player.pop_out.take());
         if let Some(surface) = player.surface.take() {
             surface.hide();
             self.closing.push((player.id, Some(surface)));
@@ -316,9 +445,23 @@ impl App {
     /// Fits the video into the window. `recheck` also asks for the HDR state.
     pub fn arrange_video(&mut self, recheck: bool) {
         if recheck {
-            self.hdr = display::hdr_active(self.window.id());
+            let window = self
+                .player
+                .as_ref()
+                .and_then(|player| player.pop_out.as_ref())
+                .map_or(self.window.id(), PopOut::id);
+            self.hdr = display::hdr_active(window);
         }
         let hdr = self.hdr;
+        if let Some(player) = &self.player
+            && let Some(pop_out) = &player.pop_out
+        {
+            let size = pop_out.size();
+            return player.engine(move |player| {
+                player.set_surface(size, hdr);
+                Ok(())
+            });
+        }
         let Some((width, height)) = self.window.size() else {
             return;
         };
@@ -345,6 +488,7 @@ impl App {
         player.next = None;
         player.previous = None;
         player.converting = false;
+        player.offer_hidden = false;
         self.load(
             move |client| {
                 let details = client.item(&id)?;
@@ -359,8 +503,10 @@ impl App {
                 Ok((details, request, source))
             },
             |app, (details, request, source)| {
-                app.window
-                    .set_title(&format!("{} - {}", details.item.title, crate::NAME));
+                if app.film_here().is_some() {
+                    app.window
+                        .set_title(&format!("{} - {}", details.item.title, crate::NAME));
+                }
                 app.find_neighbours(details.item.clone());
                 if let Some(player) = &mut app.player {
                     player.details = Some(details);
@@ -528,6 +674,8 @@ impl App {
             player.phase = Phase::Failed(message);
             player.controls_shown = true;
         }
+        // The small window has no room for an explanation.
+        self.bring_back();
         self.redraw();
     }
 
@@ -562,6 +710,7 @@ impl App {
                     return;
                 }
                 self.preloader.observe(&state);
+                player.screen.update(|view| show_state(view, &state));
                 let before = std::mem::replace(&mut player.state, state);
                 if player.state.status == Status::Error {
                     return self.playback_failed();
@@ -593,6 +742,7 @@ impl App {
                 if let Some(surface) = player.surface.take() {
                     self.closing.push((id, Some(surface)));
                 }
+                player.pop_out = None;
                 player.engine = None;
                 self.fail(self.text.player_failed.to_owned());
             }
@@ -649,7 +799,7 @@ impl App {
     // --- Controls ---
 
     pub fn wake_controls(&mut self) {
-        let Some(player) = &mut self.player else {
+        let Some(player) = self.player.as_mut().filter(|p| p.pop_out.is_none()) else {
             return;
         };
         let was_shown = std::mem::replace(&mut player.controls_shown, true);
@@ -673,7 +823,7 @@ impl App {
 
     pub fn hide_controls(&mut self) {
         let busy = !self.menus.is_empty();
-        let Some(player) = &mut self.player else {
+        let Some(player) = self.player.as_mut().filter(|p| p.pop_out.is_none()) else {
             return;
         };
         if busy || player.keeps_controls() {
@@ -704,6 +854,10 @@ impl App {
 
     /// Tells the system what is playing.
     fn show_media(&self) {
+        if let Some(player) = &self.player {
+            let next = player.next.is_some();
+            player.screen.update(|view| view.next = next);
+        }
         if let Some(player) = &self.player
             && let (Some(keys), Some(details)) = (&player.media_keys, &player.details)
         {
@@ -757,6 +911,7 @@ impl App {
             Shortcut::Quieter => PlayerAction::Louder(-0.05),
             Shortcut::Mute => PlayerAction::ToggleMute,
             Shortcut::Fullscreen => PlayerAction::Fullscreen,
+            Shortcut::PopOut => PlayerAction::PopOut,
             Shortcut::Subtitles => PlayerAction::ToggleSubtitles,
             Shortcut::Next => PlayerAction::Next,
             Shortcut::Slower => PlayerAction::Faster(-1),
@@ -815,6 +970,7 @@ impl App {
             },
             PlayerAction::Leave => self.leave_player(),
             PlayerAction::CancelCountdown => player.countdown = None,
+            PlayerAction::HideOffer => player.offer_hidden = true,
             PlayerAction::ToggleMute => {
                 let muted = !player.state.muted;
                 let volume = self.settings().volume;
@@ -858,6 +1014,7 @@ impl App {
             PlayerAction::Fullscreen => {
                 self.window.set_fullscreen(!self.window.is_fullscreen());
             }
+            PlayerAction::PopOut => self.pop_out(),
             PlayerAction::TogglePanel => player.panel_shown = !player.panel_shown,
             PlayerAction::ToggleCompare => {
                 if self.store.settings.picture.values.engine == Engine::Custom {
@@ -976,7 +1133,8 @@ impl App {
         let values = self.settings().picture.values.clone();
         if let Some(player) = &self.player {
             let custom = values.engine == Engine::Custom;
-            let split = (player.comparing && custom).then_some(player.split);
+            let split =
+                (player.comparing && custom && player.pop_out.is_none()).then_some(player.split);
             player.engine(move |player| {
                 player.set_enhance(values);
                 player.set_compare(split);
@@ -1008,6 +1166,20 @@ impl App {
         let values = &self.settings().picture.values;
         let (width, height) = picture::size(values, aspect, (full.w, full.h));
         full.center(width, height).intersect(&full)
+    }
+}
+
+fn is_near_end(position: f64, duration: f64) -> bool {
+    duration > 0.0 && duration - position <= BEFORE_END.min(duration / 10.0)
+}
+
+fn show_state(view: &mut maggi_pop_out::View, state: &PlayerState) {
+    view.playing = matches!(state.status, Status::Playing | Status::Buffering);
+    view.position = state.position_seconds;
+    view.duration = state.duration_seconds;
+    // Between two episodes the window keeps its shape.
+    if let Some(picture) = &state.picture {
+        view.aspect = Some(f64::from(picture.source.width) / f64::from(picture.source.height));
     }
 }
 
@@ -1133,6 +1305,15 @@ fn find_mpv() -> maggi_mpv::Result<PathBuf> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn offers_the_next_episode_only_near_the_end() {
+        assert!(!is_near_end(0.0, 0.0));
+        assert!(!is_near_end(2650.0, 2700.0));
+        assert!(is_near_end(2655.0, 2700.0));
+        assert!(!is_near_end(80.0, 100.0));
+        assert!(is_near_end(90.0, 100.0));
+    }
 
     #[test]
     fn speed_steps_stay_in_range() {

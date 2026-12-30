@@ -13,6 +13,7 @@ pub enum Shortcut {
     Quieter,
     Mute,
     Fullscreen,
+    PopOut,
     Subtitles,
     Next,
     Slower,
@@ -23,7 +24,7 @@ pub enum Shortcut {
     Help,
 }
 
-pub const COUNT: usize = 17;
+pub const COUNT: usize = 18;
 
 /// In the order of `Text::shortcut_labels`, with the keys as they are shown.
 pub const ALL: [(Shortcut, &str); COUNT] = [
@@ -36,6 +37,7 @@ pub const ALL: [(Shortcut, &str); COUNT] = [
     (Shortcut::Quieter, "↓"),
     (Shortcut::Mute, "M"),
     (Shortcut::Fullscreen, "F"),
+    (Shortcut::PopOut, "O"),
     (Shortcut::Subtitles, "C"),
     (Shortcut::Next, "N"),
     (Shortcut::Slower, "<"),

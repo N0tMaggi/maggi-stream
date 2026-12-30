@@ -78,6 +78,7 @@ pub enum PlayerAction {
     Retry,
     Leave,
     CancelCountdown,
+    HideOffer,
     ToggleMute,
     Louder(f64),
     Audio(i64),
@@ -88,6 +89,8 @@ pub enum PlayerAction {
     Quality(Option<u64>),
     Version(String),
     Fullscreen,
+    /// Into a window of its own, or back.
+    PopOut,
     TogglePanel,
     ToggleCompare,
     ToggleStats,

@@ -1991,6 +1991,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "maggi-pop-out"
+version = "0.4.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "windows-sys 0.61.2",
+]
+
+[[package]]
 name = "maggi-preload"
 version = "0.4.0"
 dependencies = [
@@ -2012,6 +2021,7 @@ dependencies = [
  "maggi-jellyfin",
  "maggi-media-keys",
  "maggi-mpv",
+ "maggi-pop-out",
  "maggi-preload",
  "maggi-updates",
  "serde",
@@ -2033,6 +2043,7 @@ dependencies = [
  "maggi-jellyfin",
  "maggi-media-keys",
  "maggi-mpv",
+ "maggi-pop-out",
  "maggi-preload",
  "maggi-updates",
  "png",

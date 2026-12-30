@@ -203,3 +203,29 @@ test("media keys reach the page, and a new player hears what is playing", async 
   events?.onmessage({ type: "key", key: "pause" });
   expect(keys).toEqual(["pause"]);
 });
+
+test("the film gets its own window, also after mpv has started again", async () => {
+  const calls: unknown[] = [];
+  let events: { onmessage(event: unknown): void } | undefined;
+  let id = 0;
+  mockIPC((command, args) => {
+    if (command === "player_pop_out") calls.push(args);
+    if (command !== "player_open") return null;
+    events = (args as { events: typeof events }).events;
+    return ++id;
+  });
+  const player = new MpvPlayer();
+  await player.mount(document.createElement("div"));
+  const done: unknown[] = [];
+  const onEvent = (event: unknown) => done.push(event);
+  player.setPopOut?.(false, onEvent);
+  expect(calls).toEqual([]);
+  player.setPopOut?.(true, onEvent);
+  expect(calls).toEqual([{ id: 1, open: true }]);
+  events?.onmessage({ type: "popOut", event: { type: "skip", seconds: 10 } });
+  expect(done).toEqual([{ type: "skip", seconds: 10 }]);
+
+  events?.onmessage({ type: "closed" });
+  await player.load(source());
+  expect(calls).toEqual([{ id: 1, open: true }, { id: 2, open: true }]);
+});

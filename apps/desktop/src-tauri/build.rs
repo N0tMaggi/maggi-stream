@@ -15,6 +15,7 @@ fn main() {
         "player_enhance",
         "player_compare",
         "player_place",
+        "player_pop_out",
         "player_capabilities",
         "player_stats",
         "player_media",

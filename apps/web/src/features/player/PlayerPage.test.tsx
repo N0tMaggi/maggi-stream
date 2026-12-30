@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, it, vi } from "vitest";
 import { renderApp } from "../../test/renderApp.tsx";
@@ -199,4 +199,25 @@ it("goes to the episodes beside this one with the media keys, also into another 
     player()?.onKey("previous");
     expect(router.state.location.pathname).toBe("/play/series-0-s1-e8");
   });
+});
+
+it("offers the next episode during the credits, until somebody closes the offer", async () => {
+  const user = userEvent.setup({ pointerEventsCheck: 0 });
+  const { player, router } = renderApp("/play/series-0-s1-e1");
+  await waitFor(() => expect(player()?.media?.next).toBe(true), { timeout: 5000 });
+  const offer = () => screen.queryByRole("group", { name: /^Next episode: / });
+  const goTo = (beforeEnd: number) => act(() => player()!.seek(player()!.getState().durationSeconds - beforeEnd));
+
+  await goTo(120);
+  expect(offer()).toBeNull();
+  await goTo(30);
+  await user.click(within(offer()!).getByRole("button", { name: "Close" }));
+  expect(offer()).toBeNull();
+
+  act(() => player()!.onKey("next"));
+  await waitFor(() => expect(player()?.loaded.at(-1)?.itemId).toBe("series-0-s1-e2"));
+  await waitFor(() => expect(player()?.media?.next).toBe(true));
+  await goTo(30);
+  await user.click(within(offer()!).getByRole("button", { name: "Next episode" }));
+  await waitFor(() => expect(router.state.location.pathname).toBe("/play/series-0-s1-e3"));
 });

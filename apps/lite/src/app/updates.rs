@@ -153,7 +153,7 @@ impl App {
     fn show_update(&mut self, step: Step) {
         self.update.step = step;
         // Nothing of it can be seen while a film plays.
-        if self.player.is_none() {
+        if self.film_here().is_none() {
             self.redraw();
         }
     }

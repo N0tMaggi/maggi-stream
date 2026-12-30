@@ -2,6 +2,7 @@ import type { RouteObject } from "react-router";
 import { RequireSession } from "../features/auth/RequireSession.tsx";
 import { SignInPage } from "../features/auth/SignInPage.tsx";
 import { AppShell } from "../features/shell/AppShell.tsx";
+import { PlayerLayer } from "../features/player/PlayerLayer.tsx";
 import { HomePage } from "../features/home/HomePage.tsx";
 import { NotFoundPage, RouteErrorPage } from "../features/shell/ErrorPages.tsx";
 
@@ -13,7 +14,7 @@ export const routes: RouteObject[] = [
     children: [
       { path: "/sign-in", element: <SignInPage /> },
       {
-        element: <RequireSession />,
+        element: <RequireSession><PlayerLayer /></RequireSession>,
         children: [
           {
             element: <AppShell />,
@@ -27,7 +28,8 @@ export const routes: RouteObject[] = [
               { path: "*", element: <NotFoundPage /> },
             ],
           },
-          { path: "play/:id", lazy: () => import("../features/player/PlayerPage.tsx") },
+          // `PlayerLayer` shows the film. The address only waits for its code.
+          { path: "play/:id", lazy: () => import("../features/player/PlayerPage.tsx").then(() => ({ element: null })) },
         ],
       },
     ],

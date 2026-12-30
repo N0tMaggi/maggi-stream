@@ -81,7 +81,7 @@ it("stays out of the player and is back afterwards", async () => {
   await screen.findByRole("banner");
   const [movie] = (await api.items({ limit: 1, kinds: ["movie"] })).items;
   await act(() => router.navigate(`/play/${movie?.id}`));
-  await waitFor(() => expect(screen.queryByRole("banner")).toBeNull());
+  await waitFor(() => expect(screen.queryByRole("searchbox")).toBeNull());
   await pass(CHECK_DELAY_MS);
   await waitFor(() => expect(updates.refresh).toHaveBeenCalledOnce());
   expect(notice()).toBeNull();

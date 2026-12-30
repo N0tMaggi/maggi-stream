@@ -26,6 +26,7 @@ pub enum Icon {
     SlidersHorizontal,
     Maximize,
     Minimize,
+    PictureInPicture,
     Check,
     Info,
     Captions,
@@ -95,6 +96,9 @@ impl Icon {
             }
             Self::Maximize => {
                 "M8 3L5 3C3.9 3 3 3.9 3 5L3 8M21 8L21 5C21 3.9 20.1 3 19 3L16 3M3 16L3 19C3 20.1 3.9 21 5 21L8 21M16 21L19 21C20.1 21 21 20.1 21 19L21 16"
+            }
+            Self::PictureInPicture => {
+                "M21 9L21 7C21 5.9 20.1 5 19 5L5 5C3.9 5 3 5.9 3 7L3 17C3 18.1 3.9 19 5 19L9 19M14 13L20 13C20.55 13 21 13.45 21 14L21 18C21 18.55 20.55 19 20 19L14 19C13.45 19 13 18.55 13 18L13 14C13 13.45 13.45 13 14 13Z"
             }
             Self::Minimize => {
                 "M8 3L8 6C8 7.1 7.1 8 6 8L3 8M21 8L18 8C16.9 8 16 7.1 16 6L16 3M3 16L6 16C7.1 16 8 16.9 8 18L8 21M16 21L16 18C16 16.9 16.9 16 18 16L21 16"

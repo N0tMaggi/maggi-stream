@@ -151,6 +151,12 @@ pub fn player_place(window: WebviewWindow, host: State<'_, PlayerHost>, id: u32,
     host.set_insets(&window, id, insets);
 }
 
+/// Puts the film into a window of its own, or back into the app.
+#[tauri::command]
+pub fn player_pop_out(window: WebviewWindow, host: State<'_, PlayerHost>, id: u32, open: bool) {
+    host.set_pop_out(&window, id, open);
+}
+
 #[tauri::command]
 pub fn player_capabilities(host: State<'_, PlayerHost>) -> Capabilities {
     host.capabilities()

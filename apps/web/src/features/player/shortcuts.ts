@@ -2,7 +2,7 @@ import { useEffect, useRef } from "react";
 
 export type ShortcutAction =
   | "play" | "back" | "forward" | "backLong" | "forwardLong" | "volumeUp" | "volumeDown" | "mute" | "fullscreen"
-  | "subtitles" | "next" | "slower" | "faster" | "picture" | "compare" | "stats" | "help";
+  | "popOut" | "subtitles" | "next" | "slower" | "faster" | "picture" | "compare" | "stats" | "help";
 
 interface Shortcut {
   action: ShortcutAction;
@@ -22,6 +22,7 @@ export const SHORTCUTS: readonly Shortcut[] = [
   { action: "volumeDown", keys: ["ArrowDown"], display: ["↓"] },
   { action: "mute", keys: ["m"], display: ["M"] },
   { action: "fullscreen", keys: ["f"], display: ["F"] },
+  { action: "popOut", keys: ["o"], display: ["O"] },
   { action: "subtitles", keys: ["c"], display: ["C"] },
   { action: "next", keys: ["n"], display: ["N"] },
   { action: "slower", keys: ["<"], display: ["<"] },
@@ -40,13 +41,14 @@ function ownsKey(target: EventTarget | null, key: string, usesTab: boolean): boo
   return key === " " && usesTab && target.closest("button, a") !== null;
 }
 
-export function useShortcuts(actions: Record<ShortcutAction, () => void>): void {
+export function useShortcuts(actions: Record<ShortcutAction, () => void>, enabled: boolean): void {
   const latest = useRef(actions);
   useEffect(() => {
     latest.current = actions;
   });
 
   useEffect(() => {
+    if (!enabled) return;
     let usesTab = false;
     const onPointerDown = () => {
       usesTab = false;
@@ -68,5 +70,5 @@ export function useShortcuts(actions: Record<ShortcutAction, () => void>): void 
       window.removeEventListener("pointerdown", onPointerDown);
       window.removeEventListener("keydown", onKeyDown);
     };
-  }, []);
+  }, [enabled]);
 }

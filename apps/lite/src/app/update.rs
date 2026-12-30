@@ -44,7 +44,7 @@ impl App {
             }
 
             Action::Open(route) => self.navigate(route),
-            Action::Back if self.player.is_some() => self.leave_player(),
+            Action::Back if self.film_here().is_some() => self.leave_player(),
             Action::Back => self.go_back(),
             Action::Reload => self.reload(),
             Action::ScrollRow(row, distance) => self.scrolls.by(ScrollId::Row(row), distance),

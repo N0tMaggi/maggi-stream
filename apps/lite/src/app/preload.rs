@@ -34,7 +34,7 @@ impl App {
             Some(Page::Item(detail)) => !detail.seasons.is_empty(),
             _ => false,
         };
-        if !shown || self.player.is_some() {
+        if !shown || self.film_here().is_some() {
             return self.window.stop_timer(Timer::Preload);
         }
         let status = self.preloader.status();

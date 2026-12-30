@@ -1,7 +1,6 @@
 import type { MediaItemDetails } from "@maggi-stream/core";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, type CSSProperties, type ReactNode } from "react";
-import { useParams, useSearchParams } from "react-router";
 import { useLocale } from "../../i18n/locale.ts";
 import { errorMessage } from "../../lib/errors.ts";
 import { usePlatform } from "../../platform/platform.ts";
@@ -11,13 +10,21 @@ import { mediaKey, useMediaQueries } from "../media/queries.ts";
 import { settingsStore, useSettings } from "../settings/store.ts";
 import type { PlaybackController } from "./controller.ts";
 import { leaveFullscreen } from "./fullscreen.ts";
+import type { FilmWindow } from "./PlayerLayer.tsx";
 import { PlayerView } from "./PlayerView.tsx";
 import { startRequest } from "./startRequest.ts";
 import { usePlayer } from "./usePlayer.ts";
 
-export function Component() {
+interface Props {
+  id: string;
+  /** Query of the address that has started the film. */
+  search: string;
+  film: FilmWindow;
+}
+
+/** Also plays while another page is shown, see `PlayerLayer`. */
+export default function PlayerPage({ id, search, film }: Props) {
   const { t } = useLocale();
-  const { id = "" } = useParams();
   const { kind } = usePlatform();
   const details = useQuery(useMediaQueries().item(id));
   const surface = useRef<HTMLDivElement>(null);
@@ -25,14 +32,20 @@ export function Component() {
   const queryClient = useQueryClient();
   const subtitleScale = useSettings((settings) => settings.playback.subtitleScale);
 
-  useStart(player?.controller ?? null, details.data);
+  useStart(player?.controller ?? null, details.data, search);
+
+  const { poppedOut, bringBack } = film;
+  const broken = details.isError || failed !== null;
+  useEffect(() => {
+    if (poppedOut && broken) bringBack();
+  }, [poppedOut, broken, bringBack]);
 
   // The desktop app shows the video behind the page.
   useEffect(() => {
-    if (kind !== "desktop") return;
+    if (kind !== "desktop" || poppedOut) return;
     document.documentElement.classList.add("video-behind");
     return () => document.documentElement.classList.remove("video-behind");
-  }, [kind]);
+  }, [kind, poppedOut]);
 
   useEffect(
     () => () => {
@@ -43,8 +56,8 @@ export function Component() {
   );
 
   return (
-    <main className={kind === "desktop" ? "group fixed inset-0 overflow-hidden" : "group fixed inset-0 overflow-hidden bg-bg"}>
-      <title>{`${details.data?.title ?? t.player.title} - maggi-stream`}</title>
+    <main hidden={poppedOut} className={kind === "desktop" ? "group fixed inset-0 overflow-hidden" : "group fixed inset-0 overflow-hidden bg-bg"}>
+      {!poppedOut && <title>{`${details.data?.title ?? t.player.title} - maggi-stream`}</title>}
       {/* On phones the picture moves above the settings, so that changes stay visible. */}
       <div
         ref={surface}
@@ -61,16 +74,16 @@ export function Component() {
         </Centered>
       )}
       {details.data && player && (
-        <PlayerView key={id} item={details.data} player={player} surface={surface} />
+        <PlayerView key={id} item={details.data} player={player} surface={surface} film={film} />
       )}
     </main>
   );
 }
 
 /** Starts playback once per title, no matter how often its details are refreshed. */
-function useStart(controller: PlaybackController | null, item: MediaItemDetails | undefined): void {
+function useStart(controller: PlaybackController | null, item: MediaItemDetails | undefined, search: string): void {
   const { preload } = usePlatform();
-  const [params] = useSearchParams();
+  const params = new URLSearchParams(search);
   const versionId = params.get("version");
   const start = params.get("start");
   const latest = useRef({ item, versionId, start });
@@ -95,7 +108,8 @@ function useStart(controller: PlaybackController | null, item: MediaItemDetails 
     return () => {
       cancelled = true;
     };
-  }, [controller, itemId, preload]);
+  // The address only changes for the same title when somebody starts it again.
+  }, [controller, itemId, preload, search]);
 }
 
 function Centered({ children }: { children: ReactNode }) {

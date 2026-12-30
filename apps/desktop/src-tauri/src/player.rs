@@ -9,6 +9,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak, mpsc};
 use maggi_media_keys::{MediaKey, MediaKeys, NowPlaying, Playback};
 use maggi_mpv::display::{self, NvidiaAdapter};
 use maggi_mpv::{MpvConfig, Player, PlayerEvent, PlayerState, Status};
+use maggi_pop_out::{PopOut, Screen};
 use maggi_preload::Preloader;
 use serde::Serialize;
 use tauri::ipc::Channel;
@@ -20,7 +21,7 @@ use crate::platform;
 use crate::surface::{self, Insets, Surface};
 
 #[derive(Debug, Clone, Serialize)]
-#[serde(tag = "type", rename_all = "lowercase")]
+#[serde(tag = "type", rename_all = "camelCase")]
 pub enum PageEvent {
     State {
         state: PlayerState,
@@ -30,6 +31,10 @@ pub enum PageEvent {
     /// A media key, `play`, `pause`, `next` or `previous`.
     Key {
         key: &'static str,
+    },
+    /// Something has been done in the window of its own.
+    PopOut {
+        event: maggi_pop_out::Event,
     },
     /// mpv has ended without being asked to.
     Closed,
@@ -57,6 +62,9 @@ struct Active {
     /// Holds the player as well, so it goes first.
     captions: Option<Captions>,
     media_keys: Option<Arc<MediaKeys>>,
+    screen: Screen,
+    /// Has the surface inside while it exists. Dropped on the main thread only.
+    pop_out: Option<PopOut>,
     /// Dropped on the main thread only.
     surface: Surface,
     monitor: isize,
@@ -99,11 +107,41 @@ impl PlayerHost {
     }
 
     pub fn show_media(&self, id: u32, playing: &NowPlaying) {
-        if let Some(active) = self.lock().as_ref().filter(|active| active.id == id)
-            && let Some(keys) = &active.media_keys
-        {
-            keys.show(playing);
+        if let Some(active) = self.lock().as_ref().filter(|active| active.id == id) {
+            active.screen.update(|view| view.next = playing.next);
+            if let Some(keys) = &active.media_keys {
+                keys.show(playing);
+            }
         }
+    }
+
+    /// Moves the film into a window of its own, or back into the app.
+    pub fn set_pop_out(&self, window: &WebviewWindow, id: u32, open: bool) {
+        let Ok(memory) = window.path().app_local_data_dir() else {
+            return;
+        };
+        let app = window.clone();
+        self.update(window, move |active| {
+            if active.id != id || active.pop_out.is_some() == open {
+                return;
+            }
+            active.pop_out = None;
+            if !open {
+                return;
+            }
+            let events = active.events.clone();
+            active.pop_out = PopOut::open(
+                active.surface.handle(),
+                &active.screen,
+                "maggi-stream",
+                memory.join("pop-out.json"),
+                move |event| pop_out_event(&app, &events, event),
+            );
+            if active.pop_out.is_none() {
+                let event = maggi_pop_out::Event::Return;
+                let _ = active.events.send(PageEvent::PopOut { event });
+            }
+        });
     }
 
     pub fn is_open(&self) -> bool {
@@ -140,6 +178,8 @@ impl PlayerHost {
         .map(Arc::new);
         // A player that is ending must not hold on to the keys of the next one.
         let status_keys = media_keys.as_ref().map(Arc::downgrade);
+        let screen = Screen::default();
+        let shown = screen.clone();
         let page = events.clone();
         let app = window.app_handle().clone();
         let started = self.start_mpv(window, surface.handle(), move |event| {
@@ -149,6 +189,7 @@ impl PlayerHost {
                         keys.set_playback(playback(state.status));
                     }
                     app.state::<Preloader>().observe(&state);
+                    shown.update(|view| show_state(view, &state));
                     PageEvent::State { state }
                 }
                 PlayerEvent::Closed => PageEvent::Closed,
@@ -178,6 +219,8 @@ impl PlayerHost {
             player: Arc::new(player),
             captions: None,
             media_keys,
+            screen,
+            pop_out: None,
             surface,
             monitor,
             events,
@@ -203,12 +246,14 @@ impl PlayerHost {
         if let Some(Active {
             player,
             captions,
+            pop_out,
             surface,
             ..
         }) = active
         {
             drop(captions);
             drop(player);
+            drop(pop_out);
             drop(surface);
         }
     }
@@ -229,12 +274,16 @@ impl PlayerHost {
         let scale = window.scale_factor().unwrap_or(1.0);
         let mut guard = self.lock();
         let Some(active) = guard.as_mut() else { return };
-        let size = active.surface.arrange(scale);
-        let monitor = surface::monitor(parent);
+        // The film may be on another monitor than the app.
+        let (place, size) = match &active.pop_out {
+            Some(pop_out) => (pop_out.id(), pop_out.size()),
+            None => (parent, active.surface.arrange(scale)),
+        };
+        let monitor = surface::monitor(place);
         let mut hdr = self.hdr.load(Ordering::Relaxed);
         if recheck_display || monitor != active.monitor {
             active.monitor = monitor;
-            let now = display::hdr_active(parent);
+            let now = display::hdr_active(place);
             if self.hdr.swap(now, Ordering::Relaxed) != now {
                 let _ = active.events.send(PageEvent::Capabilities);
             }
@@ -261,6 +310,7 @@ impl PlayerHost {
         let Some(Active {
             player,
             captions,
+            pop_out,
             surface,
             ..
         }) = active
@@ -270,7 +320,10 @@ impl PlayerHost {
         drop(captions);
         // mpv first, its window is a child of the surface.
         drop(player);
-        let _ = window.run_on_main_thread(move || drop(surface));
+        let _ = window.run_on_main_thread(move || {
+            drop(pop_out);
+            drop(surface);
+        });
     }
 
     fn start_mpv(
@@ -290,6 +343,34 @@ impl PlayerHost {
     fn lock(&self) -> MutexGuard<'_, Option<Active>> {
         self.active.lock().unwrap_or_else(PoisonError::into_inner)
     }
+}
+
+fn show_state(view: &mut maggi_pop_out::View, state: &PlayerState) {
+    view.playing = matches!(state.status, Status::Playing | Status::Buffering);
+    view.position = state.position_seconds;
+    view.duration = state.duration_seconds;
+    // Between two episodes the window keeps its shape.
+    if let Some(picture) = &state.picture {
+        view.aspect = Some(f64::from(picture.source.width) / f64::from(picture.source.height));
+    }
+}
+
+/// Runs on the main thread.
+fn pop_out_event(window: &WebviewWindow, page: &Channel<PageEvent>, event: maggi_pop_out::Event) {
+    match event {
+        maggi_pop_out::Event::Moved => {
+            let host = window.state::<PlayerHost>();
+            return host.window_changed(&window.as_ref().window(), false);
+        }
+        // The app may be minimised or behind other windows.
+        maggi_pop_out::Event::Return => {
+            let _ = window.unminimize();
+            let _ = window.set_focus();
+        }
+        _ => {}
+    }
+    // Fails only when the page is gone.
+    let _ = page.send(PageEvent::PopOut { event });
 }
 
 fn playback(status: Status) -> Playback {

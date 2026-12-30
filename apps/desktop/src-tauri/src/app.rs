@@ -35,6 +35,7 @@ pub fn run() -> tauri::Result<()> {
             player::player_enhance,
             player::player_compare,
             player::player_place,
+            player::player_pop_out,
             player::player_capabilities,
             player::player_stats,
             player::player_media,

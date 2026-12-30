@@ -52,7 +52,10 @@ impl App {
             Input::PointerDown(point) => self.pointer_down(point),
             Input::PointerUp(point) => self.pointer_up(point),
             Input::DoubleClick(point) => {
-                if self.player.is_some() && self.spot_at(point).is_none() && self.menus.is_empty() {
+                if self.film_here().is_some()
+                    && self.spot_at(point).is_none()
+                    && self.menus.is_empty()
+                {
                     // The first click has paused or resumed already.
                     self.perform(Action::Player(PlayerAction::TogglePlay));
                     self.perform(Action::Player(PlayerAction::Fullscreen));
@@ -61,7 +64,7 @@ impl App {
                 }
             }
             Input::RightClick(point) => {
-                if self.player.is_some() {
+                if self.film_here().is_some() {
                     let at = Rect::new(point.0, point.1, 0.0, 0.0);
                     self.perform(Action::OpenMenu(Menu::Picture, at));
                 }
@@ -102,7 +105,7 @@ impl App {
                 return Some((pane.id, hit));
             }
         }
-        if self.player.is_some() {
+        if self.film_here().is_some() {
             return None;
         }
         Some((PaneId::Page, self.page.hit(point)?))
@@ -122,7 +125,7 @@ impl App {
     }
 
     pub fn cursor(&self) -> Cursor {
-        if self.player.as_ref().is_some_and(|p| !p.controls_shown) && self.menus.is_empty() {
+        if self.film_here().is_some_and(|p| !p.controls_shown) && self.menus.is_empty() {
             return Cursor::Hidden;
         }
         let drag = self.drag.or_else(|| {
@@ -215,7 +218,7 @@ impl App {
             let drag = *drag;
             self.drag = Some(drag);
             self.slide(drag.slider, drag.fraction(point), false);
-        } else if spot.is_none() && self.player.is_some() {
+        } else if spot.is_none() && self.film_here().is_some() {
             self.video_pressed = true;
         }
     }
@@ -268,7 +271,7 @@ impl App {
                 _ => 0,
             });
             self.scrolls.by(id, notches * WHEEL_STEP);
-        } else if self.player.is_some() && self.spot_at(at).is_none() {
+        } else if self.film_here().is_some() && self.spot_at(at).is_none() {
             let step = f64::from(-notches) * 0.05;
             self.perform(Action::Player(PlayerAction::Louder(step)));
         }
@@ -304,7 +307,7 @@ impl App {
                 return;
             }
         }
-        if self.player.is_some() {
+        if self.film_here().is_some() {
             return self.player_key(key.code);
         }
         let page = self.size.1 * 0.8;
@@ -330,7 +333,7 @@ impl App {
     }
 
     fn character(&mut self, character: char) {
-        if self.menus.is_empty() && self.player.is_some() {
+        if self.menus.is_empty() && self.film_here().is_some() {
             self.player_character(character);
         }
     }
@@ -340,7 +343,7 @@ impl App {
         self.wake_controls();
         let pane = match self.focus {
             Some((pane, _)) if self.output(pane).is_some() => pane,
-            _ if self.player.is_none() => PaneId::Page,
+            _ if self.film_here().is_none() => PaneId::Page,
             _ => [PaneId::Center, PaneId::Panel, PaneId::Bar]
                 .into_iter()
                 .find(|id| self.output(*id).is_some())

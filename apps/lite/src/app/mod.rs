@@ -54,6 +54,8 @@ pub enum PaneId {
     Page,
     Divider,
     Stats,
+    /// The next episode, during the credits.
+    Offer,
     Top,
     Bar,
     Center,
@@ -211,6 +213,15 @@ impl App {
         }
     }
 
+    /// Another view fills the window now, nothing in it has the pointer or the keyboard.
+    pub fn focus_nothing(&mut self) {
+        self.focus = None;
+        self.hover = None;
+        self.pressed = None;
+        self.drag = None;
+        self.tip = None;
+    }
+
     pub fn redraw_pane(&mut self, id: PaneId) {
         if id == PaneId::Page {
             self.redraw_page(None);
@@ -245,7 +256,7 @@ impl App {
     /// The panes that should exist now, from bottom to top.
     fn wanted_panes(&self) -> Vec<(PaneId, Rect)> {
         let mut wanted = Vec::new();
-        if let Some(player) = &self.player {
+        if let Some(player) = self.film_here() {
             player.panes(self, &mut wanted);
         }
         for level in 0..self.menus.len() {
@@ -336,7 +347,7 @@ impl App {
     /// Paints a part of the main window.
     pub fn paint_page(&mut self, painter: &Painter, area: Place) {
         let (width, height) = (area.width, area.height);
-        if width <= 0 || height <= 0 || self.player.is_some() {
+        if width <= 0 || height <= 0 || self.film_here().is_some() {
             return;
         }
         let gfx = Rc::clone(&self.gfx);
@@ -418,6 +429,11 @@ impl App {
 
     pub fn measure(&self, text: &str, style: &crate::gfx::Style, width: f32) -> (f32, f32) {
         self.gfx.measure(text, style, width)
+    }
+
+    /// Of a button with an icon, before there is a frame to draw it.
+    pub fn button_width(&self, label: &str) -> f32 {
+        self.measure(label, &crate::ui::LABEL, f32::MAX).0 + 54.0
     }
 
     /// Whether `spot` has the keyboard focus, for the pane being drawn.

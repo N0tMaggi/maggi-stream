@@ -23,13 +23,13 @@ interface Props {
   onNext(): void;
   pictureOpen: boolean;
   onPicture(): void;
-  /** `null` where the browser has no picture in picture. */
-  onPictureInPicture: (() => void) | null;
+  /** Shows the film in a small window. `null` where that is not possible. */
+  onPopOut: { label: string; run(): void } | null;
   onMenuOpenChange(open: boolean): void;
 }
 
 export function ControlBar({
-  controller, captions, versions, next, onNext, pictureOpen, onPicture, onPictureInPicture, onMenuOpenChange,
+  controller, captions, versions, next, onNext, pictureOpen, onPicture, onPopOut, onMenuOpenChange,
 }: Props) {
   const { t } = useLocale();
   const status = usePlayback(controller, ({ player }) => player.status);
@@ -56,8 +56,8 @@ export function ControlBar({
         {source && <TracksMenu controller={controller} source={source} captions={captions} onOpenChange={onMenuOpenChange} />}
         {source && <PlaybackMenu controller={controller} source={source} versions={versions} onOpenChange={onMenuOpenChange} />}
         <IconButton label={t.picture.settings} active={pictureOpen} onClick={onPicture}><SlidersHorizontal /></IconButton>
-        {onPictureInPicture && (
-          <IconButton label={t.player.pictureInPicture} onClick={onPictureInPicture} className="max-sm:hidden"><PictureInPicture2 /></IconButton>
+        {onPopOut && (
+          <IconButton label={onPopOut.label} onClick={onPopOut.run} className="max-sm:hidden"><PictureInPicture2 /></IconButton>
         )}
         {fullscreenAvailable() && (
           <IconButton label={fullscreen ? t.player.leaveFullscreen : t.player.fullscreen} onClick={toggleFullscreen}>

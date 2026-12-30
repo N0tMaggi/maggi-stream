@@ -19,6 +19,7 @@
     "allow-player-enhance",
     "allow-player-compare",
     "allow-player-place",
+    "allow-player-pop-out",
     "allow-player-capabilities",
     "allow-player-stats",
     "allow-player-media",

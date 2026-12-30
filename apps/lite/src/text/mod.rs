@@ -127,6 +127,7 @@ pub struct Text {
     pub playback: &'static str,
     pub fullscreen: &'static str,
     pub leave_fullscreen: &'static str,
+    pub pop_out: &'static str,
     pub off: &'static str,
     pub on: &'static str,
     pub playback_failed: &'static str,

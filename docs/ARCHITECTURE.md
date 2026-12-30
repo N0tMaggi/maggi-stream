@@ -18,6 +18,7 @@ and never stores enhanced files.
 | `crates/jellyfin` | Jellyfin client and credential storage for the Rust apps |
 | `crates/captions` | Subtitles from the sound of a film, only in the standard Windows app |
 | `crates/media-keys` | Media keys and the media controls of Windows, for both desktop editions |
+| `crates/pop-out` | Small window for the film that stays in front, for both desktop editions on Windows |
 | `crates/preload` | Stores the next episodes of a series before they are played, for both desktop editions |
 | `crates/updates` | Finds, downloads and starts updates, for both desktop editions |
 | `tools/mock-jellyfin` | Fake Jellyfin server for development and tests |
@@ -66,6 +67,19 @@ with a list of them in `index.json`. One thread loads one file after the other:
 
 The page only learns which episodes are there, never where. Files are not encrypted and
 stay after signing out, until somebody deletes them in the settings.
+
+## A window of its own
+
+`crates/pop-out` opens a small window that stays in front, and moves the native window mpv
+draws into over to it with `SetParent`. mpv does not notice, so nothing loads again. The
+window belongs to the main thread of the app. It only reports what is done in it, and the
+app decides, so progress still reaches the server the usual way. Its controls are a second,
+transparent window above the film, because nothing can be drawn over mpv in the same one.
+
+In the standard app `PlayerLayer` keeps the player outside of the routes. While the film
+has its own window, the player stays in the page but hidden. The address `/play/:id`
+always brings the film back. In Lite, `App::film_here` says whether the film fills the
+main window.
 
 ## Subtitles from sound
 

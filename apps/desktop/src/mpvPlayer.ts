@@ -1,6 +1,6 @@
 import {
   DEFAULT_ENHANCE, type CaptionEvent, type CaptionLanguage, type EnhanceSettings, type MediaKey, type NowPlaying, type PlaybackProblem, type PlaybackSource, type PlayerBackend, type PlayerCapabilities,
-  type PlayerState, type PlayerStats, type RendererInfo, type SubtitleStyle,
+  type PlayerState, type PlayerStats, type PopOutEvent, type RendererInfo, type SubtitleStyle,
 } from "@maggi-stream/core";
 import { Channel, invoke } from "@tauri-apps/api/core";
 import { PlayerStartError, type PlayerStartProblem } from "../../web/src/platform/platform.ts";
@@ -8,11 +8,12 @@ import { toCaptionFilm } from "./captions.ts";
 import { call } from "./ipc.ts";
 import { LatestSender } from "./latest.ts";
 import { toMpvSource } from "./source.ts";
+import { isLinux } from "./system.ts";
 
 /** Same as `PlayerState`, with the words of mpv for errors. */
 type MpvState = Omit<PlayerState, "error"> & { error: string | null };
 
-type PageEvent = { type: "state"; state: MpvState } | { type: "capabilities" } | { type: "key"; key: MediaKey } | { type: "closed" };
+type PageEvent = { type: "state"; state: MpvState } | { type: "capabilities" } | { type: "key"; key: MediaKey } | { type: "popOut"; event: PopOutEvent } | { type: "closed" };
 
 type Control =
   | { type: "play" } | { type: "pause" }
@@ -88,6 +89,17 @@ export class MpvPlayer implements PlayerBackend {
   #captionJob: string | null = null;
   #captionStep: Promise<void> = Promise.resolve();
   #media: { playing: NowPlaying; onKey(key: MediaKey): void } | null = null;
+
+  #popOut = false;
+  #onPopOut: (event: PopOutEvent) => void = () => undefined;
+
+  /** The window managers of Linux do not let a window keep itself in front. */
+  readonly setPopOut = isLinux() ? undefined : (open: boolean, onEvent: (event: PopOutEvent) => void): void => {
+    this.#onPopOut = onEvent;
+    if (open === this.#popOut) return;
+    this.#popOut = open;
+    this.#showPopOut();
+  };
 
   constructor(options: MpvPlayerOptions = {}) {
     this.#options = options;
@@ -217,6 +229,7 @@ export class MpvPlayer implements PlayerBackend {
     this.#placeSubtitles();
     this.#volume.push(this.#state.volume);
     this.#showMedia();
+    if (this.#popOut) this.#showPopOut();
     await this.#control({ type: "muted", muted: this.#state.muted });
   }
 
@@ -241,6 +254,9 @@ export class MpvPlayer implements PlayerBackend {
       case "key":
         this.#media?.onKey(event.key);
         break;
+      case "popOut":
+        this.#onPopOut(event.event);
+        break;
       case "closed":
         void this.#close().catch(() => undefined);
         this.#update({ status: "error", error: "player-stopped" });
@@ -252,6 +268,8 @@ export class MpvPlayer implements PlayerBackend {
   #place(): void {
     if (!this.#host || this.#id === null) return;
     const { left, top, right, bottom } = this.#host.getBoundingClientRect();
+    // Hidden while the film has its own window. mpv must not have to draw into nothing.
+    if (right <= left || bottom <= top) return;
     const insets = { left, top, right: innerWidth - right, bottom: innerHeight - bottom, pageWidth: innerWidth };
     void this.#call("player_place", { insets }).catch(() => undefined);
   }
@@ -280,15 +298,19 @@ export class MpvPlayer implements PlayerBackend {
     return this.#captionStep;
   }
 
+  #showPopOut(): void {
+    void this.#call("player_pop_out", { open: this.#popOut }).catch(() => undefined);
+  }
+
   #showMedia(): void {
     if (this.#media) void this.#call("player_media", { ...this.#media.playing }).catch(() => undefined);
   }
 
   #placeSubtitles(): void {
-    const height = this.#host?.clientHeight;
-    if (!height) return;
     const { scale, coveredPixels } = this.#subtitleStyle;
-    this.#subtitles.push({ scale, raised: coveredPixels / height });
+    const height = this.#host?.clientHeight;
+    if (height) this.#subtitles.push({ scale, raised: coveredPixels / height });
+    else if (coveredPixels === 0) this.#subtitles.push({ scale, raised: 0 });
   }
 
   #update(change: Partial<PlayerState>): void {

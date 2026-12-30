@@ -1,6 +1,6 @@
 import {
   DEFAULT_ENHANCE, targetScale, type CaptionEvent, type CaptionLanguage, type EnhanceSettings, type MediaKey, type NowPlaying, type PictureSize, type PlaybackSource, type PlayerBackend, type PlayerCapabilities,
-  type PlayerState, type SubtitleStyle,
+  type PlayerState, type PopOutEvent, type SubtitleStyle,
 } from "@maggi-stream/core";
 
 const WIDTH = 1280;
@@ -27,6 +27,8 @@ export class FakePlayer implements PlayerBackend {
   onCaptions: (event: CaptionEvent) => void = () => undefined;
   media: NowPlaying | null = null;
   onKey: (key: MediaKey) => void = () => undefined;
+  poppedOut = false;
+  onPopOut: (event: PopOutEvent) => void = () => undefined;
   /** Number of following `load` calls that end in an error. */
   failures = 0;
   destroyed = false;
@@ -93,6 +95,10 @@ export class FakePlayer implements PlayerBackend {
   setMedia = (playing: NowPlaying, onKey: (key: MediaKey) => void) => {
     this.media = playing;
     this.onKey = onKey;
+  };
+  setPopOut = (open: boolean, onEvent: (event: PopOutEvent) => void) => {
+    this.poppedOut = open;
+    this.onPopOut = onEvent;
   };
   getState = () => this.state;
   subscribe = (listener: (state: PlayerState) => void) => {

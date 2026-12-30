@@ -13,7 +13,7 @@ mod windows;
 
 pub use frame::{Drag, Frame, Hit, Output, Target};
 pub use scroll::{ScrollId, Scrolls};
-pub use widgets::{ButtonKind, CONTROL_HEIGHT};
+pub use widgets::{ButtonKind, CONTROL_HEIGHT, LABEL};
 pub use window::{Cursor, Field, FieldEvent, Input, Key, KeyCode, Place, Timer, Zone};
 
 #[cfg(target_os = "linux")]

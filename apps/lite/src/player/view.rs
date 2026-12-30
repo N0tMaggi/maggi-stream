@@ -57,6 +57,16 @@ impl PlayerScreen {
             let bar = Rect::new(0.0, window.h - BAR - BUBBLE, left.w, BAR + BUBBLE);
             panes.push((PaneId::Bar, bar));
         }
+        if self.offers_next() {
+            let width = app.button_width(app.text.next_episode) + 44.0;
+            let place = Rect::new(
+                left.right() - width - 20.0,
+                window.h - BAR - BUBBLE - 44.0,
+                width,
+                40.0,
+            );
+            panes.push((PaneId::Offer, place));
+        }
         if let Some((width, height)) = self.center_size(app) {
             panes.push((PaneId::Center, left.center(width, height)));
         }
@@ -97,8 +107,24 @@ pub fn draw(app: &App, frame: &mut Frame<'_>, pane: PaneId, rect: Rect) {
         PaneId::Panel => panel(app, frame, rect),
         PaneId::Divider => divider(app, frame, rect),
         PaneId::Stats => stats(player, frame, rect),
+        PaneId::Offer => offer(frame, rect),
         PaneId::Page | PaneId::Menu(_) | PaneId::Tip => {}
     }
+}
+
+/// The next episode and a cross to get rid of the offer.
+fn offer(frame: &mut Frame<'_>, rect: Rect) {
+    let label = frame.text.next_episode;
+    let next = Action::Player(PlayerAction::Next);
+    let icon = Some(Icon::SkipForward);
+    let at = (rect.x, rect.y + (rect.h - CONTROL_HEIGHT) / 2.0);
+    let width = frame.button(at, label, icon, ButtonKind::Primary, next);
+    let place = Rect::new(rect.x + width + 4.0, at.1, CONTROL_HEIGHT, CONTROL_HEIGHT);
+    frame
+        .canvas
+        .fill_round(place, theme::RADIUS, theme::OVERLAY);
+    let hide = Action::Player(PlayerAction::HideOffer);
+    frame.icon_button(place, Icon::X, frame.text.close, hide, false);
 }
 
 fn top(app: &App, player: &PlayerScreen, frame: &mut Frame<'_>, rect: Rect) {
@@ -211,15 +237,26 @@ fn bar(app: &App, player: &PlayerScreen, frame: &mut Frame<'_>, mut rect: Rect) 
     } else {
         (Icon::Maximize, text.fullscreen)
     };
+    let fullscreen = (icon, tip, Action::Player(PlayerAction::Fullscreen), false);
+    let pop_out = (
+        Icon::PictureInPicture,
+        text.pop_out,
+        Action::Player(PlayerAction::PopOut),
+        false,
+    );
     for (icon, tip, action, active) in [
-        (icon, tip, Action::Player(PlayerAction::Fullscreen), false),
-        (
+        Some(fullscreen),
+        maggi_pop_out::AVAILABLE.then_some(pop_out),
+        Some((
             Icon::SlidersHorizontal,
             text.picture_settings,
             Action::Player(PlayerAction::TogglePanel),
             player.panel_shown,
-        ),
-    ] {
+        )),
+    ]
+    .into_iter()
+    .flatten()
+    {
         let place = line.take_right(40.0).center(36.0, 36.0);
         frame.icon_button(place, icon, tip, action, active);
     }

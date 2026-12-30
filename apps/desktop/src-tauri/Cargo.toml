@@ -18,6 +18,7 @@ tauri-build = { version = "2", default-features = false , features = [] }
 maggi-jellyfin.workspace = true
 maggi-media-keys.workspace = true
 maggi-mpv.workspace = true
+maggi-pop-out.workspace = true
 maggi-preload.workspace = true
 maggi-updates.workspace = true
 serde.workspace = true

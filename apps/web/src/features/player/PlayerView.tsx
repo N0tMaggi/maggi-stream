@@ -1,4 +1,4 @@
-import { ApiError, type MediaItemDetails } from "@maggi-stream/core";
+import { ApiError, type MediaItemDetails, type PopOutEvent } from "@maggi-stream/core";
 import { clsx } from "clsx";
 import { ArrowLeft, LoaderCircle } from "lucide-react";
 import { useEffect, useRef, useState, type RefObject } from "react";
@@ -19,11 +19,13 @@ import { copySettings } from "../enhance/presetFile.ts";
 import { usePicture } from "../enhance/usePicture.ts";
 import { useSettings } from "../settings/store.ts";
 import { WindowControlsSpace } from "../window/WindowControls.tsx";
-import { itemPath, playPath } from "../media/links.ts";
+import { itemPath } from "../media/links.ts";
 import { ControlBar } from "./ControlBar.tsx";
 import { EndScreen } from "./EndScreen.tsx";
-import { toggleFullscreen } from "./fullscreen.ts";
+import { leaveFullscreen, toggleFullscreen } from "./fullscreen.ts";
 import { pictureInPictureAvailable, togglePictureInPicture } from "./pictureInPicture.ts";
+import type { FilmWindow } from "./PlayerLayer.tsx";
+import { NextOffer } from "./NextOffer.tsx";
 import { neighbourRate } from "./rates.ts";
 import { useShortcuts } from "./shortcuts.ts";
 import { ShortcutsDialog } from "./ShortcutsDialog.tsx";
@@ -42,9 +44,10 @@ interface Props {
   item: MediaItemDetails;
   player: ReadyPlayer;
   surface: RefObject<HTMLDivElement | null>;
+  film: FilmWindow;
 }
 
-export function PlayerView({ item, player: { controller, capabilities }, surface }: Props) {
+export function PlayerView({ item, player: { controller, capabilities }, surface, film }: Props) {
   const navigate = useNavigate();
   const { key: historyKey } = useLocation();
   const toast = useToast();
@@ -82,10 +85,12 @@ export function PlayerView({ item, player: { controller, capabilities }, surface
 
   const { settings } = picture;
   useEffect(() => backend.setEnhance(settings), [backend, settings]);
-  useEffect(() => backend.setCompare(comparing ? split : null), [backend, comparing, split]);
+  const { poppedOut } = film;
+  // The line between the two halves cannot be moved in the small window.
+  useEffect(() => backend.setCompare(comparing && !poppedOut ? split : null), [backend, comparing, split, poppedOut]);
   useEffect(() => {
-    backend.setSubtitleStyle?.({ scale: subtitleScale, coveredPixels: idle ? 0 : (controlBar.current?.offsetHeight ?? 0) });
-  }, [backend, subtitleScale, idle]);
+    backend.setSubtitleStyle?.({ scale: subtitleScale, coveredPixels: idle || poppedOut ? 0 : (controlBar.current?.offsetHeight ?? 0) });
+  }, [backend, subtitleScale, idle, poppedOut]);
   useEffect(() => {
     if (fallback) toast(t.player.convertsNow);
   }, [fallback, toast, t]);
@@ -93,10 +98,10 @@ export function PlayerView({ item, player: { controller, capabilities }, surface
   // Without earlier pages in this tab, "back" would leave the app.
   const leave = () => void (historyKey === "default" ? navigate(itemPath(item), { replace: true }) : navigate(-1));
   const playNext = () => {
-    if (next) void navigate(playPath(next.id), { replace: true });
+    if (next) film.show(next.id);
   };
   const playPrevious = () => {
-    if (previous && backend.getState().positionSeconds < RESTART_AFTER) void navigate(playPath(previous.id), { replace: true });
+    if (previous && backend.getState().positionSeconds < RESTART_AFTER) film.show(previous.id);
     else controller.seek(0);
   };
   const copy = () => {
@@ -134,6 +139,39 @@ export function PlayerView({ item, player: { controller, capabilities }, surface
     changeVolume(backend, (muted ? 0 : volume) + change);
   };
 
+  const onPopOutEvent = (event: PopOutEvent) => {
+    switch (event.type) {
+      case "togglePlay": return controller.togglePlay();
+      case "toggleMute": return toggleMute(backend);
+      case "skip": return controller.skip(event.seconds);
+      case "seek": return controller.seek(event.seconds);
+      case "louder": return adjustVolume(event.change);
+      case "next": return playNext();
+      case "return": return film.bringBack();
+      case "close": return film.close();
+    }
+  };
+  const latestPopOut = useRef(onPopOutEvent);
+  useEffect(() => {
+    latestPopOut.current = onPopOutEvent;
+  });
+  useEffect(() => backend.setPopOut?.(poppedOut, (event) => latestPopOut.current(event)), [backend, poppedOut]);
+  // The small window has no room for an explanation.
+  const { bringBack } = film;
+  useEffect(() => {
+    if (poppedOut && phase === "failed") bringBack();
+  }, [poppedOut, phase, bringBack]);
+
+  const popOut = () => {
+    if (backend.setPopOut) {
+      leaveFullscreen();
+      film.popOut();
+      leave();
+    } else if (pictureInPictureAvailable(surface.current)) {
+      void togglePictureInPicture(surface.current).catch(() => toast(t.player.pictureInPictureFailed));
+    }
+  };
+
   useShortcuts({
     play: () => controller.togglePlay(),
     back: () => controller.skip(-5),
@@ -144,6 +182,7 @@ export function PlayerView({ item, player: { controller, capabilities }, surface
     volumeDown: () => adjustVolume(-0.05),
     mute: () => toggleMute(backend),
     fullscreen: toggleFullscreen,
+    popOut,
     subtitles: toggleSubtitles,
     next: playNext,
     slower: () => changeRate(-1),
@@ -152,7 +191,7 @@ export function PlayerView({ item, player: { controller, capabilities }, surface
     compare: toggleCompare,
     stats: () => setStatsShown(!statsShown),
     help: () => setHelpOpen(true),
-  });
+  }, !poppedOut);
 
   useMediaKeys(controller, item, { next: next ? playNext : null, previous: playPrevious });
 
@@ -206,6 +245,14 @@ export function PlayerView({ item, player: { controller, capabilities }, surface
           <LoaderCircle aria-hidden className="size-10 animate-spin" />
         </div>
       )}
+      {next && (
+        <NextOffer
+          controller={controller}
+          next={next}
+          onNext={playNext}
+          className={clsx("absolute bottom-28 z-10 flex items-center gap-1", panelOpen ? "right-5 sm:right-[calc(var(--panel-width)+1.25rem)]" : "right-5")}
+        />
+      )}
       {phase === "failed" && <Failure controller={controller} onLeave={leave} />}
       {ended && <EndScreen next={next} onNext={playNext} onReplay={() => controller.togglePlay()} onLeave={leave} />}
 
@@ -225,9 +272,9 @@ export function PlayerView({ item, player: { controller, capabilities }, surface
           onNext={playNext}
           pictureOpen={panelOpen}
           onPicture={() => setPanelOpen(!panelOpen)}
-          onPictureInPicture={
-            pictureInPictureAvailable(surface.current)
-              ? () => void togglePictureInPicture(surface.current).catch(() => toast(t.player.pictureInPictureFailed))
+          onPopOut={
+            backend.setPopOut || pictureInPictureAvailable(surface.current)
+              ? { label: backend.setPopOut ? t.player.popOut : t.player.pictureInPicture, run: popOut }
               : null
           }
           onMenuOpenChange={setMenuOpen}

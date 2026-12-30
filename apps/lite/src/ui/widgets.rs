@@ -6,7 +6,7 @@ use super::theme;
 use super::window::Field;
 
 pub const CONTROL_HEIGHT: f32 = 36.0;
-const LABEL: Style = Style::new(14.0, theme::TEXT).weight(Weight::Medium);
+pub const LABEL: Style = Style::new(14.0, theme::TEXT).weight(Weight::Medium);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ButtonKind {

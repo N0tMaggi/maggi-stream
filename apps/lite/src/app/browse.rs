@@ -261,7 +261,10 @@ impl App {
     /// After the player, unless the user has gone somewhere else already.
     pub fn show_page_again(&mut self) {
         let released = |browse: &Browse| matches!(browse.page, Page::Released);
-        if self.player.is_none() && !self.quitting && self.browse.as_ref().is_some_and(released) {
+        if self.film_here().is_none()
+            && !self.quitting
+            && self.browse.as_ref().is_some_and(released)
+        {
             self.reload();
         }
     }

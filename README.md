@@ -37,6 +37,28 @@ On Windows the media keys of keyboards and headsets work in both editions, also 
 another window is in front: play, pause, next episode, and previous. The key for the
 previous title starts the film again, or goes to the episode before in the first ten seconds.
 
+## A window of its own
+
+On Windows, both editions can move the film into a small window that stays in front of
+everything else, while you go on browsing. Press **O** in the player, or use the button next to
+full screen. The film goes on without loading again.
+
+- Drag the window anywhere, and pull at its edges to change its size. It keeps the shape
+  of the film, and its place for the next time.
+- The controls appear under the pointer. The keys of the player work too, after a click
+  on the window: Space, the arrows, J, K, L, M and N.
+- **O**, Escape, a double click or the button in the top left corner bring the film back.
+  So does playing any title in the app.
+- The next episode starts in the same window.
+
+Games in exclusive full screen cover the window. Borderless full screen usually does not.
+
+## The next episode
+
+Shortly before an episode ends, a button in the corner goes straight to the next one, so you
+can skip the credits. At the end the next one starts by itself after a few seconds.
+You can turn that off under **Settings > Playback**.
+
 ## Episodes that load early
 
 For slow or shaky connections, both editions can store the next one to three episodes on

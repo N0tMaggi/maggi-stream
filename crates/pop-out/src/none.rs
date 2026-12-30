@@ -26,3 +26,8 @@ impl PopOut {
 }
 
 pub fn view_changed(_window: isize) {}
+
+/// Like on Windows, where dropping it moves the film back.
+impl Drop for PopOut {
+    fn drop(&mut self) {}
+}

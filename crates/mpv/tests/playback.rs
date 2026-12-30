@@ -100,6 +100,10 @@ fn start(
         let _ = sender.send(event);
     })
     .unwrap();
+    // The computers of GitHub have no sound server, and looking for one sometimes never ends
+    // in the library of PipeWire 1.6.
+    #[cfg(target_os = "linux")]
+    player.mpv().set("ao", "alsa").unwrap();
     // Keeps the windows of the test in the background, where mpv can do that.
     let _ = player.mpv().set("focus-on", "never");
     player.mpv().set("border", false).unwrap();

@@ -2,7 +2,7 @@ import { useEffect, useRef } from "react";
 
 export type ShortcutAction =
   | "play" | "back" | "forward" | "backLong" | "forwardLong" | "volumeUp" | "volumeDown" | "mute" | "fullscreen"
-  | "popOut" | "subtitles" | "next" | "slower" | "faster" | "picture" | "compare" | "stats" | "help";
+  | "popOut" | "subtitles" | "next" | "together" | "slower" | "faster" | "picture" | "compare" | "stats" | "help";
 
 interface Shortcut {
   action: ShortcutAction;
@@ -25,6 +25,7 @@ export const SHORTCUTS: readonly Shortcut[] = [
   { action: "popOut", keys: ["o"], display: ["O"] },
   { action: "subtitles", keys: ["c"], display: ["C"] },
   { action: "next", keys: ["n"], display: ["N"] },
+  { action: "together", keys: ["g"], display: ["G"] },
   { action: "slower", keys: ["<"], display: ["<"] },
   { action: "faster", keys: [">"], display: [">"] },
   { action: "picture", keys: ["p"], display: ["P"] },

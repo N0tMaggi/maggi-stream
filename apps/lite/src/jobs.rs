@@ -2,7 +2,9 @@
 //! window thread with the whole app at hand.
 
 use std::sync::mpsc::{self, Sender};
+use std::sync::{Arc, Weak};
 use std::thread;
+use std::time::Duration;
 
 use crate::app::App;
 use crate::ui::wake;
@@ -59,8 +61,11 @@ type Task<T> = Box<dyn FnOnce(&T) + Send>;
 /// Owns a `T` on a thread of its own and works through tasks for it in order.
 /// Dropping the worker lets it finish what is waiting.
 pub struct Worker<T> {
-    tasks: Sender<Task<T>>,
+    tasks: Arc<Sender<Task<T>>>,
 }
+
+/// Reaches a worker from any thread without keeping it alive.
+pub struct Link<T>(Weak<Sender<Task<T>>>);
 
 impl<T: 'static> Worker<T> {
     /// `create` reports a failure itself. `ended` runs after `T` is dropped.
@@ -78,12 +83,41 @@ impl<T: 'static> Worker<T> {
             }
             ended();
         });
-        Self { tasks }
+        Self {
+            tasks: Arc::new(tasks),
+        }
     }
 
     pub fn run(&self, task: impl FnOnce(&T) + Send + 'static) {
         // Fails only when `create` has failed, which has been reported then.
         let _ = self.tasks.send(Box::new(task));
+    }
+
+    pub fn link(&self) -> Link<T> {
+        Link(Arc::downgrade(&self.tasks))
+    }
+}
+
+impl<T: 'static> Link<T> {
+    /// Does nothing once the worker is gone.
+    pub fn run(&self, task: impl FnOnce(&T) + Send + 'static) {
+        if let Some(tasks) = self.0.upgrade() {
+            let _ = tasks.send(Box::new(task));
+        }
+    }
+
+    /// Waits for the answer, but not longer than `patience`.
+    pub fn ask<A: Send + 'static>(
+        &self,
+        question: impl FnOnce(&T) -> A + Send + 'static,
+        patience: Duration,
+    ) -> Option<A> {
+        let (sender, answer) = mpsc::sync_channel(1);
+        self.run(move |owned| {
+            // Nobody waits any more when it took too long.
+            let _ = sender.try_send(question(owned));
+        });
+        answer.recv_timeout(patience).ok()
     }
 }
 
@@ -110,5 +144,32 @@ mod tests {
         }
         drop((worker, sender));
         assert_eq!(results.iter().collect::<Vec<_>>(), [5, 10, 15, -1]);
+    }
+
+    #[test]
+    fn a_link_does_not_keep_its_worker_alive() {
+        let (ended, end) = mpsc::channel::<()>();
+        let worker = Worker::start("test", || Some(5), move || drop(ended));
+        let link = worker.link();
+        let patience = Duration::from_secs(5);
+        assert_eq!(link.ask(|value| value * 2, patience), Some(10));
+        drop(worker);
+        assert_eq!(
+            end.recv_timeout(patience),
+            Err(mpsc::RecvTimeoutError::Disconnected)
+        );
+        assert_eq!(link.ask(|value| value * 2, patience), None);
+    }
+
+    #[test]
+    fn a_link_does_not_wait_for_a_busy_worker() {
+        let worker = Worker::start("test", || Some(5), || {});
+        let (sender, busy) = mpsc::channel::<()>();
+        worker.run(move |_| {
+            // Ends when the other side is dropped.
+            let _ = busy.recv();
+        });
+        assert_eq!(worker.link().ask(|value| *value, Duration::ZERO), None);
+        drop(sender);
     }
 }

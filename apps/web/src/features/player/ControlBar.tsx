@@ -1,14 +1,15 @@
-import type { MediaItem, MediaVersion } from "@maggi-stream/core";
+import type { MediaVersion } from "@maggi-stream/core";
 import {
-  Maximize, Minimize, Pause, PictureInPicture2, Play, RotateCcw, RotateCw, SkipForward, SlidersHorizontal, Volume1, Volume2, VolumeX,
+  Maximize, Minimize, Pause, PictureInPicture2, Play, RotateCcw, RotateCw, SkipForward, SlidersHorizontal, Users, Volume1, Volume2, VolumeX,
 } from "lucide-react";
 import { PictureSizeText } from "../enhance/PictureSizeText.tsx";
 import { useLocale } from "../../i18n/locale.ts";
 import { formatTime } from "../../lib/format.ts";
 import { IconButton } from "../../ui/Button.tsx";
 import { Slider } from "../../ui/Slider.tsx";
+import { peopleIn } from "../together/people.ts";
 import type { CaptionControls } from "../captions/useCaptions.ts";
-import type { PlaybackController } from "./controller.ts";
+import { isRunning, type PlaybackController } from "./controller.ts";
 import { fullscreenAvailable, toggleFullscreen, useFullscreen } from "./fullscreen.ts";
 import { PlaybackMenu, TracksMenu } from "./PlaybackMenus.tsx";
 import { SeekBar } from "./SeekBar.tsx";
@@ -19,24 +20,27 @@ interface Props {
   controller: PlaybackController;
   captions: CaptionControls;
   versions: readonly MediaVersion[];
-  next: MediaItem | null;
+  /** `null` when nothing follows. */
+  nextLabel: string | null;
   onNext(): void;
   pictureOpen: boolean;
   onPicture(): void;
+  /** `null` where nobody can watch together. */
+  onTogether: (() => void) | null;
   /** Shows the film in a small window. `null` where that is not possible. */
   onPopOut: { label: string; run(): void } | null;
   onMenuOpenChange(open: boolean): void;
 }
 
 export function ControlBar({
-  controller, captions, versions, next, onNext, pictureOpen, onPicture, onPopOut, onMenuOpenChange,
+  controller, captions, versions, nextLabel, onNext, pictureOpen, onPicture, onTogether, onPopOut, onMenuOpenChange,
 }: Props) {
-  const { t } = useLocale();
-  const status = usePlayback(controller, ({ player }) => player.status);
+  const { t, format } = useLocale();
+  const active = usePlayback(controller, isRunning);
+  const people = usePlayback(controller, ({ group }) => (group?.group ? peopleIn(group.group).length : null));
   const source = usePlayback(controller, (snapshot) => snapshot.source);
   const size = usePlayback(controller, ({ player }) => player.picture);
   const fullscreen = useFullscreen();
-  const active = status === "playing" || status === "buffering";
 
   return (
     <div className="@container bg-bg/85 px-3 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:px-5">
@@ -47,7 +51,7 @@ export function ControlBar({
         </IconButton>
         <IconButton label={t.player.backSeconds(10)} onClick={() => controller.skip(-10)} className="max-sm:hidden"><RotateCcw /></IconButton>
         <IconButton label={t.player.forwardSeconds(10)} onClick={() => controller.skip(10)} className="max-sm:hidden"><RotateCw /></IconButton>
-        {next && <IconButton label={t.player.nextEpisodeTitle(next.title)} onClick={onNext}><SkipForward /></IconButton>}
+        {nextLabel && <IconButton label={nextLabel} onClick={onNext}><SkipForward /></IconButton>}
         <Volume controller={controller} />
         <Time controller={controller} />
         <div className="flex-1" />
@@ -55,6 +59,16 @@ export function ControlBar({
         {size && <div className="mr-2 @max-2xl:hidden"><PictureSizeText picture={size} /></div>}
         {source && <TracksMenu controller={controller} source={source} captions={captions} onOpenChange={onMenuOpenChange} />}
         {source && <PlaybackMenu controller={controller} source={source} versions={versions} onOpenChange={onMenuOpenChange} />}
+        {onTogether && (
+          <IconButton
+            label={people === null ? t.together.title : t.together.titleInGroup(format.number(people))}
+            aria-haspopup="dialog"
+            onClick={onTogether}
+            className={people === null ? undefined : "text-accent!"}
+          >
+            <Users />
+          </IconButton>
+        )}
         <IconButton label={t.picture.settings} active={pictureOpen} onClick={onPicture}><SlidersHorizontal /></IconButton>
         {onPopOut && (
           <IconButton label={onPopOut.label} onClick={onPopOut.run} className="max-sm:hidden"><PictureInPicture2 /></IconButton>

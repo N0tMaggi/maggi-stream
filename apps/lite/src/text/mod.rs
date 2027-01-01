@@ -8,7 +8,9 @@ mod en;
 mod errors;
 mod picture;
 
-pub use errors::{address_error, address_warning, connect_error, server_error, sign_in_error};
+pub use errors::{
+    address_error, address_warning, connect_error, server_error, sign_in_error, together_problem,
+};
 use serde::{Deserialize, Serialize};
 
 use crate::ui::speaks_german;
@@ -230,6 +232,38 @@ pub struct Text {
     pub preload_no_connection: &'static str,
     pub preload_no_disk: &'static str,
 
+    // Watching together
+    pub together: &'static str,
+    pub together_hint: &'static str,
+    /// Gets the name of the user.
+    pub together_group_name: Format1,
+    pub together_create: &'static str,
+    pub together_creating: &'static str,
+    pub together_groups: &'static str,
+    pub together_refresh: &'static str,
+    pub together_none: &'static str,
+    pub together_join: &'static str,
+    pub together_joining: &'static str,
+    pub together_people: &'static str,
+    /// Somebody with more than one device in the group.
+    pub together_devices: fn(&str, u32) -> String,
+    pub together_idle: &'static str,
+    pub together_waiting: &'static str,
+    pub together_paused: &'static str,
+    pub together_playing: &'static str,
+    pub together_lost: &'static str,
+    pub together_without_you: &'static str,
+    pub together_start: &'static str,
+    pub together_follow: &'static str,
+    pub together_leave: &'static str,
+    pub together_joined: Format1,
+    pub together_left: Format1,
+    pub together_not_allowed: &'static str,
+    pub together_gone: &'static str,
+    pub together_no_access: &'static str,
+    pub together_no_connection: &'static str,
+    pub together_unknown: &'static str,
+
     // Errors
     pub address_empty: &'static str,
     pub address_scheme: &'static str,
@@ -255,6 +289,17 @@ mod tests {
     use maggi_mpv::enhance::built_in_presets;
 
     use super::*;
+
+    #[test]
+    fn a_group_is_named_after_its_user() {
+        let name = |language: Language, user| (language.text().together_group_name)(user);
+        assert_eq!(name(Language::German, "Mia"), "Mias Gruppe");
+        assert_eq!(name(Language::German, "Jonas"), "Jonas’ Gruppe");
+        assert_eq!(name(Language::German, "Max"), "Max’ Gruppe");
+        assert_eq!(name(Language::German, ""), "Gruppe");
+        assert_eq!(name(Language::English, "Jonas"), "Jonas’s group");
+        assert_eq!(name(Language::English, ""), "Group");
+    }
 
     #[test]
     fn presets_have_a_text_in_both_languages() {

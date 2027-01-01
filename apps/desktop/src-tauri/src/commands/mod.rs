@@ -5,5 +5,6 @@ pub mod captions;
 pub mod jellyfin;
 pub mod player;
 pub mod preload;
+pub mod together;
 pub mod updates;
 pub mod window;

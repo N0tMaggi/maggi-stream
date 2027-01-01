@@ -17,11 +17,14 @@ import { PictureContextMenu } from "../enhance/PictureContextMenu.tsx";
 import { PicturePanel } from "../enhance/PicturePanel.tsx";
 import { copySettings } from "../enhance/presetFile.ts";
 import { usePicture } from "../enhance/usePicture.ts";
+import { GroupOverlay } from "../together/GroupOverlay.tsx";
+import { TogetherDialog } from "../together/TogetherDialog.tsx";
 import { useSettings } from "../settings/store.ts";
 import { WindowControlsSpace } from "../window/WindowControls.tsx";
 import { itemPath } from "../media/links.ts";
 import { ControlBar } from "./ControlBar.tsx";
 import { EndScreen } from "./EndScreen.tsx";
+import { isBusy } from "./controller.ts";
 import { leaveFullscreen, toggleFullscreen } from "./fullscreen.ts";
 import { pictureInPictureAvailable, togglePictureInPicture } from "./pictureInPicture.ts";
 import type { FilmWindow } from "./PlayerLayer.tsx";
@@ -61,7 +64,11 @@ export function PlayerView({ item, player: { controller, capabilities }, surface
 
   const size = usePlayback(controller, ({ player }) => player.picture);
 
-  const { captions: captionModel } = usePlatform();
+  const { captions: captionModel, together } = usePlatform();
+  const group = usePlayback(controller, (snapshot) => snapshot.group);
+  const inGroup = usePlayback(controller, (snapshot) => snapshot.inGroup);
+  const waiting = usePlayback(controller, (snapshot) => snapshot.waiting);
+  const busy = usePlayback(controller, isBusy);
   const captions = useCaptions(controller, source, item);
   const aspect = useAspect(controller);
   const picture = usePicture({ itemId: item.id, seriesId: item.seriesId }, capabilities);
@@ -71,6 +78,7 @@ export function PlayerView({ item, player: { controller, capabilities }, surface
   const [statsShown, setStatsShown] = useState(false);
   const [panelOpen, setPanelOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
+  const [togetherOpen, setTogetherOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const keyboard = useKeyboardFocus();
 
@@ -78,10 +86,14 @@ export function PlayerView({ item, player: { controller, capabilities }, surface
   const controlBar = useRef<HTMLDivElement>(null);
   const subtitleScale = useSettings((state) => state.playback.subtitleScale);
 
-  const next = useEpisodeBeside(item, 1);
+  const episodeAfter = useEpisodeBeside(item, 1);
   const previous = useEpisodeBeside(item, -1);
+  // In a group its list decides. An official app may have shuffled it, so nobody knows the title.
+  const next = group ? null : episodeAfter;
+  const hasNext = group ? group.hasNext : next !== null;
+  const nextLabel = !hasNext ? null : next ? t.player.nextEpisodeTitle(next.title) : t.player.nextEpisode;
   const ended = status === "ended" && phase === "ready" && source?.itemId === item.id;
-  const { idle, wake, sleep } = useIdle(status !== "playing" || menuOpen || panelOpen || helpOpen || captions.asking !== null || keyboard.focused);
+  const { idle, wake, sleep } = useIdle(status !== "playing" || menuOpen || panelOpen || helpOpen || togetherOpen || captions.asking !== null || keyboard.focused);
 
   const { settings } = picture;
   useEffect(() => backend.setEnhance(settings), [backend, settings]);
@@ -98,11 +110,12 @@ export function PlayerView({ item, player: { controller, capabilities }, surface
   // Without earlier pages in this tab, "back" would leave the app.
   const leave = () => void (historyKey === "default" ? navigate(itemPath(item), { replace: true }) : navigate(-1));
   const playNext = () => {
-    if (next) film.show(next.id);
+    if (!controller.ask({ type: "next" }) && next) film.show(next.id);
   };
   const playPrevious = () => {
-    if (previous && backend.getState().positionSeconds < RESTART_AFTER) film.show(previous.id);
-    else controller.seek(0);
+    const canGoBack = (group ? group.hasPrevious : previous !== null) && backend.getState().positionSeconds < RESTART_AFTER;
+    if (!canGoBack) controller.seek(0);
+    else if (!controller.ask({ type: "previous" }) && previous) film.show(previous.id);
   };
   const copy = () => {
     copySettings(picture.preset ? pictureText.preset(picture.preset).name : t.presets.custom, settings).then(
@@ -130,6 +143,7 @@ export function PlayerView({ item, player: { controller, capabilities }, surface
     else toast(t.player.noSubtitles);
   };
   const changeRate = (direction: 1 | -1) => {
+    if (group) return toast(t.together.sameSpeed);
     const rate = neighbourRate(backend.getState().rate, direction);
     backend.setRate(rate);
     toast(t.player.speedChanged(`${format.number(rate)}×`));
@@ -185,6 +199,7 @@ export function PlayerView({ item, player: { controller, capabilities }, surface
     popOut,
     subtitles: toggleSubtitles,
     next: playNext,
+    together: () => together && setTogetherOpen(true),
     slower: () => changeRate(-1),
     faster: () => changeRate(1),
     picture: () => setPanelOpen(!panelOpen),
@@ -193,7 +208,7 @@ export function PlayerView({ item, player: { controller, capabilities }, surface
     help: () => setHelpOpen(true),
   }, !poppedOut);
 
-  useMediaKeys(controller, item, { next: next ? playNext : null, previous: playPrevious });
+  useMediaKeys(controller, item, { next: hasNext ? playNext : null, previous: playPrevious });
 
   const onSurfaceClick = () => {
     if (pointerType.current === "mouse") controller.togglePlay();
@@ -201,7 +216,6 @@ export function PlayerView({ item, player: { controller, capabilities }, surface
     else sleep();
   };
 
-  const busy = phase === "loading" || (phase === "ready" && (status === "loading" || status === "buffering"));
   const barClass = clsx(
     "absolute left-0 z-20 transition-opacity",
     panelOpen ? "right-0 sm:right-(--panel-width)" : "right-0",
@@ -245,16 +259,25 @@ export function PlayerView({ item, player: { controller, capabilities }, surface
           <LoaderCircle aria-hidden className="size-10 animate-spin" />
         </div>
       )}
-      {next && (
+      {nextLabel && (
         <NextOffer
           controller={controller}
-          next={next}
+          label={nextLabel}
           onNext={playNext}
           className={clsx("absolute bottom-28 z-10 flex items-center gap-1", panelOpen ? "right-5 sm:right-[calc(var(--panel-width)+1.25rem)]" : "right-5")}
         />
       )}
       {phase === "failed" && <Failure controller={controller} onLeave={leave} />}
-      {ended && <EndScreen next={next} onNext={playNext} onReplay={() => controller.togglePlay()} onLeave={leave} />}
+      {/* The next episode must not start for everybody just because this film is over. */}
+      {ended && <EndScreen hasNext={hasNext} next={next} countdown={!inGroup} onNext={playNext} onReplay={() => controller.togglePlay()} onLeave={leave} />}
+      {group && phase !== "failed" && (
+        <GroupOverlay
+          connected={group.connected}
+          waiting={waiting && !ended}
+          onStart={() => controller.ask({ type: "play" })}
+          onLeave={() => together?.leave()}
+        />
+      )}
 
       <header className={clsx(barClass, "top-0 flex h-14 items-center gap-2 bg-bg/85 px-3 sm:px-5")}>
         <IconButton label={t.player.back} onClick={leave}><ArrowLeft /></IconButton>
@@ -268,10 +291,11 @@ export function PlayerView({ item, player: { controller, capabilities }, surface
           controller={controller}
           captions={captions}
           versions={item.versions}
-          next={next}
+          nextLabel={nextLabel}
           onNext={playNext}
           pictureOpen={panelOpen}
           onPicture={() => setPanelOpen(!panelOpen)}
+          onTogether={together && (() => setTogetherOpen(true))}
           onPopOut={
             backend.setPopOut || pictureInPictureAvailable(surface.current)
               ? { label: backend.setPopOut ? t.player.popOut : t.player.pictureInPicture, run: popOut }
@@ -292,6 +316,7 @@ export function PlayerView({ item, player: { controller, capabilities }, surface
         />
       )}
       {captionModel && <ModelDialog model={captionModel} open={captions.asking !== null} onDone={captions.onModel} />}
+      {together && <TogetherDialog together={together} open={togetherOpen} onOpenChange={setTogetherOpen} filmOpen />}
       <ShortcutsDialog open={helpOpen} onOpenChange={setHelpOpen} />
     </div>
   );

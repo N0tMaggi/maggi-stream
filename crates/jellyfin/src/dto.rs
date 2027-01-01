@@ -137,3 +137,13 @@ dto!(PlaybackInfoDto {
     play_session_id: String,
     error_code: Option<String>,
 });
+dto!(SyncPlayGroupDto {
+    group_id: String,
+    group_name: String,
+    state: String,
+    participants: Vec<String>,
+});
+dto!(UtcTimeDto {
+    request_reception_time: String,
+    response_transmission_time: String,
+});

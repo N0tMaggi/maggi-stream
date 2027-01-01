@@ -19,9 +19,9 @@ function Notice({ updates }: { updates: AppUpdates }) {
   const found = pathname === "/settings" ? null : update.announced;
   const canWait = update.step.name !== "downloading" && update.step.name !== "installing";
   return (
-    <div role="status" className="fixed right-4 bottom-4 z-20 max-w-[calc(100vw-2rem)]">
+    <div role="status" className="max-w-full">
       {found && (
-        <div className="w-88 max-w-full rounded-xl border border-border bg-surface p-4">
+        <div className="mt-3 w-88 max-w-full rounded-xl border border-border bg-surface p-4">
           <p className="text-sm font-medium">{t.updates.available(found.version)}</p>
           <div className="mt-0.5 text-sm text-muted"><UpdateText found={found} update={update} /></div>
           <div className="mt-3 flex flex-wrap gap-2 empty:hidden">

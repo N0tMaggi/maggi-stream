@@ -1,4 +1,5 @@
 use maggi_jellyfin::AddressError;
+use maggi_together::Problem as GroupProblem;
 use maggi_updates::Problem;
 use serde::Serialize;
 
@@ -7,7 +8,8 @@ pub type Result<T> = std::result::Result<T, CommandError>;
 /// Reaches the page as `{ code, message, detail }`, with the codes of `ApiError`
 /// or, from `connect_server`, one that starts with `address-`, or one that starts with
 /// `update-` when an update has failed, or one that starts with `captions-` when the model
-/// for subtitles could not be loaded, or `mpv-missing` and `mpv-too-old`. The page has
+/// for subtitles could not be loaded, or one that starts with `together-` when a group
+/// could not be listed or joined, or `mpv-missing` and `mpv-too-old`. The page has
 /// the texts for the codes; `message` is only for logs.
 #[derive(Debug, Clone, Serialize)]
 pub struct CommandError {
@@ -76,6 +78,19 @@ impl From<maggi_captions::Error> for CommandError {
             Some(Problem::Failed) => "unknown",
         };
         Self::new(code, error.to_string())
+    }
+}
+
+impl From<GroupProblem> for CommandError {
+    fn from(problem: GroupProblem) -> Self {
+        let code = match problem {
+            GroupProblem::NotAllowed => "together-not-allowed",
+            GroupProblem::GroupGone => "together-group-gone",
+            GroupProblem::NoLibraryAccess => "together-no-library-access",
+            GroupProblem::Connection => "together-connection",
+            GroupProblem::Unknown => "together-unknown",
+        };
+        Self::new(code, "The group did not work.")
     }
 }
 

@@ -1,26 +1,32 @@
 import type { Library } from "@maggi-stream/core";
 import { clsx } from "clsx";
-import { Clapperboard, Heart, House, Library as LibraryIcon, LogOut, Settings, Tv, UserRound, type LucideIcon } from "lucide-react";
+import { Clapperboard, Heart, House, Library as LibraryIcon, LogOut, Settings, Tv, UserRound, Users, type LucideIcon } from "lucide-react";
 import { useState } from "react";
 import { NavLink } from "react-router";
 import { useLocale } from "../../i18n/locale.ts";
-import { useApi } from "../../platform/platform.ts";
+import { useApi, usePlatform, type Together } from "../../platform/platform.ts";
 import { IconButton } from "../../ui/Button.tsx";
 import { useConfig, useSignOut, useUser } from "../auth/session.ts";
 import { useLibraries } from "../media/queries.ts";
+import { peopleIn } from "../together/people.ts";
+import { useGroupStatus } from "../together/useGroupStatus.ts";
 
 const LIBRARY_ICONS: Record<Library["kind"], LucideIcon> = { movies: Clapperboard, series: Tv, mixed: LibraryIcon };
+
+const entryClass = "relative flex h-9 items-center gap-3 rounded-lg px-3 text-sm transition-colors";
 
 interface Props {
   collapsed?: boolean;
   /** Lets the mobile drawer close itself. */
   onNavigate?(): void;
+  onTogether(): void;
 }
 
-export function Sidebar({ collapsed = false, onNavigate }: Props) {
+export function Sidebar({ collapsed = false, onNavigate, onTogether }: Props) {
   const { t } = useLocale();
   const libraries = useLibraries();
   const config = useConfig();
+  const { together } = usePlatform();
 
   const item = (to: string, label: string, Icon: LucideIcon) => (
     <li key={to}>
@@ -31,7 +37,7 @@ export function Sidebar({ collapsed = false, onNavigate }: Props) {
         title={collapsed ? label : undefined}
         className={({ isActive }) =>
           clsx(
-            "relative flex h-9 items-center gap-3 rounded-lg px-3 text-sm transition-colors",
+            entryClass,
             isActive
               ? "bg-raised font-medium before:absolute before:inset-y-2 before:left-0 before:w-[3px] before:rounded-full before:bg-accent"
               : "text-text hover:bg-raised",
@@ -58,11 +64,32 @@ export function Sidebar({ collapsed = false, onNavigate }: Props) {
           {item("/", t.shell.home, House)}
           {libraries.data?.map(({ id, name, kind }) => item(`/library/${encodeURIComponent(id)}`, name, LIBRARY_ICONS[kind]))}
           {item("/favorites", t.shell.favorites, Heart)}
+          {together && <TogetherEntry together={together} collapsed={collapsed} onOpen={onTogether} />}
           {item("/settings", t.shell.settings, Settings)}
         </ul>
       </nav>
       <Account collapsed={collapsed} />
     </div>
+  );
+}
+
+function TogetherEntry({ together, collapsed, onOpen }: { together: Together; collapsed: boolean; onOpen(): void }) {
+  const { t, format } = useLocale();
+  const { group } = useGroupStatus(together);
+  const label = group ? t.together.titleInGroup(format.number(peopleIn(group).length)) : t.together.title;
+  return (
+    <li>
+      <button
+        type="button"
+        aria-haspopup="dialog"
+        onClick={onOpen}
+        title={collapsed ? label : undefined}
+        className={clsx(entryClass, "w-full text-left hover:bg-raised")}
+      >
+        <Users aria-hidden className={clsx("size-4 shrink-0", group && "text-accent")} />
+        <span className={collapsed ? "sr-only" : "truncate"}>{label}</span>
+      </button>
+    </li>
   );
 }
 

@@ -41,6 +41,13 @@
     "allow-preload-status",
     "allow-preload-season",
     "allow-remove-preloaded-season",
-    "allow-clear-preloaded"
+    "allow-clear-preloaded",
+    "allow-together-events",
+    "allow-together-groups",
+    "allow-create-group",
+    "allow-join-group",
+    "allow-leave-group",
+    "allow-group-request",
+    "allow-give-up-title"
   ]
 }

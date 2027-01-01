@@ -14,6 +14,8 @@ serde_json.workspace = true
 thiserror.workspace = true
 # The system's TLS stack and certificate store instead of a bundled one.
 ureq = { version = "3", default-features = false, features = ["gzip", "native-tls"] }
+# Only for the groups that watch together. The same TLS stack as above.
+tungstenite = { version = "0.30", default-features = false, features = ["handshake", "native-tls"] }
 
 [target.'cfg(windows)'.dependencies.windows-sys]
 workspace = true

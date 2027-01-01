@@ -98,7 +98,7 @@ pub fn player_load(
             .map(|(path, query)| client.url(&path, &query))
             .ok_or_else(|| CommandError::new("forbidden", "This address cannot be played."))
     };
-    let player = host.get(id)?;
+    let (player, group) = host.get_with_group(id)?;
     let url = resolve(&source.url)?;
     preloader.watching(&source.item_id);
     let file = source.original.and_then(|original| {
@@ -115,7 +115,11 @@ pub fn player_load(
             Subtitles::External { url } => SubtitleChoice::External(resolve(&url)?),
         },
     };
-    Ok(player.load(request)?)
+    Ok(
+        group.load(&player, &source.item_id, source.start_seconds, || {
+            player.load(request)
+        })?,
+    )
 }
 
 #[tauri::command(async)]

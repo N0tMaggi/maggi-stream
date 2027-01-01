@@ -5,7 +5,7 @@ import type { PictureScope } from "../features/enhance/pictureStore.ts";
 import type { SortValue } from "../features/library/filters.ts";
 import type { ShortcutAction } from "../features/player/shortcuts.ts";
 import { MAX_OWN_PRESETS } from "../features/settings/schema.ts";
-import type { AddressProblem, PreloadProblem, UpdateProblem } from "../platform/platform.ts";
+import type { AddressProblem, PreloadProblem, TogetherProblem, TogetherStatus, UpdateProblem } from "../platform/platform.ts";
 
 const number = new Intl.NumberFormat("en");
 
@@ -418,6 +418,7 @@ export const en = {
       popOut: "Own window",
       subtitles: "Subtitles on or off",
       next: "Next episode",
+      together: "Watch together",
       slower: "Slower",
       faster: "Faster",
       picture: "Picture settings",
@@ -469,6 +470,44 @@ export const en = {
       connection: "The connection is interrupted. It continues by itself.",
       disk: "The files could not be saved on this PC.",
     } satisfies Record<PreloadProblem, string>,
+  },
+
+  together: {
+    title: "Watch together",
+    titleInGroup: (people: string) => `Watch together (${people})`,
+    hint: "Everyone sees the same film at the same moment, each on their own device. Jellyfin calls this SyncPlay.",
+    groups: "Groups on this server",
+    noGroups: "There is no group yet. Create one, then others on this server can join.",
+    join: "Join",
+    joinGroup: (name: string) => `Join ${name}`,
+    newGroup: "New group",
+    name: "Name",
+    defaultName: (user: string) => `${user}'s group`,
+    create: "Create group",
+    createHint: "The film you have open becomes the film of the group.",
+    participants: "In the group",
+    devices: (count: number) => `${count} devices`,
+    states: {
+      idle: "Nothing chosen yet. Open a movie or an episode and it starts for everyone.",
+      waiting: "Waiting for the others",
+      paused: "Paused",
+      playing: "Playing",
+    } satisfies Record<TogetherStatus["state"], string>,
+    notConnected: "The connection to the group is interrupted. It comes back by itself.",
+    startAnyway: "Start anyway",
+    notFollowing: "The group goes on without you at the moment.",
+    follow: "Watch again",
+    leave: "Leave group",
+    joined: (name: string) => `${name} is watching too`,
+    left: (name: string) => `${name} has left`,
+    sameSpeed: "In a group, the film runs at the same speed for everyone.",
+    problems: {
+      "not-allowed": "Your account may not watch together, or may not create groups of its own. An administrator can allow this in Jellyfin in the settings of your user.",
+      "group-gone": "This group does not exist any more.",
+      "no-library-access": "Not everyone in the group has access to this title.",
+      connection: "The server does not respond. Check the connection and try again.",
+      unknown: "That did not work. Try again.",
+    } satisfies Record<TogetherProblem, string>,
   },
 
   findSubtitles: {

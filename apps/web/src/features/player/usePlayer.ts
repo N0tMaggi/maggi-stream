@@ -34,7 +34,7 @@ export function usePlayer(host: RefObject<HTMLElement | null>): { player: ReadyP
       const { volume, muted } = settingsStore.get();
       backend.setVolume(volume);
       backend.setMuted(muted);
-      controller = new PlaybackController(platform.api, backend);
+      controller = new PlaybackController(platform.api, backend, platform.together);
       setPlayer({ controller, capabilities });
     };
     start().catch((error: unknown) => {

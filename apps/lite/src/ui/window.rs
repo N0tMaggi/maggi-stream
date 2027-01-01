@@ -23,11 +23,19 @@ pub enum Timer {
     Report,
     /// Shows how far the episodes are that load early.
     Preload,
+    /// Looks again for groups that watch together.
+    Groups,
+    /// The group has been waiting long enough to say so.
+    Waiting,
+    /// Removes a short message.
+    Hint,
+    /// The group may jump again.
+    Jump,
     Quit,
 }
 
 #[cfg(windows)]
-pub const TIMERS: [Timer; 11] = [
+pub const TIMERS: [Timer; 15] = [
     Timer::Animation,
     Timer::Rest,
     Timer::SaveSettings,
@@ -38,6 +46,10 @@ pub const TIMERS: [Timer; 11] = [
     Timer::Updates,
     Timer::Report,
     Timer::Preload,
+    Timer::Groups,
+    Timer::Waiting,
+    Timer::Hint,
+    Timer::Jump,
     Timer::Quit,
 ];
 

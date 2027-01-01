@@ -42,6 +42,15 @@ pub fn full_title(item: &MediaItem, letter: char) -> String {
         .to_owned()
 }
 
+/// Cuts a name so that there is room for what stands beside it.
+pub fn short_name(name: &str) -> String {
+    const LONGEST: usize = 32;
+    match name.char_indices().nth(LONGEST) {
+        Some((end, _)) => format!("{}…", name[..end].trim_end()),
+        None => name.to_owned(),
+    }
+}
+
 /// At most `decimals` places, without trailing zeros.
 pub fn number(value: f64, decimals: usize, separator: char) -> String {
     let text = format!("{value:.decimals$}");
@@ -97,6 +106,13 @@ mod tests {
         assert_eq!(size(640 << 20, german), "640 MB");
         assert_eq!(size(20 << 30, german), "20 GB");
         assert_eq!(size((20 << 30) + (512 << 20), german), "20,5 GB");
+    }
+
+    #[test]
+    fn long_names_are_cut() {
+        assert_eq!(short_name("Mia"), "Mia");
+        assert_eq!(short_name(&"ß".repeat(32)), "ß".repeat(32));
+        assert_eq!(short_name(&"ß".repeat(33)), format!("{}…", "ß".repeat(32)));
     }
 
     #[test]

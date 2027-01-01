@@ -20,6 +20,7 @@ and never stores enhanced files.
 | `crates/media-keys` | Media keys and the media controls of Windows, for both desktop editions |
 | `crates/pop-out` | Small window for the film that stays in front, for both desktop editions on Windows |
 | `crates/preload` | Stores the next episodes of a series before they are played, for both desktop editions |
+| `crates/together` | Watches in step with others in the SyncPlay groups of Jellyfin, for both desktop editions |
 | `crates/updates` | Finds, downloads and starts updates, for both desktop editions |
 | `tools/mock-jellyfin` | Fake Jellyfin server for development and tests |
 
@@ -80,6 +81,27 @@ In the standard app `PlayerLayer` keeps the player outside of the routes. While 
 has its own window, the player stays in the page but hidden. The address `/play/:id`
 always brings the film back. In Lite, `App::film_here` says whether the film fills the
 main window.
+
+## Watching together
+
+`crates/together` is a member of a SyncPlay group on the Jellyfin server. The server decides
+what the group does and sends orders with a time. The crate moves the film of the app at that
+moment. What somebody does in the app goes to the group as a request and comes back as an
+order for everybody, so the apps do not move the film of a group themselves.
+
+- **Threads:** only while the app is in a group. One decides, one listens to the web socket,
+  one sends, and one compares the clock with that of the server. The deciding part
+  (`group.rs`, `player.rs`) has no threads and no clock, so the tests run it in simulated time.
+- **In step:** differences above 40 ms are made up with up to 5 % more or less speed, large
+  ones with a jump.
+- **Lost connection:** the app joins again by itself. Until then its film can be used alone.
+- **Silent server:** Jellyfin does not tell when it refuses a title because somebody in the
+  group may not see it. The crate notices by waiting for the answer.
+- **Proxy:** the web socket does not use a proxy from the environment, the other requests do.
+
+`tools/mock-jellyfin` has the same groups, can shift its clock, delay messages and cut
+connections, and brings a simulated viewer: `npm run together -w @maggi-stream/mock-jellyfin --
+--help`. The tests at the top of `crates/together/src/testing/mock.rs` run against it.
 
 ## Subtitles from sound
 

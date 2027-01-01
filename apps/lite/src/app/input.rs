@@ -443,6 +443,10 @@ impl App {
             _ => self.window.stop_timer(timer),
         }
         match timer {
+            Timer::Groups => self.look_for_groups(),
+            Timer::Waiting => self.show_waiting(),
+            Timer::Hint => self.hide_hint(),
+            Timer::Jump => self.next_jump(),
             Timer::Rest => self.rest(),
             Timer::SaveSettings => {
                 if self.store.save().is_err() {

@@ -12,7 +12,10 @@ mod map;
 mod media;
 mod playback;
 mod session;
+mod socket;
 mod store;
+mod sync_play;
+pub mod time;
 
 pub use address::{AddressError, ServerAddress};
 pub use client::{Client, Device, Method, ServerInfo};
@@ -27,4 +30,6 @@ pub use playback::{
     PlayMethod, PlaybackProgress, PlaybackRequest, PlaybackSource, Protocol, SubtitleSelection,
 };
 pub use session::{Session, Token};
+pub use socket::Socket;
 pub use store::{Saved, SessionStore};
+pub use sync_play::{SyncPlayCall, SyncPlayGroup, SyncPlayMoment, group_name};

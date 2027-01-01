@@ -8,6 +8,7 @@ mod action;
 pub mod browse;
 mod input;
 mod preload;
+mod together;
 mod update;
 mod updates;
 mod welcome;
@@ -21,8 +22,9 @@ use maggi_mpv::display::{self, NvidiaAdapter};
 use maggi_preload::{Preloader, Status as PreloadStatus};
 use maggi_updates::{Edition, Updates};
 
-pub use action::{Action, PlayerAction, Slider};
+pub use action::{Action, GroupAction, PlayerAction, Slider};
 pub use browse::Browse;
+pub use together::{Busy, Company, people, same_id};
 pub use updates::{Check, Step, Update};
 pub use welcome::Welcome;
 
@@ -60,6 +62,8 @@ pub enum PaneId {
     Bar,
     Center,
     Panel,
+    /// A short message about the group.
+    Hint,
     Menu(usize),
     Tip,
 }
@@ -100,6 +104,7 @@ pub struct App {
     pending_address: Option<String>,
     pub browse: Option<Browse>,
     pub player: Option<PlayerScreen>,
+    pub together: Company,
     /// How many players have been opened, the last number is the current one.
     pub players: u64,
     /// Surfaces of closed players, until their mpv has ended.
@@ -139,9 +144,11 @@ impl App {
         let scale = window.scale();
         let updates = Updates::load(store.folder().join("updates.json"), Edition::Lite);
         let gfx = Rc::new(Gfx::new()?);
+        let remote = Remote::new(sender, window.id());
         let mut app = Self {
             window,
-            remote: Remote::new(sender, window.id()),
+            together: Company::new(remote.clone()),
+            remote,
             jobs,
             fields: Fields::new(window, &gfx, scale),
             gfx,
@@ -185,6 +192,7 @@ impl App {
         app.window.set_timer(Timer::Updates, UPDATES_AFTER);
         app.configure_preload();
         app.preload_for_session();
+        app.together_for_session();
         if app.session.user().is_some() {
             app.open_browse();
         }
@@ -258,6 +266,9 @@ impl App {
         let mut wanted = Vec::new();
         if let Some(player) = self.film_here() {
             player.panes(self, &mut wanted);
+        }
+        if let Some(hint) = pages::together::hint_rect(self) {
+            wanted.push((PaneId::Hint, hint));
         }
         for level in 0..self.menus.len() {
             wanted.push((PaneId::Menu(level), self.menu_rect(level)));

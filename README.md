@@ -59,6 +59,21 @@ Shortly before an episode ends, a button in the corner goes straight to the next
 can skip the credits. At the end the next one starts by itself after a few seconds.
 You can turn that off under **Settings > Playback**.
 
+## Watch together
+
+In both PC editions you can watch a film in step with others, each on their own device. Press
+**G** in the player or click **Watch together**, create a group, and the others join it there.
+Jellyfin calls this SyncPlay, so somebody can also be in the group with the normal Jellyfin
+website or app.
+
+- Play, pause, jumps and the next episode apply to everybody. While somebody is still loading,
+  the others wait, or start anyway.
+- Volume, subtitles, audio track and picture settings stay your own.
+- Whoever closes the player stays in the group without holding up the others, and can watch
+  again at any time.
+- Everybody needs an account on the same Jellyfin server, with access to the film. Whether
+  somebody may create or join groups is set for each user in the dashboard of Jellyfin.
+
 ## Episodes that load early
 
 For slow or shaky connections, both editions can store the next one to three episodes on

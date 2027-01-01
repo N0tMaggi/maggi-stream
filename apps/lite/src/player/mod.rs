@@ -1,6 +1,7 @@
 //! Playing a title: mpv, the server and the controls. mpv only runs while the
 //! player is open.
 
+mod film;
 mod report;
 pub mod shortcuts;
 pub mod tracks;
@@ -9,6 +10,7 @@ pub mod view;
 #[cfg(windows)]
 use std::path::PathBuf;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use maggi_jellyfin::{
     Client, Error, ItemKind, MediaItem, MediaItemDetails, PlayMethod, PlaybackProgress,
@@ -23,11 +25,13 @@ use maggi_mpv::{
     SubtitleChoice, TrackKind, display,
 };
 use maggi_pop_out::{Event as PopOutEvent, PopOut, Screen};
+use maggi_together::FilmStatus;
 
+use self::film::MpvFilm;
 use self::report::{Report, Watch};
 use self::shortcuts::Shortcut;
 use crate::app::browse::Page;
-use crate::app::{Action, App, PaneId, PlayerAction};
+use crate::app::{Action, App, GroupAction, PaneId, PlayerAction, same_id};
 use crate::format;
 use crate::gfx::Rect;
 use crate::jobs::Worker;
@@ -35,7 +39,7 @@ use crate::menu::SPEEDS;
 use crate::picture::{self, Capabilities};
 use crate::settings::Settings;
 use crate::text::server_error;
-use crate::ui::{Cursor, KeyCode, Surface, Timer, set_cursor};
+use crate::ui::{Cursor, KeyCode, ScrollId, Surface, Timer, set_cursor};
 
 const IDLE: u32 = 3000;
 const REPORT_INTERVAL: u32 = 10_000;
@@ -43,7 +47,7 @@ const COUNTDOWN: u32 = 8;
 /// Most credits are at least this long, in seconds. `apps/web` has the same value.
 const BEFORE_END: f64 = 45.0;
 /// From here on, in seconds, the key for the previous title starts this one again.
-const RESTART_AFTER: f64 = 10.0;
+pub const RESTART_AFTER: f64 = 10.0;
 /// Below the bitrate of the file, so that Jellyfin converts it.
 const FALLBACK_BITRATE: u64 = 8_000_000;
 
@@ -51,6 +55,13 @@ pub enum Phase {
     Loading,
     Ready,
     Failed(String),
+}
+
+/// What is open at the right side.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Panel {
+    Picture,
+    Together,
 }
 
 pub struct PlayerScreen {
@@ -61,11 +72,15 @@ pub struct PlayerScreen {
     screen: Screen,
     surface: Option<Surface>,
     engine: Option<Worker<Player>>,
+    /// Tells the film handed to the group whether it is still the one that is loaded.
+    film: Arc<AtomicBool>,
     reporter: Worker<Client>,
     media_keys: Option<MediaKeys>,
     /// Counts the loads, so that an outdated answer is dropped.
     attempt: u64,
     pub details: Option<MediaItemDetails>,
+    /// Opened because the group watches it, not by a choice made here.
+    from_group: bool,
     pub next: Option<MediaItem>,
     previous: Option<MediaItem>,
     pub request: PlaybackRequest,
@@ -77,7 +92,7 @@ pub struct PlayerScreen {
     watch: Watch,
 
     pub controls_shown: bool,
-    pub panel_shown: bool,
+    pub panel: Option<Panel>,
     pub stats_shown: bool,
     pub help_shown: bool,
     pub stats: Option<Stats>,
@@ -90,10 +105,6 @@ pub struct PlayerScreen {
 }
 
 impl PlayerScreen {
-    pub fn position(&self) -> f64 {
-        self.scrub.unwrap_or(self.watch.position)
-    }
-
     pub fn is_active(&self) -> bool {
         matches!(self.state.status, Status::Playing | Status::Buffering)
     }
@@ -102,7 +113,7 @@ impl PlayerScreen {
         matches!(self.phase, Phase::Ready) && self.state.status == Status::Ended
     }
 
-    /// Whether the credits are running and another episode follows.
+    /// Whether the credits are running.
     fn offers_next(&self) -> bool {
         let playing = matches!(
             self.state.status,
@@ -110,7 +121,6 @@ impl PlayerScreen {
         );
         matches!(self.phase, Phase::Ready)
             && playing
-            && self.next.is_some()
             && !self.offer_hidden
             && is_near_end(self.watch.position, self.state.duration_seconds)
     }
@@ -119,7 +129,7 @@ impl PlayerScreen {
     fn keeps_controls(&self) -> bool {
         !matches!(self.phase, Phase::Ready)
             || self.state.status != Status::Playing
-            || self.panel_shown
+            || self.panel.is_some()
             || self.help_shown
             || self.scrub.is_some()
     }
@@ -168,22 +178,31 @@ impl App {
         self.player.as_ref().filter(|p| p.pop_out.is_none())
     }
 
+    /// Where the film is, or will be in a moment.
+    pub fn film_position(&self) -> f64 {
+        let Some(player) = &self.player else {
+            return 0.0;
+        };
+        let wanted = player.scrub.or(self.together.target());
+        wanted.unwrap_or(player.watch.position)
+    }
+
     // --- Opening and closing ---
+
+    /// The version that is chosen on the page of a title.
+    fn chosen_version(&self, item: &str) -> Option<String> {
+        let Some(Page::Item(detail)) = self.browse.as_ref().map(|browse| &browse.page) else {
+            return None;
+        };
+        let details = detail.item.ready().filter(|d| d.item.id == item)?;
+        let version = details.versions.get(detail.version)?;
+        Some(version.id.clone())
+    }
 
     /// `start` in seconds, `None` continues where the user has stopped.
     pub fn play(&mut self, item: String, start: Option<f64>) {
-        let version = match self.browse.as_ref().map(|browse| &browse.page) {
-            Some(Page::Item(detail)) => detail
-                .item
-                .ready()
-                .filter(|details| details.item.id == item)
-                .and_then(|details| details.versions.get(detail.version))
-                .map(|version| version.id.clone()),
-            _ => None,
-        };
-        if self.player.is_none() {
-            self.open_player();
-        } else if self.film_here().is_none() {
+        let version = self.chosen_version(&item);
+        if self.player.is_some() && self.film_here().is_none() {
             self.bring_back();
             // The film is only looked for in the other window, it goes on where it is.
             let same = self
@@ -195,7 +214,36 @@ impl App {
                 return;
             }
         }
+        if self.player.is_none() {
+            self.open_player();
+        }
+        // In a group the engine offers the title to the others once it is loaded. If they may
+        // not see it, it stays open here alone.
         self.load_title(item, version, start);
+    }
+
+    /// The group plays this title from here on. In its own window the film stays there.
+    pub fn open_for_group(&mut self, item: String, start: f64) {
+        let version = self.chosen_version(&item);
+        self.menus.clear();
+        if self.player.is_none() {
+            self.open_player();
+        }
+        let Some(player) = &mut self.player else {
+            return;
+        };
+        player.help_shown = false;
+        let details = player.details.as_ref();
+        if details.is_some_and(|details| same_id(&details.item.id, &item)) {
+            // Loaded again with the tracks that were chosen for it.
+            player.watch.position = start;
+            self.change_request(|_| {});
+        } else {
+            self.load_title(item, version, Some(start));
+        }
+        if let Some(player) = &mut self.player {
+            player.from_group = true;
+        }
     }
 
     fn open_player(&mut self) {
@@ -229,10 +277,12 @@ impl App {
             screen: Screen::default(),
             surface: None,
             engine: None,
+            film: Arc::default(),
             reporter,
             media_keys,
             attempt: 0,
             details: None,
+            from_group: false,
             next: None,
             previous: None,
             request: PlaybackRequest::default(),
@@ -242,7 +292,7 @@ impl App {
             state: PlayerState::default(),
             watch: Watch::default(),
             controls_shown: true,
-            panel_shown: false,
+            panel: None,
             stats_shown: false,
             help_shown: false,
             stats: None,
@@ -286,7 +336,7 @@ impl App {
         if player.pop_out.is_none() {
             return;
         }
-        player.panel_shown = false;
+        player.panel = None;
         player.help_shown = false;
         player.stats_shown = false;
         player.controls_shown = false;
@@ -418,6 +468,8 @@ impl App {
         let Some(mut player) = self.player.take() else {
             return;
         };
+        player.film.store(false, Ordering::Release);
+        self.together.engine().detach();
         let stopped = player.watch.stop();
         player.report(stopped);
         // Gives the surface back first.
@@ -485,6 +537,7 @@ impl App {
             return;
         };
         player.details = None;
+        player.from_group = false;
         player.next = None;
         player.previous = None;
         player.converting = false;
@@ -545,6 +598,8 @@ impl App {
         let stopped = player.watch.stop();
         player.report(stopped);
         player.phase = Phase::Loading;
+        player.film.store(false, Ordering::Release);
+        self.together.engine().film_changed(FilmStatus::Loading);
         if let Some(keys) = &player.media_keys {
             keys.set_playback(Playback::Changing);
         }
@@ -603,6 +658,7 @@ impl App {
             subtitles: subtitle_choice(&source),
         };
         let buffer = buffer_bytes(source.version.bitrate);
+        let item = source.item_id.clone();
         player.watch = Watch::new(source.start_seconds);
         player.state.status = Status::Loading;
         player.state.duration_seconds = source.duration_seconds.unwrap_or_default();
@@ -637,6 +693,10 @@ impl App {
                     });
                 }
             });
+            // After the load is on its way, so that an order of the group comes behind it.
+            player.film = Arc::new(AtomicBool::new(true));
+            let film = MpvFilm::new(engine.link(), Arc::clone(&player.film));
+            self.together.engine().attach(&item, Arc::new(film));
         }
         self.place_subtitles();
     }
@@ -673,6 +733,8 @@ impl App {
             player.report(stopped);
             player.phase = Phase::Failed(message);
             player.controls_shown = true;
+            // Also before the title was attached. Nobody waits for this app then.
+            self.together.engine().detach();
         }
         // The small window has no room for an explanation.
         self.bring_back();
@@ -710,17 +772,21 @@ impl App {
                     return;
                 }
                 self.preloader.observe(&state);
-                player.screen.update(|view| show_state(view, &state));
+                let plays = self.together.plays();
+                player.screen.update(|view| show_state(view, &state, plays));
                 let before = std::mem::replace(&mut player.state, state);
                 if player.state.status == Status::Error {
                     return self.playback_failed();
                 }
                 if let Some(keys) = &player.media_keys {
-                    keys.set_playback(playback(player.state.status));
+                    keys.set_playback(playback(player.state.status, plays));
                 }
                 let report = player.watch.observe(&player.state);
                 player.report(report);
                 if player.state.status != before.status {
+                    if let Some(status) = film::status(player.state.status) {
+                        self.together.engine().film_changed(status);
+                    }
                     self.status_changed();
                 } else {
                     let resized = player.state.picture != before.picture;
@@ -750,7 +816,8 @@ impl App {
     }
 
     fn status_changed(&mut self) {
-        let autoplay = self.settings().autoplay_next;
+        // A group goes on by itself.
+        let autoplay = self.settings().autoplay_next && !self.together.is_active();
         if let Some(player) = &mut self.player {
             player.countdown =
                 (player.has_ended() && player.next.is_some() && autoplay).then_some(COUNTDOWN);
@@ -853,10 +920,14 @@ impl App {
     }
 
     /// Tells the system what is playing.
-    fn show_media(&self) {
+    pub fn show_media(&self) {
+        let next = self.has_next();
         if let Some(player) = &self.player {
-            let next = player.next.is_some();
-            player.screen.update(|view| view.next = next);
+            let plays = self.together.plays();
+            player.screen.update(|view| {
+                view.next = next;
+                view.playing = plays.unwrap_or(view.playing);
+            });
         }
         if let Some(player) = &self.player
             && let (Some(keys), Some(details)) = (&player.media_keys, &player.details)
@@ -864,18 +935,18 @@ impl App {
             keys.show(&NowPlaying {
                 title: format::full_title(&details.item, self.text.episode_letter),
                 subtitle: details.item.series_title.clone().unwrap_or_default(),
-                next: player.next.is_some(),
+                next,
             });
         }
     }
 
     fn media_key(&mut self, id: u64, key: MediaKey) {
-        let Some(player) = self.player.as_ref().filter(|player| player.id == id) else {
+        if self.player.as_ref().is_none_or(|player| player.id != id) {
             return;
-        };
+        }
         let action = match key {
-            MediaKey::Play if player.is_active() => return,
-            MediaKey::Pause if !player.is_active() => return,
+            MediaKey::Play if self.is_playing() => return,
+            MediaKey::Pause if !self.is_playing() => return,
             MediaKey::Play | MediaKey::Pause => PlayerAction::TogglePlay,
             MediaKey::Next => PlayerAction::Next,
             MediaKey::Previous => PlayerAction::Previous,
@@ -890,8 +961,8 @@ impl App {
         };
         if player.help_shown {
             player.help_shown = false;
-        } else if player.panel_shown {
-            player.panel_shown = false;
+        } else if player.panel.is_some() {
+            player.panel = None;
         } else if self.window.is_fullscreen() {
             self.window.set_fullscreen(false);
         } else {
@@ -916,6 +987,7 @@ impl App {
             Shortcut::Next => PlayerAction::Next,
             Shortcut::Slower => PlayerAction::Faster(-1),
             Shortcut::Faster => PlayerAction::Faster(1),
+            Shortcut::Together => PlayerAction::ToggleTogether,
             Shortcut::Picture => PlayerAction::TogglePanel,
             Shortcut::Compare => PlayerAction::ToggleCompare,
             Shortcut::Stats => PlayerAction::ToggleStats,
@@ -925,6 +997,10 @@ impl App {
 
     pub fn player_action(&mut self, action: PlayerAction) {
         self.wake_controls();
+        if self.hand_to_group(&action) {
+            return;
+        }
+        let position = self.film_position();
         let Some(player) = &mut self.player else {
             return;
         };
@@ -938,10 +1014,7 @@ impl App {
                     self.set_playing(play);
                 }
             }
-            PlayerAction::Skip(seconds) => {
-                let target = player.watch.position + seconds;
-                self.seek(target);
-            }
+            PlayerAction::Skip(seconds) => self.seek(position + seconds),
             PlayerAction::Restart => {
                 self.seek(0.0);
                 self.set_playing(true);
@@ -960,6 +1033,11 @@ impl App {
                     self.seek(0.0);
                 }
             },
+            // Its title may be another one by now.
+            PlayerAction::Retry if player.from_group && self.together.can_follow() => {
+                player.converting = false;
+                self.group_action(GroupAction::Follow);
+            }
             PlayerAction::Retry => match &player.details {
                 Some(_) => {
                     player.converting = false;
@@ -1015,7 +1093,12 @@ impl App {
                 self.window.set_fullscreen(!self.window.is_fullscreen());
             }
             PlayerAction::PopOut => self.pop_out(),
-            PlayerAction::TogglePanel => player.panel_shown = !player.panel_shown,
+            PlayerAction::TogglePanel => {
+                let opens = player.panel != Some(Panel::Picture);
+                player.panel = opens.then_some(Panel::Picture);
+                self.scrolls.forget(ScrollId::Panel);
+            }
+            PlayerAction::ToggleTogether => self.toggle_group_panel(),
             PlayerAction::ToggleCompare => {
                 if self.store.settings.picture.values.engine == Engine::Custom {
                     player.comparing = !player.comparing;
@@ -1037,14 +1120,24 @@ impl App {
         }
     }
 
+    /// The film is the one of the group from here on, or on its own again.
+    pub fn group_changed_player(&mut self) {
+        if let Some(player) = &mut self.player {
+            player.countdown = None;
+            // Neither the speed somebody has chosen nor that of catching up stays.
+            player.engine(|player| player.set_rate(1.0));
+        }
+    }
+
     fn set_playing(&mut self, playing: bool) {
         if let Some(player) = &self.player {
             player.engine(if playing { Player::play } else { Player::pause });
         }
     }
 
+    /// The one place for every jump.
     fn seek(&mut self, seconds: f64) {
-        let Some(player) = &mut self.player else {
+        let Some(player) = &self.player else {
             return;
         };
         let duration = player.state.duration_seconds;
@@ -1052,6 +1145,12 @@ impl App {
             return;
         }
         let target = seconds.clamp(0.0, duration);
+        if self.seek_for_group(target) {
+            return self.redraw_pane(PaneId::Bar);
+        }
+        let Some(player) = &mut self.player else {
+            return;
+        };
         player.watch.position = target;
         player.state.position_seconds = target;
         player.engine(move |player| player.seek(target));
@@ -1173,8 +1272,10 @@ fn is_near_end(position: f64, duration: f64) -> bool {
     duration > 0.0 && duration - position <= BEFORE_END.min(duration / 10.0)
 }
 
-fn show_state(view: &mut maggi_pop_out::View, state: &PlayerState) {
-    view.playing = matches!(state.status, Status::Playing | Status::Buffering);
+/// `plays` is what the group does.
+fn show_state(view: &mut maggi_pop_out::View, state: &PlayerState, plays: Option<bool>) {
+    let active = matches!(state.status, Status::Playing | Status::Buffering);
+    view.playing = plays.unwrap_or(active);
     view.position = state.position_seconds;
     view.duration = state.duration_seconds;
     // Between two episodes the window keeps its shape.
@@ -1229,8 +1330,11 @@ fn select_embedded(player: &Player, kind: TrackKind, position: usize) -> maggi_m
     }
 }
 
-fn playback(status: Status) -> Playback {
+/// `plays` is what the group does. Its film may stop or run for a moment to get in step.
+fn playback(status: Status, plays: Option<bool>) -> Playback {
     match status {
+        Status::Playing | Status::Buffering if plays == Some(false) => Playback::Paused,
+        Status::Paused if plays == Some(true) => Playback::Playing,
         Status::Playing | Status::Buffering => Playback::Playing,
         Status::Paused | Status::Ended => Playback::Paused,
         Status::Idle | Status::Loading | Status::Error => Playback::Changing,
@@ -1313,6 +1417,14 @@ mod tests {
         assert!(is_near_end(2655.0, 2700.0));
         assert!(!is_near_end(80.0, 100.0));
         assert!(is_near_end(90.0, 100.0));
+    }
+
+    #[test]
+    fn the_system_sees_what_the_group_does() {
+        assert_eq!(playback(Status::Playing, None), Playback::Playing);
+        assert_eq!(playback(Status::Playing, Some(false)), Playback::Paused);
+        assert_eq!(playback(Status::Paused, Some(true)), Playback::Playing);
+        assert_eq!(playback(Status::Loading, Some(true)), Playback::Changing);
     }
 
     #[test]

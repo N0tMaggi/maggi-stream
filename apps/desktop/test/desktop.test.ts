@@ -6,6 +6,7 @@ import { LatestSender } from "../src/latest.ts";
 import { MpvPlayer } from "../src/mpvPlayer.ts";
 import { createDesktopPlatform } from "../src/platform.ts";
 import { toMpvSource } from "../src/source.ts";
+import { loadTogether } from "../src/together.ts";
 import { TauriTransport } from "../src/transport.ts";
 import { updates } from "../src/updates.ts";
 import { createWindowControls } from "../src/windowControls.ts";
@@ -228,4 +229,52 @@ test("the film gets its own window, also after mpv has started again", async () 
   events?.onmessage({ type: "closed" });
   await player.load(source());
   expect(calls).toEqual([{ id: 1, open: true }, { id: 2, open: true }]);
+});
+
+test("a group reaches the page with its events, and problems keep their code", async () => {
+  const calls: unknown[] = [];
+  const outside = { group: null, state: "idle", connected: false, following: false, itemId: null, hasNext: false, hasPrevious: false };
+  const group = { id: "g", name: "Evening", participants: ["a"] };
+  let events: { onmessage(event: unknown): void } | undefined;
+  mockIPC((command, args) => {
+    if (command === "together_events") {
+      events = (args as { events: typeof events }).events;
+      return outside;
+    }
+    calls.push([command, args]);
+    if (command === "together_groups") return [group];
+    if (command === "join_group") throw { code: "together-group-gone", message: "x" };
+    if (command === "create_group") throw { code: "strange", message: "x" };
+    if (command === "group_request") throw new Error("gone");
+    return null;
+  });
+  const together = await loadTogether();
+  expect(together.getStatus()).toEqual(outside);
+  const heard: unknown[] = [];
+  const stop = together.subscribe((event) => heard.push(event));
+  const status = { ...outside, group, connected: true };
+  events?.onmessage({ type: "status", status });
+  expect(together.getStatus()).toEqual(status);
+  stop();
+  events?.onmessage({ type: "stop" });
+  expect(heard).toEqual([{ type: "status", status }]);
+
+  await expect(together.groups()).resolves.toEqual([group]);
+  await expect(together.join("g")).rejects.toMatchObject({ name: "TogetherError", problem: "group-gone" });
+  await expect(together.create("x")).rejects.toMatchObject({ problem: "unknown" });
+  together.request({ type: "seek", seconds: 5 });
+  together.giveUp();
+  together.leave();
+  expect(calls.slice(-3)).toEqual([["group_request", { request: { type: "seek", seconds: 5 } }], ["give_up_title", {}], ["leave_group", {}]]);
+});
+
+test("the group from before a reload is there at once, and a faster event wins", async () => {
+  const status = (name: string) => ({ group: { id: "g", name, participants: [] }, state: "playing" });
+  mockIPC(() => status("before"));
+  expect((await loadTogether()).getStatus()).toEqual(status("before"));
+  mockIPC((_command, args) => {
+    (args as { events: { onmessage(event: unknown): void } }).events.onmessage({ type: "status", status: status("newer") });
+    return status("before");
+  });
+  expect((await loadTogether()).getStatus()).toEqual(status("newer"));
 });

@@ -20,7 +20,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       {children}
       <div role="status" className="pointer-events-none fixed inset-x-4 bottom-28 z-[60] flex justify-center">
         {toast && (
-          <p className="rounded-lg border border-border bg-surface px-4 py-2.5 text-sm">{toast.message}</p>
+          <p className="max-w-lg rounded-lg border border-border bg-surface px-4 py-2.5 text-sm"><span className="line-clamp-3 wrap-anywhere">{toast.message}</span></p>
         )}
       </div>
     </ToastContext>

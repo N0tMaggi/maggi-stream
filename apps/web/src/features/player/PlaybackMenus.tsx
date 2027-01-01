@@ -127,6 +127,7 @@ export function PlaybackMenu({ controller, source, versions, onOpenChange }: Pro
   const locale = useLocale();
   const { t, format } = locale;
   const rate = usePlayback(controller, ({ player }) => player.rate);
+  const inGroup = usePlayback(controller, ({ group }) => group !== null);
 
   const changeVersion = (id: string) => {
     const version = versions.find((candidate) => candidate.id === id);
@@ -152,12 +153,19 @@ export function PlaybackMenu({ controller, source, versions, onOpenChange }: Pro
         options={qualityOptions(locale)}
         onChange={(value) => void controller.change({ maxBitrate: qualityBitrate(value) ?? undefined })}
       />
-      <Choice
-        label={t.player.speed}
-        value={String(rate)}
-        options={RATES.map((value) => ({ value: String(value), label: value === 1 ? t.player.normalSpeed : `${format.number(value)}×` }))}
-        onChange={(value) => controller.backend.setRate(Number(value))}
-      />
+      {inGroup ? (
+        <DropdownMenu.Group>
+          <DropdownMenu.Label className={menuLabelClass}>{t.player.speed}</DropdownMenu.Label>
+          <DropdownMenu.Item disabled className={clsx(menuItemClass, "max-w-64")}>{t.together.sameSpeed}</DropdownMenu.Item>
+        </DropdownMenu.Group>
+      ) : (
+        <Choice
+          label={t.player.speed}
+          value={String(rate)}
+          options={RATES.map((value) => ({ value: String(value), label: value === 1 ? t.player.normalSpeed : `${format.number(value)}×` }))}
+          onChange={(value) => controller.backend.setRate(Number(value))}
+        />
+      )}
     </PlayerMenu>
   );
 }

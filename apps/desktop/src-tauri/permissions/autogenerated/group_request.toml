@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-group-request"
+description = "Enables the group_request command without any pre-configured scope."
+commands.allow = ["group_request"]
+
+[[permission]]
+identifier = "deny-group-request"
+description = "Denies the group_request command without any pre-configured scope."
+commands.deny = ["group_request"]

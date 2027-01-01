@@ -6,6 +6,8 @@
   "scripts": {
     "start": "node src/main.ts",
     "prepare-media": "node src/prepare.ts",
-    "typecheck": "tsc -p ."
+    "together": "node src/together-client.ts",
+    "typecheck": "tsc -p .",
+    "test": "vitest run"
   }
 }

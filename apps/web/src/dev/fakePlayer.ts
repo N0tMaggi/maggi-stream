@@ -32,6 +32,8 @@ export class FakePlayer implements PlayerBackend {
   /** Number of following `load` calls that end in an error. */
   failures = 0;
   destroyed = false;
+  onLoad: (source: PlaybackSource) => void = () => undefined;
+  onDestroy: () => void = () => undefined;
 
   private readonly canvas = document.createElement("canvas");
   private readonly listeners = new Set<(state: PlayerState) => void>();
@@ -68,6 +70,7 @@ export class FakePlayer implements PlayerBackend {
       durationSeconds: source.durationSeconds ?? 0, bufferedSeconds: source.startSeconds + 90,
       picture: this.picture(),
     });
+    this.onLoad(source);
   }
 
   play = async () => this.set({ status: "playing" });
@@ -115,6 +118,7 @@ export class FakePlayer implements PlayerBackend {
     this.canvas.remove();
     this.listeners.clear();
     this.destroyed = true;
+    this.onDestroy();
   };
 
   /** A 720p film on a 1440p screen. */

@@ -9,7 +9,7 @@ use crate::app::{Action, App, PaneId, PlayerAction};
 use crate::format;
 use crate::gfx::{Icon, Rect, Style, Weight};
 use crate::picture;
-use crate::player::tracks;
+use crate::player::{Panel, tracks};
 use crate::settings::{GIGABYTE, PRELOAD_EPISODES, PRELOAD_GIGABYTES, SubtitlePreference};
 use crate::text::Language;
 use crate::ui::{Frame, Key, KeyCode, ScrollId, Target, theme};
@@ -191,7 +191,7 @@ impl App {
         ));
         entries.push(item(
             text.picture_settings,
-            player.is_some_and(|player| player.panel_shown),
+            player.is_some_and(|player| player.panel == Some(Panel::Picture)),
             Action::Player(PlayerAction::TogglePanel),
         ));
         entries.push(Entry::Separator);
@@ -273,20 +273,24 @@ impl App {
         let Some(player) = &self.player else {
             return Vec::new();
         };
-        let mut entries = vec![Entry::Heading(self.text.speed.into())];
-        entries.extend(SPEEDS.iter().map(|speed| {
-            item(
-                format!(
-                    "{}×",
-                    format::number(*speed, 2, self.text.decimal_separator)
-                ),
-                (player.state.rate - speed).abs() < 0.01,
-                Action::Player(PlayerAction::Speed(*speed)),
-            )
-        }));
+        let mut entries = Vec::new();
+        // In a group the speed is what keeps everybody in step.
+        if !self.together.is_in_step() {
+            entries.push(Entry::Heading(self.text.speed.into()));
+            entries.extend(SPEEDS.iter().map(|speed| {
+                item(
+                    format!(
+                        "{}×",
+                        format::number(*speed, 2, self.text.decimal_separator)
+                    ),
+                    (player.state.rate - speed).abs() < 0.01,
+                    Action::Player(PlayerAction::Speed(*speed)),
+                )
+            }));
+            entries.push(Entry::Separator);
+        }
         let versions = player.details.as_ref().map_or(&[][..], |d| &d.versions);
         if versions.len() > 1 {
-            entries.push(Entry::Separator);
             entries.push(Entry::Heading(self.text.version.into()));
             let current = player.source.as_ref().map(|source| &source.version_id);
             entries.extend(versions.iter().map(|version| {
@@ -296,8 +300,8 @@ impl App {
                     Action::Player(PlayerAction::Version(version.id.clone())),
                 )
             }));
+            entries.push(Entry::Separator);
         }
-        entries.push(Entry::Separator);
         entries.push(Entry::Heading(self.text.quality.into()));
         entries.extend(self.quality_entries(player.request.max_bitrate, |limit| {
             Action::Player(PlayerAction::Quality(limit))

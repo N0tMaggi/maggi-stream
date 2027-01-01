@@ -1,4 +1,3 @@
-import type { MediaItem } from "@maggi-stream/core";
 import { SkipForward, X } from "lucide-react";
 import { useState } from "react";
 import { useLocale } from "../../i18n/locale.ts";
@@ -15,9 +14,9 @@ export function isNearEnd(position: number, duration: number): boolean {
 }
 
 /** Offers the next episode during the credits. */
-export function NextOffer({ controller, next, onNext, className }: {
+export function NextOffer({ controller, label, onNext, className }: {
   controller: PlaybackController;
-  next: MediaItem;
+  label: string;
   onNext(): void;
   className?: string;
 }) {
@@ -28,7 +27,7 @@ export function NextOffer({ controller, next, onNext, className }: {
   const [hidden, setHidden] = useState(false);
   if (!nearEnd || hidden) return null;
   return (
-    <div role="group" aria-label={t.player.nextEpisodeTitle(next.title)} className={className}>
+    <div role="group" aria-label={label} className={className}>
       <Button variant="primary" onClick={onNext}><SkipForward className="fill-current" />{t.player.nextEpisode}</Button>
       <IconButton label={t.common.close} onClick={() => setHidden(true)} className="bg-bg/85"><X /></IconButton>
     </div>

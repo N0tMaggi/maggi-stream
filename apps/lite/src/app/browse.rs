@@ -25,6 +25,7 @@ pub enum Route {
     Library(String),
     Item(String),
     Search(String),
+    Together,
     Settings,
 }
 
@@ -61,6 +62,7 @@ pub enum Page {
     Library(Grid),
     Item(Box<Detail>),
     Search(Load<Vec<MediaItem>>),
+    Together,
     Settings,
 }
 
@@ -291,6 +293,7 @@ impl App {
             Route::Library(_) => Page::Library(Grid::new()),
             Route::Item(_) => Page::Item(Box::default()),
             Route::Search(_) => Page::Search(Load::Pending),
+            Route::Together => Page::Together,
             Route::Settings => Page::Settings,
         };
         match route {
@@ -325,6 +328,7 @@ impl App {
                     );
                 }
             }
+            Route::Together => self.open_groups(),
             Route::Settings => self.refresh_preload(),
         }
         self.redraw();

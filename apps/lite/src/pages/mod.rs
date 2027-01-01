@@ -9,6 +9,7 @@ mod media;
 mod search;
 mod settings;
 mod shell;
+pub mod together;
 mod update;
 mod welcome;
 
@@ -34,6 +35,7 @@ pub fn draw(app: &App, frame: &mut Frame<'_>, pane: PaneId, rect: Rect) {
         PaneId::Page => welcome::draw(app, frame, rect),
         PaneId::Menu(level) => menu::draw(app, frame, level, rect),
         PaneId::Tip => tip(app, frame, rect),
+        PaneId::Hint => together::draw_hint(app, frame, rect),
         _ => player::draw(app, frame, pane, rect),
     }
 }

@@ -139,6 +139,75 @@ export interface Preload {
   clear(): Promise<void>;
 }
 
+export interface TogetherGroup {
+  id: string;
+  name: string;
+  /** Names of the users. Somebody with two devices is in it twice. */
+  participants: string[];
+}
+
+export interface TogetherStatus {
+  /** `null` outside of a group. */
+  group: TogetherGroup | null;
+  /** "waiting" while somebody is still loading. The request "play" starts without them. */
+  state: "idle" | "waiting" | "paused" | "playing";
+  /** False after the connection was lost, until it is back. */
+  connected: boolean;
+  /** False while this app is in the group without playing its film. */
+  following: boolean;
+  /** The title of the group. */
+  itemId: string | null;
+  hasNext: boolean;
+  hasPrevious: boolean;
+}
+
+export type TogetherProblem = "not-allowed" | "group-gone" | "no-library-access" | "connection" | "unknown";
+
+/** Why a group could not be listed, created or joined. The UI has a text for every problem. */
+export class TogetherError extends Error {
+  readonly problem: TogetherProblem;
+
+  constructor(problem: TogetherProblem) {
+    super(problem);
+    this.name = "TogetherError";
+    this.problem = problem;
+  }
+}
+
+export type TogetherEvent =
+  | { type: "status"; status: TogetherStatus }
+  /** This title has to be shown in the player, loaded anew even if it is open already. */
+  | { type: "open"; itemId: string; startSeconds: number }
+  /** The group has stopped the film. */
+  | { type: "stop" }
+  | { type: "joined" | "left"; name: string }
+  | { type: "problem"; problem: TogetherProblem };
+
+/** What somebody wants for the whole group. */
+export type TogetherRequest =
+  | { type: "open"; itemId: string; startSeconds: number }
+  | { type: "play" | "pause" | "next" | "previous" | "follow" }
+  | { type: "seek"; seconds: number };
+
+/**
+ * Watches in step with others, in the SyncPlay groups of the Jellyfin server. In a group
+ * the app moves the film of the player by itself, the page only sends requests.
+ */
+export interface Together {
+  /** Rejects with a `TogetherError`, like `create` and `join`. */
+  groups(): Promise<TogetherGroup[]>;
+  /** Creates a group and joins it. A film that is open becomes its title. */
+  create(name: string): Promise<void>;
+  join(groupId: string): Promise<void>;
+  leave(): void;
+  getStatus(): TogetherStatus;
+  request(request: TogetherRequest): void;
+  /** The title cannot be shown, so the others must not wait for this app. It stays in the group. */
+  giveUp(): void;
+  /** Returns the function to stop. */
+  subscribe(listener: (event: TogetherEvent) => void): () => void;
+}
+
 export type PlayerStartProblem = "mpv-missing" | "mpv-too-old" | "unknown";
 
 /** Why `mount` of a player did not work. The UI has a text for every problem. */
@@ -171,6 +240,8 @@ export interface Platform {
   readonly captions: CaptionModel | null;
   /** `null` where nothing can be kept, as on the website. */
   readonly preload: Preload | null;
+  /** `null` where the app cannot join groups, as on the website for now. */
+  readonly together: Together | null;
   config(): Promise<AppConfig>;
   /** A new surface per call. May be async so that the player code loads on demand. */
   createPlayer(options: PlayerOptions): PlayerBackend | Promise<PlayerBackend>;

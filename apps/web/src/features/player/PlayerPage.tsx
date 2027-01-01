@@ -10,7 +10,7 @@ import { mediaKey, useMediaQueries } from "../media/queries.ts";
 import { settingsStore, useSettings } from "../settings/store.ts";
 import type { PlaybackController } from "./controller.ts";
 import { leaveFullscreen } from "./fullscreen.ts";
-import type { FilmWindow } from "./PlayerLayer.tsx";
+import type { FilmWindow, GroupStart } from "./PlayerLayer.tsx";
 import { PlayerView } from "./PlayerView.tsx";
 import { startRequest } from "./startRequest.ts";
 import { usePlayer } from "./usePlayer.ts";
@@ -19,26 +19,32 @@ interface Props {
   id: string;
   /** Query of the address that has started the film. */
   search: string;
+  start: GroupStart | null;
   film: FilmWindow;
 }
 
 /** Also plays while another page is shown, see `PlayerLayer`. */
-export default function PlayerPage({ id, search, film }: Props) {
+export default function PlayerPage({ id, search, start, film }: Props) {
   const { t } = useLocale();
-  const { kind } = usePlatform();
+  const { kind, together } = usePlatform();
   const details = useQuery(useMediaQueries().item(id));
   const surface = useRef<HTMLDivElement>(null);
   const { player, failed } = usePlayer(surface);
   const queryClient = useQueryClient();
   const subtitleScale = useSettings((settings) => settings.playback.subtitleScale);
 
-  useStart(player?.controller ?? null, details.data, search);
+  useStart(player?.controller ?? null, details.data, search, start);
 
   const { poppedOut, bringBack } = film;
   const broken = details.isError || failed !== null;
   useEffect(() => {
     if (poppedOut && broken) bringBack();
   }, [poppedOut, broken, bringBack]);
+  // Without its details, a title never gets to the player, which would tell the group itself.
+  const cannotStart = details.isLoadingError || failed !== null;
+  useEffect(() => {
+    if (cannotStart) together?.giveUp();
+  }, [cannotStart, together, start]);
 
   // The desktop app shows the video behind the page.
   useEffect(() => {
@@ -81,11 +87,12 @@ export default function PlayerPage({ id, search, film }: Props) {
 }
 
 /** Starts playback once per title, no matter how often its details are refreshed. */
-function useStart(controller: PlaybackController | null, item: MediaItemDetails | undefined, search: string): void {
+function useStart(controller: PlaybackController | null, item: MediaItemDetails | undefined, search: string, groupStart: GroupStart | null): void {
   const { preload } = usePlatform();
   const params = new URLSearchParams(search);
   const versionId = params.get("version");
-  const start = params.get("start");
+  const startKey = groupStart?.key;
+  const start = groupStart ? String(groupStart.seconds) : params.get("start");
   const latest = useRef({ item, versionId, start });
   useEffect(() => {
     latest.current = { item, versionId, start };
@@ -108,8 +115,8 @@ function useStart(controller: PlaybackController | null, item: MediaItemDetails 
     return () => {
       cancelled = true;
     };
-  // The address only changes for the same title when somebody starts it again.
-  }, [controller, itemId, preload, search]);
+  // For the same title, these only change when somebody starts it again.
+  }, [controller, itemId, preload, search, startKey]);
 }
 
 function Centered({ children }: { children: ReactNode }) {

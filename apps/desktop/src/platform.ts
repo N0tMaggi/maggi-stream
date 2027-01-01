@@ -6,6 +6,7 @@ import { call } from "./ipc.ts";
 import { MpvPlayer } from "./mpvPlayer.ts";
 import { preload } from "./preload.ts";
 import { isLinux } from "./system.ts";
+import { loadTogether } from "./together.ts";
 import { TauriTransport } from "./transport.ts";
 import { updates } from "./updates.ts";
 import { createWindowControls } from "./windowControls.ts";
@@ -44,7 +45,7 @@ async function loadServerAddress(): Promise<ServerAddress> {
 }
 
 export async function createDesktopPlatform(): Promise<Platform> {
-  const [serverAddress, captions] = await Promise.all([loadServerAddress(), loadCaptionModel()]);
+  const [serverAddress, captions, together] = await Promise.all([loadServerAddress(), loadCaptionModel(), loadTogether()]);
   return {
     kind: "desktop",
     api: new JellyfinApi(new TauriTransport(), mpvDeviceProfile(isLinux() ? "ts" : "mp4")),
@@ -53,6 +54,7 @@ export async function createDesktopPlatform(): Promise<Platform> {
     updates,
     captions,
     preload,
+    together,
     async config() {
       return { productName: "maggi-stream", serverName: serverAddress.get() ? await call<string>("server_name") : "" };
     },

@@ -24,11 +24,9 @@ export function useMediaKeys(controller: PlaybackController, item: MediaItem, ac
   const next = actions.next !== null;
   useEffect(() => {
     const onKey = (key: MediaKey) => {
-      const { status } = backend.getState();
-      const playing = status === "playing" || status === "buffering";
       if (key === "next") latest.current.next?.();
       else if (key === "previous") latest.current.previous();
-      else if (playing === (key === "pause")) controller.togglePlay();
+      else controller.setRunning(key === "play");
     };
     backend.setMedia?.({ title, subtitle, next }, onKey);
   }, [controller, backend, title, subtitle, next]);

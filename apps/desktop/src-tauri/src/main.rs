@@ -10,6 +10,7 @@ mod player;
 mod routes;
 mod session;
 mod surface;
+mod together;
 
 fn main() {
     if captions::run_helper() {

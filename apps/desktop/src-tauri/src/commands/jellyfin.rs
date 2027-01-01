@@ -1,7 +1,8 @@
 use std::collections::BTreeMap;
 
-use maggi_jellyfin::{Method, User};
+use maggi_jellyfin::{Client, Method, User};
 use maggi_preload::Preloader;
+use maggi_together::Together;
 use serde_json::Value;
 use tauri::State;
 use tauri::ipc::{InvokeResponseBody, Response};
@@ -9,6 +10,12 @@ use tauri::ipc::{InvokeResponseBody, Response};
 use crate::error::{CommandError, Result};
 use crate::routes::{RouteKind, allowed};
 use crate::session::SessionState;
+
+/// For everything that talks to the server on its own. Call it after every change.
+pub fn use_client(client: Option<Client>, preloader: &Preloader, together: &Together) {
+    preloader.set_client(client.clone());
+    together.set_client(client);
+}
 
 #[tauri::command]
 pub fn server_address(session: State<'_, SessionState>) -> Option<String> {
@@ -20,10 +27,11 @@ pub fn server_address(session: State<'_, SessionState>) -> Option<String> {
 pub fn connect_server(
     session: State<'_, SessionState>,
     preloader: State<'_, Preloader>,
+    together: State<'_, Together>,
     address: String,
 ) -> Result<String> {
     let connected = session.connect(&address);
-    preloader.set_client(session.signed_in().ok());
+    use_client(session.signed_in().ok(), &preloader, &together);
     connected
 }
 
@@ -36,9 +44,10 @@ pub fn server_name(session: State<'_, SessionState>) -> Result<String> {
 pub fn session(
     session: State<'_, SessionState>,
     preloader: State<'_, Preloader>,
+    together: State<'_, Together>,
 ) -> Result<Option<User>> {
     let user = session.current_user();
-    preloader.set_client(session.signed_in().ok());
+    use_client(session.signed_in().ok(), &preloader, &together);
     user
 }
 
@@ -46,17 +55,22 @@ pub fn session(
 pub fn sign_in(
     session: State<'_, SessionState>,
     preloader: State<'_, Preloader>,
+    together: State<'_, Together>,
     username: String,
     password: String,
 ) -> Result<User> {
     let user = session.sign_in(&username, &password);
-    preloader.set_client(session.signed_in().ok());
+    use_client(session.signed_in().ok(), &preloader, &together);
     user
 }
 
 #[tauri::command(async)]
-pub fn sign_out(session: State<'_, SessionState>, preloader: State<'_, Preloader>) -> Result<()> {
-    preloader.set_client(None);
+pub fn sign_out(
+    session: State<'_, SessionState>,
+    preloader: State<'_, Preloader>,
+    together: State<'_, Together>,
+) -> Result<()> {
+    use_client(None, &preloader, &together);
     session.sign_out()
 }
 

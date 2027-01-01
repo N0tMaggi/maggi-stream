@@ -4,6 +4,7 @@ use maggi_mpv::enhance::ControlKind;
 use serde_json::Value;
 
 use super::browse::{Flag, Route};
+use super::together::LEAVE_PATIENCE;
 use super::{Action, App, PlayerAction, Slider};
 use crate::menu::OpenMenu;
 use crate::picture;
@@ -72,6 +73,7 @@ impl App {
 
             Action::Play { item, start } => self.play(item, start),
             Action::Player(action) => self.player_action(action),
+            Action::Group(action) => self.group_action(action),
 
             Action::Preset(id) => self.change_picture(|p| p.apply_preset(id)),
             Action::SetControl(key, value) => self.change_picture(|p| p.set(key, value)),
@@ -185,6 +187,9 @@ impl App {
         }
         self.window.hide();
         self.close_player();
+        self.end_together();
+        // Nobody sees the window any more, so it may wait here.
+        self.together.engine().close(LEAVE_PATIENCE);
         // Nothing sensible is left to do about a failure.
         let _ = self.store.save();
         self.images.clear();

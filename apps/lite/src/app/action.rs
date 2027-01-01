@@ -49,6 +49,7 @@ pub enum Action {
         start: Option<f64>,
     },
     Player(PlayerAction),
+    Group(GroupAction),
 
     Preset(&'static str),
     SetControl(&'static str, Value),
@@ -92,9 +93,25 @@ pub enum PlayerAction {
     /// Into a window of its own, or back.
     PopOut,
     TogglePanel,
+    /// The group that watches together, or the list of groups.
+    ToggleTogether,
     ToggleCompare,
     ToggleStats,
     ToggleHelp,
+}
+
+/// Watching together.
+#[derive(Debug, Clone, PartialEq)]
+pub enum GroupAction {
+    Create,
+    /// The id of the group.
+    Join(String),
+    Refresh,
+    Leave,
+    /// Without those who are still loading.
+    Start,
+    /// Plays the film of the group again.
+    Follow,
 }
 
 /// What can be dragged.

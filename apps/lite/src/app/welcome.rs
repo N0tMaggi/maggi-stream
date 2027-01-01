@@ -78,6 +78,7 @@ impl App {
                         app.fields.set_text(Field::Password, "");
                         app.window.focus();
                         app.preload_for_session();
+                        app.together_for_session();
                         app.open_browse();
                     }
                     Err(error) => app.welcome.error = Some(sign_in_error(app.text, &error)),
@@ -90,6 +91,7 @@ impl App {
     /// Back to the address, with the current one filled in.
     pub fn change_server(&mut self) {
         self.close_player();
+        self.end_together();
         let current = self.session.client().map(|c| c.server().to_owned());
         self.session.forget_server();
         self.preload_for_session();
@@ -102,10 +104,13 @@ impl App {
         // A film in its own window would go on with the old account. Before the session
         // ends, so that the server still hears where it stopped.
         self.close_player();
+        self.end_together();
         if let Some(client) = self.session.sign_out() {
             // Without an answer the token stays valid on the server, but it is
             // no longer known here.
-            self.remote.run(move || client.sign_out(), |_, _| {});
+            self.after_leaving(move || {
+                let _ = client.sign_out();
+            });
         }
         self.preload_for_session();
         self.leave_browse();
@@ -113,9 +118,10 @@ impl App {
 
     /// The server no longer accepts the token.
     pub fn session_ended(&mut self) {
+        self.close_player();
+        self.end_together();
         self.session.sign_out();
         self.preload_for_session();
-        self.close_player();
         self.leave_browse();
         self.welcome.error = Some(self.text.session_ended.to_owned());
     }

@@ -11,10 +11,11 @@ export function SeekBar({ controller }: { controller: PlaybackController }) {
   const position = usePlayback(controller, ({ player }) => player.positionSeconds);
   const duration = usePlayback(controller, ({ player }) => player.durationSeconds);
   const buffered = usePlayback(controller, ({ player }) => player.bufferedSeconds);
+  const seekingTo = usePlayback(controller, (snapshot) => snapshot.seekingTo);
   const [scrub, setScrub] = useState<number | null>(null);
   const [hover, setHover] = useState<number | null>(null);
 
-  const shown = scrub ?? position;
+  const shown = scrub ?? seekingTo ?? position;
   const percent = (seconds: number) => (duration > 0 ? `${Math.min(100, (seconds / duration) * 100)}%` : "0%");
 
   const showTime = (event: PointerEvent<HTMLElement>) => {

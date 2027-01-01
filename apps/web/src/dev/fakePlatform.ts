@@ -1,6 +1,7 @@
 import type { AppUpdates, CaptionModel, Platform, Preload, PreloadedFilm } from "../platform/platform.ts";
 import { createFakeApi } from "./fakeApi.ts";
 import { FakePlayer } from "./fakePlayer.ts";
+import { createDevTogether } from "./fakeTogether.ts";
 
 function createFakeUpdates(latest: string): AppUpdates {
   let dismissed = false;
@@ -78,6 +79,7 @@ export function createFakePreload({ step = 10 } = {}): Preload {
 }
 
 export function createFakePlatform(): Platform {
+  const together = createDevTogether();
   const newVersion = import.meta.env.VITE_FAKE_UPDATE;
   return {
     kind: "web",
@@ -87,7 +89,12 @@ export function createFakePlatform(): Platform {
     updates: newVersion ? createFakeUpdates(newVersion) : null,
     captions: createFakeCaptionModel(),
     preload: createFakePreload(),
+    together,
     config: async () => ({ productName: "maggi-stream", serverName: "Demo server" }),
-    createPlayer: () => new FakePlayer(),
+    createPlayer: () => {
+      const player = new FakePlayer();
+      together.watch(player);
+      return player;
+    },
   };
 }

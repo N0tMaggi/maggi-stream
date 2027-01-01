@@ -2,6 +2,8 @@
 
 use maggi_jellyfin::{AddressError, Error, ServerAddress};
 
+use maggi_together::Problem;
+
 use super::Text;
 
 pub fn address_error(text: &Text, error: AddressError) -> String {
@@ -48,4 +50,14 @@ pub fn server_error(text: &Text, error: &Error) -> String {
         Error::CredentialStore(_) => text.credential_store,
     }
     .to_owned()
+}
+
+pub fn together_problem(text: &Text, problem: Problem) -> &'static str {
+    match problem {
+        Problem::NotAllowed => text.together_not_allowed,
+        Problem::GroupGone => text.together_gone,
+        Problem::NoLibraryAccess => text.together_no_access,
+        Problem::Connection => text.together_no_connection,
+        Problem::Unknown => text.together_unknown,
+    }
 }

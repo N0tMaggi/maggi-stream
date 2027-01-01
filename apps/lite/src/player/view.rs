@@ -5,19 +5,19 @@ use maggi_mpv::Status;
 use maggi_mpv::enhance::{Engine, PictureSize};
 
 use super::shortcuts::{self, Shortcut};
-use super::{Phase, PlayerScreen};
+use super::{Panel, Phase, PlayerScreen};
 use crate::app::{Action, App, PaneId, PlayerAction, Slider};
 use crate::format;
 use crate::gfx::{Align, Icon, Rect, Style, Weight};
 use crate::menu::Menu;
-use crate::pages::{TITLE_BAR, WINDOW_BUTTONS, picture_controls, window_buttons};
+use crate::pages::{TITLE_BAR, WINDOW_BUTTONS, picture_controls, together, window_buttons};
 use crate::picture;
 use crate::ui::{ButtonKind, CONTROL_HEIGHT, Drag, Frame, ScrollId, Target, theme};
 
 pub const BAR: f32 = 84.0;
 /// Room above the bar for the time at the pointer.
 const BUBBLE: f32 = 26.0;
-const PANEL: f32 = 400.0;
+pub const PANEL: f32 = 400.0;
 const SPLIT: f32 = 260.0;
 const TITLE: Style = Style::new(16.0, theme::TEXT).weight(Weight::Semibold);
 const TEXT: Style = Style::new(14.0, theme::TEXT);
@@ -37,7 +37,7 @@ impl PlayerScreen {
         if self.stats_shown && self.stats.is_some() {
             panes.push((PaneId::Stats, Rect::new(16.0, 72.0, 300.0, 116.0)));
         }
-        let panel = if self.panel_shown {
+        let panel = if self.panel.is_some() {
             PANEL.min(window.w)
         } else {
             0.0
@@ -57,7 +57,7 @@ impl PlayerScreen {
             let bar = Rect::new(0.0, window.h - BAR - BUBBLE, left.w, BAR + BUBBLE);
             panes.push((PaneId::Bar, bar));
         }
-        if self.offers_next() {
+        if self.offers_next() && app.has_next() {
             let width = app.button_width(app.text.next_episode) + 44.0;
             let place = Rect::new(
                 left.right() - width - 20.0,
@@ -70,7 +70,7 @@ impl PlayerScreen {
         if let Some((width, height)) = self.center_size(app) {
             panes.push((PaneId::Center, left.center(width, height)));
         }
-        if self.panel_shown {
+        if self.panel.is_some() {
             let place = Rect::new(left.right(), 0.0, panel, window.h);
             panes.push((PaneId::Panel, place));
         }
@@ -87,15 +87,24 @@ impl PlayerScreen {
                 let text = app.measure(message, &style, 372.0).1;
                 Some((420.0, 142.0 + text))
             }
-            Phase::Ready if self.has_ended() => {
-                Some((420.0, if self.next.is_some() { 340.0 } else { 84.0 }))
+            Phase::Ready if self.has_ended() && !continues(app) => {
+                let next = self.next.is_some() && app.has_next();
+                Some((420.0, if next { 340.0 } else { 84.0 }))
             }
+            Phase::Ready if self.has_ended() => Some((120.0, 44.0)),
             Phase::Ready if !matches!(self.state.status, Status::Loading | Status::Buffering) => {
-                None
+                let company = &app.together;
+                let waiting = company.waiting && company.is_in_step();
+                waiting.then(|| together::waiting_size(app))
             }
             _ => Some((120.0, 44.0)),
         }
     }
+}
+
+/// At the end of an episode the group goes on with the next one without a question.
+fn continues(app: &App) -> bool {
+    app.together.is_in_step() && app.has_next()
 }
 
 pub fn draw(app: &App, frame: &mut Frame<'_>, pane: PaneId, rect: Rect) {
@@ -103,12 +112,12 @@ pub fn draw(app: &App, frame: &mut Frame<'_>, pane: PaneId, rect: Rect) {
     match pane {
         PaneId::Top => top(app, player, frame, rect),
         PaneId::Bar => bar(app, player, frame, rect),
-        PaneId::Center => center(player, frame, rect),
+        PaneId::Center => center(app, player, frame, rect),
         PaneId::Panel => panel(app, frame, rect),
         PaneId::Divider => divider(app, frame, rect),
         PaneId::Stats => stats(player, frame, rect),
         PaneId::Offer => offer(frame, rect),
-        PaneId::Page | PaneId::Menu(_) | PaneId::Tip => {}
+        PaneId::Page | PaneId::Hint | PaneId::Menu(_) | PaneId::Tip => {}
     }
 }
 
@@ -137,7 +146,7 @@ fn top(app: &App, player: &PlayerScreen, frame: &mut Frame<'_>, rect: Rect) {
     frame.icon_button(back, Icon::ArrowLeft, tip, leave, false);
     inner.x += 10.0;
     // The panel has the buttons while it is open.
-    if !player.panel_shown {
+    if player.panel.is_none() {
         window_buttons(app, frame, rect);
         inner.w -= WINDOW_BUTTONS;
     }
@@ -167,6 +176,7 @@ fn bar(app: &App, player: &PlayerScreen, frame: &mut Frame<'_>, mut rect: Rect) 
     frame.hot(rect, Target::Nothing, None);
     let inner = rect.inset(20.0, 0.0);
     seek_bar(
+        app,
         player,
         frame,
         Rect::new(inner.x, rect.y + 8.0, inner.w, 20.0),
@@ -176,7 +186,7 @@ fn bar(app: &App, player: &PlayerScreen, frame: &mut Frame<'_>, mut rect: Rect) 
     let button = |frame: &mut Frame<'_>, rect, icon, tip, action| {
         frame.icon_button(rect, icon, tip, Action::Player(action), false);
     };
-    let (icon, tip) = if player.is_active() {
+    let (icon, tip) = if app.is_playing() {
         (Icon::Pause, text.pause)
     } else {
         (Icon::Play, text.play)
@@ -202,7 +212,7 @@ fn bar(app: &App, player: &PlayerScreen, frame: &mut Frame<'_>, mut rect: Rect) 
         let place = line.take_left(40.0).center(36.0, 36.0);
         button(frame, place, Icon::RotateCw, text.forward_10, forward);
     }
-    if player.next.is_some() {
+    if app.has_next() {
         let place = line.take_left(40.0).center(36.0, 36.0);
         button(
             frame,
@@ -251,7 +261,13 @@ fn bar(app: &App, player: &PlayerScreen, frame: &mut Frame<'_>, mut rect: Rect) 
             Icon::SlidersHorizontal,
             text.picture_settings,
             Action::Player(PlayerAction::TogglePanel),
-            player.panel_shown,
+            player.panel == Some(Panel::Picture),
+        )),
+        Some((
+            Icon::UsersRound,
+            text.together,
+            Action::Player(PlayerAction::ToggleTogether),
+            app.together.is_active() || player.panel == Some(Panel::Together),
         )),
     ]
     .into_iter()
@@ -270,7 +286,7 @@ fn bar(app: &App, player: &PlayerScreen, frame: &mut Frame<'_>, mut rect: Rect) 
         }
     }
 
-    let now = format::time(player.position());
+    let now = format::time(app.film_position());
     let width = frame.canvas.gfx.measure(&now, &TEXT, line.w).0;
     frame.canvas.label(&now, line, TEXT);
     let total = format!(" / {}", format::time(player.state.duration_seconds));
@@ -296,7 +312,7 @@ pub fn picture_size(frame: &mut Frame<'_>, mut line: Rect, size: &PictureSize) {
     }
 }
 
-fn seek_bar(player: &PlayerScreen, frame: &mut Frame<'_>, rect: Rect) {
+fn seek_bar(app: &App, player: &PlayerScreen, frame: &mut Frame<'_>, rect: Rect) {
     let duration = player.state.duration_seconds;
     let share = |seconds: f64| {
         if duration > 0.0 {
@@ -313,7 +329,7 @@ fn seek_bar(player: &PlayerScreen, frame: &mut Frame<'_>, rect: Rect) {
     frame.canvas.fill_round(line, 2.0, theme::BORDER);
     let buffered = part(share(player.state.buffered_seconds));
     frame.canvas.fill_round(buffered, 2.0, theme::MUTED);
-    let done = part(share(player.position()));
+    let done = part(share(app.film_position()));
     frame.canvas.fill_round(done, 2.0, theme::ACCENT);
     if duration <= 0.0 {
         return;
@@ -352,7 +368,7 @@ fn card(frame: &mut Frame<'_>, rect: Rect) {
     frame.hot(rect, Target::Nothing, None);
 }
 
-fn center(player: &PlayerScreen, frame: &mut Frame<'_>, rect: Rect) {
+fn center(app: &App, player: &PlayerScreen, frame: &mut Frame<'_>, rect: Rect) {
     if player.help_shown {
         return help(frame, rect);
     }
@@ -375,13 +391,25 @@ fn center(player: &PlayerScreen, frame: &mut Frame<'_>, rect: Rect) {
             ];
             button_line(frame, rect, &buttons);
         }
-        Phase::Ready if player.has_ended() => end_screen(player, frame, rect),
+        Phase::Ready if player.has_ended() && !continues(app) => {
+            end_screen(app, player, frame, rect);
+        }
+        Phase::Ready if !is_loading(player) => {
+            together::draw_waiting(frame, rect);
+        }
         _ => {
             frame.canvas.fill_round(rect, 22.0, theme::OVERLAY);
             let style = TEXT.align(Align::Center);
             frame.canvas.label(frame.text.loading, rect, style);
         }
     }
+}
+
+fn is_loading(player: &PlayerScreen) -> bool {
+    matches!(
+        player.state.status,
+        Status::Loading | Status::Buffering | Status::Ended
+    )
 }
 
 /// Buttons side by side at the bottom of a card.
@@ -399,10 +427,10 @@ fn button_line(frame: &mut Frame<'_>, card: Rect, buttons: &[(&str, ButtonKind, 
     }
 }
 
-fn end_screen(player: &PlayerScreen, frame: &mut Frame<'_>, rect: Rect) {
+fn end_screen(app: &App, player: &PlayerScreen, frame: &mut Frame<'_>, rect: Rect) {
     card(frame, rect);
     let text = frame.text;
-    let Some(next) = &player.next else {
+    let Some(next) = player.next.as_ref().filter(|_| app.has_next()) else {
         let buttons = [
             (text.watch_again, ButtonKind::Primary, PlayerAction::Restart),
             (
@@ -475,6 +503,10 @@ fn help(frame: &mut Frame<'_>, rect: Rect) {
 
 fn panel(app: &App, frame: &mut Frame<'_>, rect: Rect) {
     let text = frame.text;
+    let together = app
+        .player
+        .as_ref()
+        .is_some_and(|player| player.panel == Some(Panel::Together));
     frame.canvas.fill(rect, theme::BG);
     let edge = Rect { w: 1.0, ..rect };
     frame.canvas.fill(edge, theme::LINE);
@@ -485,6 +517,9 @@ fn panel(app: &App, frame: &mut Frame<'_>, rect: Rect) {
     frame.scrolled(ScrollId::Panel, rest, |frame, content| {
         let content = content.inset(20.0, 0.0);
         let mut place = content.offset(0.0, 16.0);
+        if together {
+            return together::content(app, frame, place) + 40.0;
+        }
         let label = Style::new(14.0, theme::TEXT).weight(Weight::Medium);
         place.y += frame.canvas.text(text.preset, place, label) + 6.0;
         let button = Rect {
@@ -532,12 +567,17 @@ fn panel(app: &App, frame: &mut Frame<'_>, rect: Rect) {
     let line = Rect::new(header.x, header.bottom() - 1.0, header.w, 1.0);
     frame.canvas.fill(line, theme::LINE);
     let mut inner = header.inset(12.0, 10.0);
-    let toggle = Action::Player(PlayerAction::TogglePanel);
+    let (title, toggle) = if together {
+        (text.together, PlayerAction::ToggleTogether)
+    } else {
+        (text.picture_settings, PlayerAction::TogglePanel)
+    };
+    let toggle = Action::Player(toggle);
     let close = inner.take_left(36.0);
     frame.icon_button(close, Icon::ChevronRight, text.close, toggle, false);
     inner.x += 6.0;
     inner.w = (inner.w - WINDOW_BUTTONS).max(0.0);
-    frame.canvas.label(text.picture_settings, inner, TITLE);
+    frame.canvas.label(title, inner, TITLE);
     window_buttons(app, frame, header);
 }
 

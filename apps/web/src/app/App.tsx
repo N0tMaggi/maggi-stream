@@ -14,7 +14,10 @@ import { watchSession } from "./sessionExpiry.ts";
 export function App({ platform, router }: { platform: Platform; router: DataRouter }) {
   const [{ queryClient, watched }] = useState(() => {
     const queryClient = createQueryClient();
-    const api = watchSession(platform.api, () => queryClient.setQueryData(sessionKey, null));
+    const api = watchSession(platform.api, () => {
+      queryClient.setQueryData(sessionKey, null);
+      platform.together?.leave();
+    });
     const watched: Platform = {
       kind: platform.kind,
       api,
@@ -23,6 +26,7 @@ export function App({ platform, router }: { platform: Platform; router: DataRout
       updates: platform.updates,
       captions: platform.captions,
       preload: platform.preload,
+      together: platform.together,
       config: () => platform.config(),
       createPlayer: (options) => platform.createPlayer(options),
     };

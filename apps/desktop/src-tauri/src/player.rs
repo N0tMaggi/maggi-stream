@@ -11,6 +11,7 @@ use maggi_mpv::display::{self, NvidiaAdapter};
 use maggi_mpv::{MpvConfig, Player, PlayerEvent, PlayerState, Status};
 use maggi_pop_out::{PopOut, Screen};
 use maggi_preload::Preloader;
+use maggi_together::Together;
 use serde::Serialize;
 use tauri::ipc::Channel;
 use tauri::{Manager, WebviewWindow};
@@ -19,6 +20,7 @@ use crate::captions::Captions;
 use crate::error::{CommandError, Result};
 use crate::platform;
 use crate::surface::{self, Insets, Surface};
+use crate::together::GroupPlayer;
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(tag = "type", rename_all = "camelCase")]
@@ -59,6 +61,7 @@ pub struct PlayerHost {
 struct Active {
     id: u32,
     player: Arc<Player>,
+    group: Arc<GroupPlayer>,
     /// Holds the player as well, so it goes first.
     captions: Option<Captions>,
     media_keys: Option<Arc<MediaKeys>>,
@@ -90,10 +93,14 @@ impl PlayerHost {
     }
 
     pub fn get(&self, id: u32) -> Result<Arc<Player>> {
+        Ok(self.get_with_group(id)?.0)
+    }
+
+    pub fn get_with_group(&self, id: u32) -> Result<(Arc<Player>, Arc<GroupPlayer>)> {
         self.lock()
             .as_ref()
             .filter(|active| active.id == id)
-            .map(|active| Arc::clone(&active.player))
+            .map(|active| (Arc::clone(&active.player), Arc::clone(&active.group)))
             .ok_or_else(|| CommandError::new("unknown", "The player has been closed."))
     }
 
@@ -182,6 +189,8 @@ impl PlayerHost {
         let shown = screen.clone();
         let page = events.clone();
         let app = window.app_handle().clone();
+        let group = Arc::new(GroupPlayer::new(window.state::<Together>().inner().clone()));
+        let told = Arc::clone(&group);
         let started = self.start_mpv(window, surface.handle(), move |event| {
             let message = match event {
                 PlayerEvent::State(state) => {
@@ -189,10 +198,14 @@ impl PlayerHost {
                         keys.set_playback(playback(state.status));
                     }
                     app.state::<Preloader>().observe(&state);
+                    told.observe(&state);
                     shown.update(|view| show_state(view, &state));
                     PageEvent::State { state }
                 }
-                PlayerEvent::Closed => PageEvent::Closed,
+                PlayerEvent::Closed => {
+                    told.stopped();
+                    PageEvent::Closed
+                }
                 PlayerEvent::Log(text) => {
                     if cfg!(debug_assertions) {
                         eprintln!("mpv {text}");
@@ -217,6 +230,7 @@ impl PlayerHost {
         let previous = self.lock().replace(Active {
             id,
             player: Arc::new(player),
+            group,
             captions: None,
             media_keys,
             screen,
@@ -245,12 +259,14 @@ impl PlayerHost {
         let active = self.lock().take();
         if let Some(Active {
             player,
+            group,
             captions,
             pop_out,
             surface,
             ..
         }) = active
         {
+            group.close();
             drop(captions);
             drop(player);
             drop(pop_out);
@@ -309,6 +325,7 @@ impl PlayerHost {
     fn dispose(&self, window: &WebviewWindow, active: Option<Active>) {
         let Some(Active {
             player,
+            group,
             captions,
             pop_out,
             surface,
@@ -317,6 +334,7 @@ impl PlayerHost {
         else {
             return;
         };
+        group.close();
         drop(captions);
         // mpv first, its window is a child of the surface.
         drop(player);

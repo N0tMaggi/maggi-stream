@@ -5,10 +5,11 @@ use maggi_jellyfin::LibraryKind;
 use super::media::NOTE;
 use super::update::UpdateView;
 use super::{
-    TITLE_BAR, WINDOW_BUTTONS, detail, home, library, search, settings, update, window_buttons,
+    TITLE_BAR, WINDOW_BUTTONS, detail, home, library, search, settings, together, update,
+    window_buttons,
 };
 use crate::app::browse::{Browse, Page, Route};
-use crate::app::{Action, App, Step};
+use crate::app::{Action, App, GroupAction, Step};
 use crate::gfx::{Icon, Rect, Style, Weight};
 use crate::ui::{ButtonKind, Field, Frame, ScrollId, Target, theme};
 
@@ -36,6 +37,16 @@ pub fn draw(app: &App, frame: &mut Frame<'_>, window: Rect) {
             can_wait: true,
         };
         draw_notice(frame, view, frame.text.close, rest.take_top(NOTICE));
+    } else if app.together.can_follow() && !matches!(browse.page, Page::Together) {
+        let text = frame.text;
+        let follow = Action::Group(GroupAction::Follow);
+        let view = UpdateView {
+            message: text.together_without_you.into(),
+            button: Some((text.together_follow, follow)),
+            other: Some((text.together_leave, Action::Group(GroupAction::Leave))),
+            can_wait: false,
+        };
+        draw_notice(frame, view, text.close, rest.take_top(NOTICE));
     } else if let Some(version) = app.update.found.filter(|_| announces) {
         let view = update::view(app, frame.text, version);
         draw_notice(frame, view, frame.text.update_later, rest.take_top(NOTICE));
@@ -51,6 +62,7 @@ pub fn draw(app: &App, frame: &mut Frame<'_>, window: Rect) {
             Page::Library(grid) => library::draw(app, browse, grid, frame, content, rest),
             Page::Item(page) => detail::draw(page, &app.preload, frame, content),
             Page::Search(found) => search::draw(browse, found, frame, content),
+            Page::Together => together::draw(app, frame, content),
             Page::Settings => settings::draw(app, frame, content),
         };
         height + 56.0
@@ -129,7 +141,9 @@ fn draw_sidebar(app: &App, browse: &Browse, frame: &mut Frame<'_>, bar: Rect, wi
         let mut place = Rect::new(content.x + 8.0, content.y + 8.0, content.w - 17.0, 36.0);
         let mut entry = |label: &str, icon: Icon, route: Route| {
             let active = match (&route, &browse.route) {
-                (Route::Home, Route::Home) | (Route::Settings, Route::Settings) => true,
+                (Route::Home, Route::Home)
+                | (Route::Together, Route::Together)
+                | (Route::Settings, Route::Settings) => true,
                 (Route::Library(a), Route::Library(b)) => a == b,
                 _ => false,
             };
@@ -145,6 +159,7 @@ fn draw_sidebar(app: &App, browse: &Browse, frame: &mut Frame<'_>, bar: Rect, wi
             };
             entry(&library.name, icon, Route::Library(library.id.clone()));
         }
+        entry(text.together, Icon::UsersRound, Route::Together);
         entry(text.settings, Icon::Settings, Route::Settings);
         place.y + 8.0 - content.y
     });

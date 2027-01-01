@@ -18,13 +18,14 @@ pub enum Shortcut {
     Next,
     Slower,
     Faster,
+    Together,
     Picture,
     Compare,
     Stats,
     Help,
 }
 
-pub const COUNT: usize = 18;
+pub const COUNT: usize = 19;
 
 /// In the order of `Text::shortcut_labels`, with the keys as they are shown.
 pub const ALL: [(Shortcut, &str); COUNT] = [
@@ -42,6 +43,7 @@ pub const ALL: [(Shortcut, &str); COUNT] = [
     (Shortcut::Next, "N"),
     (Shortcut::Slower, "<"),
     (Shortcut::Faster, ">"),
+    (Shortcut::Together, "G"),
     (Shortcut::Picture, "P"),
     (Shortcut::Compare, "V"),
     (Shortcut::Stats, "I"),

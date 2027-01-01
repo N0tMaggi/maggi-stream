@@ -89,7 +89,7 @@ pub struct Client {
 impl Client {
     pub fn new(server: &ServerAddress, device: Device) -> Self {
         Self {
-            agent: http::agent(&format!("{}/{}", device.client, device.version)),
+            agent: http::agent(&user_agent(&device)),
             base: server.as_str().into(),
             device: Arc::new(device),
             session: None,
@@ -127,6 +127,10 @@ impl Client {
             .map(|(name, value)| format!("{name}=\"{}\"", encode(value)))
             .collect();
         format!("MediaBrowser {}", fields.join(", "))
+    }
+
+    pub(crate) fn user_agent(&self) -> String {
+        user_agent(&self.device)
     }
 
     /// Absolute URL without credentials.
@@ -381,7 +385,7 @@ impl Client {
         serde_json::from_slice(&answer).map_err(|_| Error::Unexpected("not valid JSON".into()))
     }
 
-    fn get<T: DeserializeOwned>(&self, path: &str, query: Query<'_>) -> Result<T> {
+    pub(crate) fn get<T: DeserializeOwned>(&self, path: &str, query: Query<'_>) -> Result<T> {
         self.json(Method::Get, path, query, None)
     }
 
@@ -391,7 +395,7 @@ impl Client {
         Ok(result.items.into_iter().map(map::media_item).collect())
     }
 
-    fn action(&self, method: Method, path: &str, body: Option<&Value>) -> Result<()> {
+    pub(crate) fn action(&self, method: Method, path: &str, body: Option<&Value>) -> Result<()> {
         self.request(method, path, &[], body).map(drop)
     }
 
@@ -399,6 +403,10 @@ impl Client {
         let method = if on { Method::Post } else { Method::Delete };
         self.action(method, &format!("/{collection}/{}", encode(id)), None)
     }
+}
+
+fn user_agent(device: &Device) -> String {
+    format!("{}/{}", device.client, device.version)
 }
 
 fn item_parameters(query: &ItemQuery) -> Vec<(&'static str, String)> {

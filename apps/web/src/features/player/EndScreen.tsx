@@ -10,17 +10,21 @@ import { useSettings } from "../settings/store.ts";
 const COUNTDOWN_SECONDS = 8;
 
 interface Props {
+  hasNext: boolean;
+  /** `null` also when something follows, but nobody knows what. */
   next: MediaItem | null;
+  /** Starts the next episode after a few seconds if the settings say so. */
+  countdown: boolean;
   onNext(): void;
   onReplay(): void;
   onLeave(): void;
 }
 
-export function EndScreen({ next, onNext, onReplay, onLeave }: Props) {
+export function EndScreen({ hasNext, next, countdown, onNext, onReplay, onLeave }: Props) {
   const { t } = useLocale();
   const autoplay = useSettings((settings) => settings.playback.autoplayNext);
   const [cancelled, setCancelled] = useState(false);
-  const counting = next !== null && autoplay && !cancelled;
+  const counting = hasNext && countdown && autoplay && !cancelled;
 
   return (
     <div className="absolute inset-0 z-20 grid place-items-center bg-bg/90 p-6">
@@ -35,7 +39,7 @@ export function EndScreen({ next, onNext, onReplay, onLeave }: Props) {
           </>
         )}
         <div className="flex flex-wrap justify-center gap-2">
-          {next && (
+          {hasNext && (
             <Button variant="primary" onClick={onNext} autoFocus>
               <Play className="fill-current" />
               {counting ? <Countdown onDone={onNext} /> : t.player.nextEpisode}

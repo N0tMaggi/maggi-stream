@@ -38,6 +38,13 @@ fn main() {
         "preload_season",
         "remove_preloaded_season",
         "clear_preloaded",
+        "together_events",
+        "together_groups",
+        "create_group",
+        "join_group",
+        "leave_group",
+        "group_request",
+        "give_up_title",
     ]);
     if let Err(error) =
         tauri_build::try_build(tauri_build::Attributes::new().app_manifest(commands))

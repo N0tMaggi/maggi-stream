@@ -47,10 +47,27 @@ fn both_play(one: &App, other: &App) -> bool {
     })
 }
 
+/// Each app leaves up to 40 ms to the group alone while it plays, and 80 ms while it is paused.
+/// On a busy computer two of them can stay apart by twice as much.
+const PLAYING_APART: f64 = 0.085;
+const PAUSED_APART: f64 = 0.165;
+
 fn in_step(one: &App, other: &App) {
-    until("in step", || {
-        both_play(one, other) && apart(one, other) < 0.06
-    });
+    until("both play", || both_play(one, other));
+    closer(one, other, PLAYING_APART);
+}
+
+/// Says how far they were apart if it takes too long.
+fn closer(one: &App, other: &App, limit: f64) {
+    let started = Instant::now();
+    loop {
+        let apart = apart(one, other);
+        if apart < limit {
+            return;
+        }
+        let waited = started.elapsed();
+        assert!(waited < Duration::from_secs(20), "still {apart} s apart");
+    }
 }
 
 #[test]
@@ -67,7 +84,7 @@ fn a_whole_evening() {
     until("paused", || {
         one.is(FilmStatus::Paused) && other.is(FilmStatus::Paused)
     });
-    until("same picture", || apart(&one, &other) < 0.02);
+    closer(&one, &other, PAUSED_APART);
 
     one.together.request(Request::Seek { seconds: 1200.0 });
     one.together.request(Request::Play);

@@ -1962,7 +1962,7 @@ checksum = "5d15f86d12da44cd8d4ec3c73984537eb7f4cadcb9776a575a0a8a05ca11005c"
 
 [[package]]
 name = "maggi-captions"
-version = "0.6.0"
+version = "0.6.1"
 dependencies = [
  "getrandom 0.4.4",
  "maggi-mpv",
@@ -1977,7 +1977,7 @@ dependencies = [
 
 [[package]]
 name = "maggi-jellyfin"
-version = "0.6.0"
+version = "0.6.1"
 dependencies = [
  "dbus",
  "getrandom 0.4.4",
@@ -1991,14 +1991,14 @@ dependencies = [
 
 [[package]]
 name = "maggi-media-keys"
-version = "0.6.0"
+version = "0.6.1"
 dependencies = [
  "windows",
 ]
 
 [[package]]
 name = "maggi-mpv"
-version = "0.6.0"
+version = "0.6.1"
 dependencies = [
  "getrandom 0.4.4",
  "libc",
@@ -2011,7 +2011,7 @@ dependencies = [
 
 [[package]]
 name = "maggi-pop-out"
-version = "0.6.0"
+version = "0.6.1"
 dependencies = [
  "serde",
  "serde_json",
@@ -2020,7 +2020,7 @@ dependencies = [
 
 [[package]]
 name = "maggi-preload"
-version = "0.6.0"
+version = "0.6.1"
 dependencies = [
  "libc",
  "maggi-jellyfin",
@@ -2032,7 +2032,7 @@ dependencies = [
 
 [[package]]
 name = "maggi-stream-desktop"
-version = "0.6.0"
+version = "0.6.1"
 dependencies = [
  "gdkx11",
  "gtk",
@@ -2054,7 +2054,7 @@ dependencies = [
 
 [[package]]
 name = "maggi-stream-lite"
-version = "0.6.0"
+version = "0.6.1"
 dependencies = [
  "cosmic-text",
  "embed-resource",
@@ -2082,7 +2082,7 @@ dependencies = [
 
 [[package]]
 name = "maggi-together"
-version = "0.6.0"
+version = "0.6.1"
 dependencies = [
  "maggi-jellyfin",
  "serde",
@@ -2092,7 +2092,7 @@ dependencies = [
 
 [[package]]
 name = "maggi-updates"
-version = "0.6.0"
+version = "0.6.1"
 dependencies = [
  "dbus",
  "serde",

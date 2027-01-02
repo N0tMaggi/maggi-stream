@@ -76,6 +76,10 @@ draws into over to it with `SetParent`. mpv does not notice, so nothing loads ag
 window belongs to the main thread of the app. It only reports what is done in it, and the
 app decides, so progress still reaches the server the usual way. Its controls are a second,
 transparent window above the film, because nothing can be drawn over mpv in the same one.
+A locked window is layered and transparent for Windows, which then gives the mouse to the
+program below. The hotkey that unlocks it exists only while the window is open. The window
+is moved by its own code and not by Windows, which at times held it still until the button
+was up when another program was active before.
 
 In the standard app `PlayerLayer` keeps the player outside of the routes. While the film
 has its own window, the player stays in the page but hidden. The address `/play/:id`

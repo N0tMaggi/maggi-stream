@@ -47,6 +47,9 @@ full screen. The film goes on without loading again.
   of the film, and its place for the next time.
 - The controls appear under the pointer. The keys of the player work too, after a click
   on the window: Space, the arrows, J, K, L, M and N.
+- The lock in the top right corner lets the mouse through to whatever is below, so that you
+  cannot click into the film by accident while you play a game. **Ctrl+Alt+O** locks and
+  unlocks the window, also from within the game. It stays locked for the next time.
 - **O**, Escape, a double click or the button in the top left corner bring the film back.
   So does playing any title in the app.
 - The next episode starts in the same window.

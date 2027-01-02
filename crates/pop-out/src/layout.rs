@@ -6,6 +6,7 @@ use serde::{Deserialize, Serialize};
 pub enum Part {
     Return,
     Close,
+    Lock,
     Back,
     Play,
     Forward,
@@ -60,6 +61,7 @@ pub fn parts(width: f32, height: f32, scale: f32, next: bool) -> Vec<(Part, Rect
     let mut parts = vec![
         (Part::Return, square(edge, edge, small)),
         (Part::Close, square(width - edge, edge, small)),
+        (Part::Lock, square(width - edge - 40.0 * scale, edge, small)),
         (Part::Back, square(x - step, y, small)),
         (Part::Play, square(x, y, large)),
         (Part::Forward, square(x + step, y, small)),
@@ -158,19 +160,29 @@ impl Place {
         .inside(area)
     }
 
-    /// Keeps the shape while an edge is dragged. `edge` is the one from [`edge_at`].
-    pub fn dragged(self, (across, down): (i32, i32), aspect: f64) -> Self {
+    /// After an edge was dragged by some pixels. Keeps the shape and the opposite edge.
+    /// `edge` is the one from [`edge_at`].
+    pub fn dragged(
+        self,
+        (across, down): (i32, i32),
+        by: (i32, i32),
+        aspect: f64,
+        smallest: i32,
+    ) -> Self {
         // The upper and lower edge change the width, everything else the height.
-        let (width, height) = if across == 0 {
-            (
-                (f64::from(self.height) * aspect).round() as i32,
-                self.height,
-            )
+        let width = if across == 0 {
+            (f64::from(self.height + down * by.1) * aspect).round() as i32
         } else {
-            (self.width, (f64::from(self.width) / aspect).round() as i32)
+            self.width + across * by.0
         };
+        let width = width.max(smallest);
+        let height = (f64::from(width) / aspect).round() as i32;
         Self {
-            x: self.x,
+            x: if across < 0 {
+                self.x + self.width - width
+            } else {
+                self.x
+            },
             y: if down < 0 {
                 self.y + self.height - height
             } else {
@@ -180,6 +192,16 @@ impl Place {
             height,
         }
     }
+}
+
+/// What the window remembers until the next time.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Memory {
+    #[serde(flatten)]
+    pub place: Place,
+    /// Whether the mouse goes through the window.
+    #[serde(default)]
+    pub locked: bool,
 }
 
 /// Only shapes a film can have. Anything else would give a useless window.
@@ -276,13 +298,33 @@ mod tests {
             place(100, 100, 480, 270).shaped(2.0),
             place(100, 130, 480, 240)
         );
-        let wide = place(100, 100, 600, 270);
-        assert_eq!(wide.dragged((1, 0), 2.0), place(100, 100, 600, 300));
-        // The lower edge stays when a corner at the top is dragged.
-        assert_eq!(wide.dragged((1, -1), 2.0), place(100, 70, 600, 300));
-        assert_eq!(wide.dragged((0, 1), 2.0), place(100, 100, 540, 270));
+        let film = place(100, 100, 480, 240);
+        let dragged = |edge, by| film.dragged(edge, by, 2.0, 300);
+        assert_eq!(dragged((1, 0), (20, 99)), place(100, 100, 500, 250));
+        assert_eq!(dragged((0, 1), (99, 10)), place(100, 100, 500, 250));
+        // The opposite edges stay where they are, also at the smallest size.
+        assert_eq!(dragged((-1, -1), (-20, 0)), place(80, 90, 500, 250));
+        assert_eq!(dragged((-1, 1), (900, 0)), place(280, 100, 300, 150));
         assert_eq!(sane_aspect(Some(f64::NAN)), 16.0 / 9.0);
         assert_eq!(sane_aspect(Some(90.0)), 3.0);
+    }
+
+    #[test]
+    fn reads_what_older_versions_have_stored() {
+        let old = r#"{"x":1,"y":2,"width":480,"height":270}"#;
+        let memory: Memory = serde_json::from_str(old).unwrap();
+        assert_eq!(
+            (memory.place, memory.locked),
+            (place(1, 2, 480, 270), false)
+        );
+        let locked = Memory {
+            locked: true,
+            ..memory
+        };
+        let text = serde_json::to_string(&locked).unwrap();
+        assert_eq!(serde_json::from_str::<Memory>(&text).unwrap(), locked);
+        // Older versions find their place in it, too.
+        assert_eq!(serde_json::from_str::<Place>(&text).unwrap(), memory.place);
     }
 
     #[test]

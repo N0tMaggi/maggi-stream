@@ -92,6 +92,12 @@ const CLOSE: &[Shape] = &[
     Shape::Line([6.0, 6.0, 18.0, 18.0]),
     Shape::Line([18.0, 6.0, 6.0, 18.0]),
 ];
+const LOCK: &[Shape] = &[
+    Shape::Area(&[(5.0, 11.0), (19.0, 11.0), (19.0, 20.0), (5.0, 20.0)]),
+    Shape::Arc([12.0, 8.0, 4.0, 180.0, 180.0]),
+    Shape::Line([8.0, 8.0, 8.0, 11.0]),
+    Shape::Line([16.0, 8.0, 16.0, 11.0]),
+];
 /// A window with an arrow that leads back into it.
 const RETURN: &[Shape] = &[
     Shape::Line([3.0, 10.0, 3.0, 20.0]),
@@ -197,6 +203,7 @@ pub fn controls(
             Part::Next => NEXT,
             Part::Return => RETURN,
             Part::Close => CLOSE,
+            Part::Lock => LOCK,
         };
         if hovered {
             canvas.round(*area, area.w / 2.0, WHITE, 0.2);
@@ -222,6 +229,27 @@ fn seek_bar(canvas: &mut Canvas<'_>, area: Rect, view: &View, hovered: bool, sca
         };
         canvas.round(done, thick / 2.0, ACCENT, 1.0);
     }
+}
+
+/// What a locked window shows for a moment. Gives the place for the left end of a text below
+/// that is `text_width` wide.
+pub fn locked(canvas: &mut Canvas<'_>, text_width: f32, scale: f32) -> (i32, i32) {
+    let (x, y) = (canvas.width as f32 / 2.0, canvas.height as f32 / 2.0);
+    let (w, h) = (text_width.max(40.0 * scale) + 32.0 * scale, 84.0 * scale);
+    let card = Rect {
+        x: x - w / 2.0,
+        y: y - h / 2.0,
+        w,
+        h,
+    };
+    canvas.round(card, 12.0 * scale, [0.0; 3], 0.7);
+    let icon = Rect {
+        h: 52.0 * scale,
+        ..card
+    };
+    canvas.icon(icon, 28.0 * scale, LOCK);
+    let left = x - text_width / 2.0;
+    (left as i32, (card.y + 52.0 * scale) as i32)
 }
 
 /// Where the time goes: its lower left corner.
@@ -284,6 +312,21 @@ mod tests {
                 .count()
         };
         assert!(accent(20.0) < accent(80.0));
+    }
+
+    #[test]
+    fn a_locked_window_says_so_in_the_middle() {
+        let mut pixels = vec![0; 480 * 270];
+        let mut canvas = Canvas {
+            pixels: &mut pixels,
+            width: 480,
+            height: 270,
+        };
+        let (x, y) = locked(&mut canvas, 80.0, 1.0);
+        assert_eq!((x, y), (200, 145));
+        // The film stays visible around it.
+        assert_eq!(pixels[0], 0);
+        assert!(pixels.iter().any(|pixel| brightness(*pixel) > 200));
     }
 
     #[test]
